@@ -1,0 +1,157 @@
+import { NextRequest } from 'next/server'
+import { db } from '@/lib/db'
+import { auth } from '@/lib/auth/server'
+import { runNoReplyAutomations } from '@/lib/automations-engine'
+import { runNoReplyFlows } from '@/lib/flows-engine'
+
+export const runtime = 'nodejs'
+
+const SLA_MINUTES = 12
+
+// GET /api/notifications/poll?since=<ISO> — лёгкий поллинг для звуковых/визуальных
+// уведомлений в инбоксе: новые входящие сообщения (с учётом прав AGENT — как
+// и в /inbox), новые заявки (сделки), назначенные текущему пользователю, новые
+// задачи, назначенные ему кем-то другим, и живая SLA-проверка "клиент ждёт
+// ответа 12+ минут" (создаёт задачу-напоминание тут же, по месту — крону на
+// тарифе Vercel Hobby нельзя доверить минутную точность, только раз в сутки).
+export async function GET(req: NextRequest) {
+  const { data: session } = await auth.getSession()
+  if (!session?.user?.email) return Response.json({ error: 'unauthorized' }, { status: 401 })
+  const dbUser = await db.user.findUnique({ where: { email: session.user.email } })
+  if (!dbUser) return Response.json({ error: 'unauthorized' }, { status: 401 })
+
+  const sinceParam = req.nextUrl.searchParams.get('since')
+  const since = sinceParam && !isNaN(Date.parse(sinceParam)) ? new Date(sinceParam) : new Date()
+  const now = new Date()
+
+  // Права доступа на чаты — та же логика, что и в app/inbox/page.tsx: AGENT
+  // видит только свои и ещё не разобранные диалоги. Эти два запроса друг от
+  // друга не зависят (карта строится из обоих результатов в памяти) — параллельно.
+  let visibleContactIds: string[] | null = null
+  if (dbUser.role === 'AGENT') {
+    const [openDeals, allContacts] = await Promise.all([
+      db.deal.findMany({
+        where: { companyId: dbUser.companyId, pipelineStage: { isWon: false, isLost: false } },
+        select: { contactId: true, assigneeId: true },
+      }),
+      db.contact.findMany({ where: { companyId: dbUser.companyId }, select: { id: true } }),
+    ])
+    const dealByContact = new Map<string, { assigneeId: string | null }>()
+    for (const d of openDeals) if (!dealByContact.has(d.contactId)) dealByContact.set(d.contactId, d)
+    visibleContactIds = allContacts
+      .filter((c) => {
+        const deal = dealByContact.get(c.id)
+        return !deal || !deal.assigneeId || deal.assigneeId === dbUser.id
+      })
+      .map((c) => c.id)
+  }
+
+  // Раньше все запросы этого роута шли строго последовательно один за другим
+  // (5-8 круговых обращений к базе подряд на КАЖДЫЙ опрос, который летит раз
+  // в 5 секунд, пока открыт инбокс) — при любой задержке сети/пула соединений
+  // Neon это складывалось в заметные просадки. Ни один из запросов ниже не
+  // зависит от результата другого — параллелим через Promise.all.
+  const slaCutoff = new Date(now.getTime() - SLA_MINUTES * 60 * 1000)
+  const [messages, assignedDeals, assignedTasks, slaCandidates, , , otherChanges] = await Promise.all([
+    db.message.findMany({
+      where: {
+        companyId: dbUser.companyId,
+        direction: 'INBOUND',
+        createdAt: { gt: since, lte: now },
+        ...(visibleContactIds ? { contactId: { in: visibleContactIds } } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+      include: { contact: { select: { id: true, name: true, waId: true } } },
+      take: 30,
+    }),
+    db.deal.findMany({
+      where: { companyId: dbUser.companyId, assigneeId: dbUser.id, assignedAt: { gt: since, lte: now } },
+      orderBy: { assignedAt: 'asc' },
+      include: { contact: { select: { id: true, name: true, waId: true } } },
+      take: 30,
+    }),
+    db.task.findMany({
+      where: {
+        companyId: dbUser.companyId,
+        assigneeId: dbUser.id,
+        assignedAt: { gt: since, lte: now },
+        createdById: { not: dbUser.id }, // не уведомлять о задачах, которые сам себе поставил
+      },
+      orderBy: { assignedAt: 'asc' },
+      include: { createdBy: { select: { id: true, name: true, email: true } } },
+      take: 30,
+    }),
+    // Живой SLA-чек: сделки этого пользователя, где клиент последний раз писал
+    // 12+ минут назад и менеджер ещё не ответил (chatStatus всё ещё IN_PROGRESS —
+    // ответ сразу переводит его в WAITING_CLIENT, см. lib/chat-status.ts).
+    db.deal.findMany({
+      where: {
+        companyId: dbUser.companyId,
+        assigneeId: dbUser.id,
+        chatStatus: 'IN_PROGRESS',
+        slaReminderAt: null,
+        pipelineStage: { isWon: false, isLost: false },
+      },
+      include: { contact: { include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } } },
+    }),
+    // Автоматизации/цепочки с триггером "нет ответа N минут" — та же причина,
+    // что и у SLA-чека выше (крону на Vercel Hobby нельзя доверить минутную
+    // точность). Дедуп от повторного срабатывания — внутри самих движков.
+    runNoReplyAutomations(dbUser.companyId, now),
+    runNoReplyFlows(dbUser.companyId, now),
+    // Живой сигнал "что-то ещё изменилось" (не входящее сообщение — те уже
+    // ловятся выше отдельно) — сделка перетащена на другой этап, тег
+    // добавлен, задача закрыта и т.д. Journal action-log (ActivityLog,
+    // см. lib/activity-log.ts) уже пишет вообще всё автоматически, так что
+    // не нужно перечислять модели по отдельности — просто спрашиваем, было
+    // ли что-то новое с прошлого опроса, и если да — клиент сам дёрнет
+    // router.refresh() и подтянет свежие данные без ручной перезагрузки.
+    db.activityLog.count({ where: { companyId: dbUser.companyId, createdAt: { gt: since, lte: now } } }),
+  ])
+
+  const slaAlerts: { id: string; title: string; contactName: string }[] = []
+  for (const deal of slaCandidates) {
+    const lastMsg = deal.contact.messages[0]
+    if (!lastMsg || lastMsg.direction !== 'INBOUND' || lastMsg.createdAt > slaCutoff) continue
+    const contactName = deal.contact.name || `+${deal.contact.waId}`
+    await db.$transaction([
+      db.task.create({
+        data: {
+          companyId: dbUser.companyId,
+          dealId: deal.id,
+          assigneeId: dbUser.id,
+          title: `Ответить клиенту: ${contactName}`,
+          description: `Клиент написал и ${SLA_MINUTES}+ минут не получил ответа.`,
+          dueAt: now,
+        },
+      }),
+      db.deal.update({ where: { id: deal.id }, data: { slaReminderAt: now } }),
+    ])
+    slaAlerts.push({ id: deal.id, title: deal.title, contactName })
+  }
+
+  return Response.json({
+    now: now.toISOString(),
+    messages: messages.map((m) => ({
+      id: m.id,
+      contactId: m.contact.id,
+      contactName: m.contact.name || `+${m.contact.waId}`,
+      preview: m.body ? m.body.slice(0, 140) : m.type === 'text' ? '' : `[${m.type}]`,
+      createdAt: m.createdAt.toISOString(),
+    })),
+    assignedDeals: assignedDeals.map((d) => ({
+      id: d.id,
+      title: d.title,
+      contactName: d.contact.name || `+${d.contact.waId}`,
+      assignedAt: d.assignedAt!.toISOString(),
+    })),
+    assignedTasks: assignedTasks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      createdByName: t.createdBy?.name || t.createdBy?.email || 'Кто-то',
+      assignedAt: t.assignedAt!.toISOString(),
+    })),
+    slaAlerts,
+    hasOtherChanges: otherChanges > 0,
+  })
+}

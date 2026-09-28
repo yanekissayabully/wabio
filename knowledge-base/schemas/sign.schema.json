@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://basepdd.com/schemas/sign.schema.json",
+  "title": "BasePDD Kazakhstan road sign",
+  "type": "object",
+  "required": [
+    "id",
+    "category_id",
+    "name_ru",
+    "official_context_ru",
+    "slug",
+    "images"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[1-7]\\.[0-9]+(?:\\.[0-9]+)?[а-я]?$"
+    },
+    "category_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7
+    },
+    "name_ru": {
+      "type": "string",
+      "minLength": 2
+    },
+    "official_context_ru": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^znak-[a-zа-я0-9-]+$"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "source_page": {
+      "type": ["integer", "null"]
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,125 @@
+'use client'
+
+import { useState } from 'react'
+import { useLocale } from '@/lib/i18n/context'
+
+export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS'
+
+// Раньше был статический словарь — стал функцией от t(), т.к. лейблы триггеров
+// используются и в списках (AutomationsPanel/FlowsPanel), не только внутри
+// самой формы TriggerFields, а список не всегда рендерит саму форму рядом.
+export function triggerLabels(t: (key: string) => string): Record<TriggerType, string> {
+  return {
+    KEYWORD: t('trigger.keyword'),
+    NEW_CONTACT: t('trigger.newContact'),
+    NO_REPLY_TIMEOUT: t('trigger.noReplyTimeout'),
+    OUTSIDE_HOURS: t('trigger.outsideHours'),
+  }
+}
+
+function weekDays(t: (key: string) => string) {
+  return [
+    { v: 1, label: t('trigger.day.mon') }, { v: 2, label: t('trigger.day.tue') }, { v: 3, label: t('trigger.day.wed') }, { v: 4, label: t('trigger.day.thu') },
+    { v: 5, label: t('trigger.day.fri') }, { v: 6, label: t('trigger.day.sat') }, { v: 0, label: t('trigger.day.sun') },
+  ]
+}
+
+export function minutesToTime(m: number) {
+  const h = Math.floor(m / 60).toString().padStart(2, '0')
+  const mm = (m % 60).toString().padStart(2, '0')
+  return `${h}:${mm}`
+}
+export function timeToMinutes(t: string) {
+  const [h, m] = t.split(':').map(Number)
+  return (h || 0) * 60 + (m || 0)
+}
+
+export type TriggerState = {
+  triggerType: TriggerType
+  keywords: string
+  afterMinutes: number
+  startTime: string
+  endTime: string
+  days: Set<number>
+}
+
+export function initTriggerState(triggerType?: TriggerType, config?: any): TriggerState {
+  return {
+    triggerType: triggerType ?? 'KEYWORD',
+    keywords: (config?.keywords ?? []).join(', '),
+    afterMinutes: config?.afterMinutes ?? 30,
+    startTime: minutesToTime(config?.startMinute ?? 9 * 60),
+    endTime: minutesToTime(config?.endMinute ?? 18 * 60),
+    days: new Set(config?.days ?? [1, 2, 3, 4, 5]),
+  }
+}
+
+export function triggerStateToConfig(s: TriggerState) {
+  if (s.triggerType === 'KEYWORD') return { keywords: s.keywords.split(',').map((k) => k.trim()).filter(Boolean) }
+  if (s.triggerType === 'NO_REPLY_TIMEOUT') return { afterMinutes: Number(s.afterMinutes) || 30 }
+  if (s.triggerType === 'OUTSIDE_HOURS') return { startMinute: timeToMinutes(s.startTime), endMinute: timeToMinutes(s.endTime), days: Array.from(s.days) }
+  return {}
+}
+
+// Форма настройки условия срабатывания — общая для плоских правил
+// (AutomationsPanel) и визуальных цепочек (FlowsPanel), чтобы "ключевые
+// слова" и "рабочие часы" выглядели и вели себя одинаково в обоих местах.
+export function TriggerFields({ state, onChange }: { state: TriggerState; onChange: (next: TriggerState) => void }) {
+  const { t } = useLocale()
+  const TRIGGER_LABELS = triggerLabels(t)
+  const DAYS = weekDays(t)
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('trigger.whenLabel')}</p>
+      <select
+        value={state.triggerType}
+        onChange={(e) => onChange({ ...state, triggerType: e.target.value as TriggerType })}
+        className="h-10 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+      >
+        {(Object.keys(TRIGGER_LABELS) as TriggerType[]).map((key) => <option key={key} value={key}>{TRIGGER_LABELS[key]}</option>)}
+      </select>
+
+      {state.triggerType === 'KEYWORD' && (
+        <>
+          <input
+            value={state.keywords} onChange={(e) => onChange({ ...state, keywords: e.target.value })} placeholder={t('trigger.keywordsPlaceholder')}
+            className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">{t('trigger.keywordsHint')}</p>
+        </>
+      )}
+
+      {state.triggerType === 'NO_REPLY_TIMEOUT' && (
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            type="number" min={1} value={state.afterMinutes} onChange={(e) => onChange({ ...state, afterMinutes: Number(e.target.value) })}
+            className="h-10 w-24 rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+          />
+          <span className="text-xs text-muted-foreground">{t('trigger.minutesNoReply')}</span>
+        </div>
+      )}
+
+      {state.triggerType === 'OUTSIDE_HOURS' && (
+        <div className="mt-2 flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <input type="time" value={state.startTime} onChange={(e) => onChange({ ...state, startTime: e.target.value })} className="h-10 rounded-xl border border-border bg-background px-2 outline-none focus:border-primary" />
+            <span className="text-xs text-muted-foreground">—</span>
+            <input type="time" value={state.endTime} onChange={(e) => onChange({ ...state, endTime: e.target.value })} className="h-10 rounded-xl border border-border bg-background px-2 outline-none focus:border-primary" />
+            <span className="text-xs text-muted-foreground">{t('trigger.workingHours')}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {DAYS.map((d) => (
+              <button
+                key={d.v} type="button"
+                onClick={() => onChange({ ...state, days: new Set(state.days.has(d.v) ? [...state.days].filter((x) => x !== d.v) : [...state.days, d.v]) })}
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${state.days.has(d.v) ? 'bg-ink text-ink-foreground' : 'bg-muted text-muted-foreground'}`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,947 @@
+// Схема данных Wabio.
+//
+// Архитектурный принцип: всё завязано на Company (рабочее пространство клиента) —
+// это корень мультитенантности. Почти каждая таблица ссылается на companyId,
+// так что когда придёт время выносить кусочки (биллинг, аналитику, вебхук-приёмник)
+// в отдельные сервисы/базы — данные уже партиционированы по клиенту, а не размазаны.
+//
+// WebhookEvent хранит вообще всё сырьё, что прислала Meta, как есть (event log).
+// Message/Contact/Template — уже разобранные "проекции" поверх этого сырья.
+// Так можно пересобрать проекции заново из лога, если логика обработки изменится —
+// и это же естественная точка, где потом можно поставить очередь (SQS/Kafka/Inngest)
+// между приёмом вебхука и обработкой, без изменения модели данных.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  AGENT
+}
+
+enum WhatsAppAccountStatus {
+  PENDING
+  ACTIVE
+  DISCONNECTED
+  ERROR
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum TemplateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
+}
+
+enum LossReason {
+  EXPENSIVE // дорого
+  WENT_TO_COMPETITORS // ушли к конкурентам
+  OUT_OF_STOCK // нет в наличии
+  IGNORED // игнор
+  NOT_TARGET_AUDIENCE // не ЦА
+  OTHER // другое
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER // безналичный счёт
+  REMOTE_PAYMENT // удалённая оплата
+}
+
+enum DeliveryMethod {
+  OWN_DELIVERY // своя доставка
+  YANDEX // Яндекс
+  JET_LOGISTIC // JetLogistic
+  TRANSPORT_COMPANY // транспортная компания
+}
+
+// Статус переписки — отдельно от этапа воронки продаж (PipelineStage).
+// Используется методом распределения "по загруженности": считаем только
+// IN_PROGRESS/WAITING_CLIENT/PAUSED как "активный чат". CLOSED/ARCHIVED — нет.
+// Переключается: IN_PROGRESS/WAITING_CLIENT — автоматически на вход/исход
+// сообщения, CLOSED — автоматически при переходе сделки в won/lost,
+// PAUSED/ARCHIVED — вручную сотрудником.
+enum ChatStatus {
+  IN_PROGRESS
+  WAITING_CLIENT
+  PAUSED
+  CLOSED
+  ARCHIVED
+}
+
+enum CustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  SELECT
+}
+
+// Кастомное поле карточки сделки — настройка на уровне компании (не на одну
+// сделку). Добавил/удалил здесь — появилось/пропало на всех карточках.
+model DealCustomField {
+  id          String          @id @default(cuid())
+  companyId   String
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  groupId     String? // без группы — поле рисуется прямо в карточке, без сворачиваемого блока
+  group       DealFieldGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  name        String
+  type        CustomFieldType @default(TEXT)
+  options     String[] // варианты для SELECT
+  order       Int             @default(0)
+  description String? // подсказка — что писать в это поле, показывается значком "?" у поля
+  createdAt   DateTime        @default(now())
+
+  values DealCustomValue[]
+
+  @@index([companyId])
+  @@index([groupId])
+}
+
+// Группа доп. полей сделки — сворачиваемый блок в карточке (как в amoCRM,
+// пользователь прислал пример: "Выявление потребности" сворачивает сразу
+// несколько полей в одну вкладку).
+model DealFieldGroup {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  fields DealCustomField[]
+
+  @@index([companyId])
+}
+
+// Этап воронки — настраивается пользователем: добавить/удалить/переставить
+// колонку в любое место. order — Float специально: чтобы вставить колонку
+// между двумя соседними, просто берём среднее их order, не трогая остальные.
+// isWon/isLost помечают системные конечные этапы (у компании должен быть
+// хотя бы один такой, но их можно переименовать/добавить несколько).
+model PipelineStage {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  order       Float
+  isWon       Boolean  @default(false)
+  isLost      Boolean  @default(false)
+  description String? // подсказка менеджеру, что делать на этом этапе (как в amoCRM)
+  createdAt   DateTime @default(now())
+
+  deals Deal[]
+
+  @@index([companyId, order])
+}
+
+model DealCustomValue {
+  id      String          @id @default(cuid())
+  dealId  String
+  deal    Deal            @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  fieldId String
+  field   DealCustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  value   String?
+
+  @@unique([dealId, fieldId])
+  @@index([dealId])
+  @@index([fieldId])
+}
+
+// Доп. поля контакта — то же самое, что и доп. поля сделки, только для
+// карточки контакта (у контактов своих настраиваемых полей раньше не было
+// вообще, только фиксированные — имя/лояльность/история покупок).
+model ContactFieldGroup {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  fields ContactCustomField[]
+
+  @@index([companyId])
+}
+
+model ContactCustomField {
+  id          String             @id @default(cuid())
+  companyId   String
+  company     Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  groupId     String?
+  group       ContactFieldGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  name        String
+  type        CustomFieldType    @default(TEXT)
+  options     String[]
+  order       Int                @default(0)
+  description String?
+  createdAt   DateTime           @default(now())
+
+  values ContactCustomValue[]
+
+  @@index([companyId])
+  @@index([groupId])
+}
+
+model ContactCustomValue {
+  id        String             @id @default(cuid())
+  contactId String
+  contact   Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  fieldId   String
+  field     ContactCustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  value     String?
+
+  @@unique([contactId, fieldId])
+  @@index([contactId])
+  @@index([fieldId])
+}
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users                 User[]
+  whatsappAccounts      WhatsAppAccount[]
+  contacts              Contact[]
+  messages              Message[]
+  templates             Template[]
+  invites               Invite[]
+  deals                 Deal[]
+  dealCustomFields      DealCustomField[]
+  dealFieldGroups       DealFieldGroup[]
+  contactCustomFields   ContactCustomField[]
+  contactFieldGroups    ContactFieldGroup[]
+  pipelineStages        PipelineStage[]
+  tasks                 Task[]
+  chatFolders           ChatFolder[]
+  tags                  Tag[]
+  distributionRule      DistributionRule?
+  automations           Automation[]
+  flows                 Flow[]
+  supportThread         SupportThread?
+  snippets              Snippet[]
+  broadcasts            Broadcast[]
+  timezoneOffsetMinutes Int                  @default(300) // UTC+5 (Алматы) по умолчанию — используется для графика распределения
+
+  // Когда создавать сделку на входящее сообщение (вебхук) — ONLY_IF_NO_OPEN
+  // это прежнее жёстко зашитое поведение, дефолт сохраняет его без сюрпризов
+  // для уже существующих компаний.
+  dealAutoCreateMode DealAutoCreateMode @default(ONLY_IF_NO_OPEN)
+
+  // Тариф Wabio — биллинг сейчас ручной (продажа и выставление счёта в
+  // WhatsApp напрямую), это поле просто фиксирует, на каком тарифе клиент,
+  // меняет его администратор платформы через /admin.
+  plan          Plan      @default(TRIAL)
+  planUpdatedAt DateTime?
+}
+
+// ALWAYS — новая сделка на каждое входящее сообщение, даже если по контакту
+// уже есть открытая. ONLY_IF_NO_OPEN — прежнее поведение (дефолт): создаём,
+// только если нет ни одной открытой. NEVER_IF_ANY — не создаём вообще, если
+// у контакта уже была хоть одна сделка (даже закрытая).
+enum DealAutoCreateMode {
+  ALWAYS
+  ONLY_IF_NO_OPEN
+  NEVER_IF_ANY
+}
+
+enum Plan {
+  TRIAL
+  START
+  BUSINESS
+  PRO
+  ENTERPRISE
+}
+
+// Задача — привязана к сделке и/или ответственному, без сделки тоже можно
+// (просто личное напоминание сотруднику).
+model Task {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId      String?
+  deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  assigneeId  String?
+  assignee    User?     @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?     @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  dueAt       DateTime?
+  done        Boolean   @default(false)
+  doneAt      DateTime?
+  assignedAt  DateTime? // когда задачу назначили текущему assignee — для уведомлений "вам назначена задача"
+  createdAt   DateTime  @default(now())
+
+  // Результат выполнения — обязателен текстом ИЛИ файлом, чтобы завершить
+  // задачу (проверяется на сервере в PATCH, см. app/api/tasks/[id]/route.ts).
+  resultText          String?
+  resultMediaUrl      String? // приватный Vercel Blob URL — отдаётся только через наш прокси-эндпоинт
+  resultMediaMimeType String?
+  resultMediaFilename String?
+
+  checklist TaskChecklistItem[]
+
+  @@index([companyId])
+  @@index([assigneeId])
+  @@index([dealId])
+}
+
+// Чек-лист внутри задачи — произвольные пункты выполнения (не путать с
+// самими задачами). Пример: "Сообщить клиенту о доставке" → чек-лист из
+// "уточнить у курьера" / "сообщить клиенту" / "закрыть сделку".
+model TaskChecklistItem {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  text      String
+  done      Boolean  @default(false)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+// Рабочий график сотрудника — используется методом распределения "по графику".
+// Одна запись = один интервал в один день недели; можно добавить несколько
+// интервалов на день (например, с перерывом на обед).
+model WorkSchedule {
+  id          String @id @default(cuid())
+  userId      String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int // 0 = воскресенье .. 6 = суббота
+  startMinute Int // минут от полуночи, локальное время компании (Company.timezoneOffsetMinutes)
+  endMinute   Int
+
+  @@index([userId])
+}
+
+// Настройка распределения новых сделок — один набор правил на компанию.
+// "график" — жёсткий фильтр (кандидаты только те, кто сейчас на смене).
+// "загруженность" и "эффективность" — комбинируются весами среди отфильтрованных.
+// method=NONE — round-robin. method=WORKLOAD — минимум активных чатов
+// (статус IN_PROGRESS/WAITING_CLIENT/PAUSED). method=PERCENTAGE — по ручным
+// весовым квотам сотрудников (User.distributionWeight), сходится к заданным
+// % через smooth weighted round-robin. useSchedule — независимый жёсткий
+// фильтр "кто сейчас на смене", применяется ДО метода, а не смешивается с ним.
+enum DistributionMethod {
+  NONE
+  WORKLOAD
+  PERCENTAGE
+}
+
+model DistributionRule {
+  id          String             @id @default(cuid())
+  companyId   String             @unique
+  company     Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enabled     Boolean            @default(false)
+  useSchedule Boolean            @default(false)
+  method      DistributionMethod @default(NONE)
+  updatedAt   DateTime           @updatedAt
+}
+
+// Приглашение сотрудника в компанию. Ссылку с токеном отправляет OWNER/ADMIN
+// вручную (email-рассылки пока нет) — приглашённый переходит по ней на /signup,
+// и вместо создания новой компании присоединяется к существующей.
+model Invite {
+  id         String    @id @default(cuid())
+  companyId  String
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email      String
+  role       Role      @default(AGENT)
+  token      String    @unique
+  createdAt  DateTime  @default(now())
+  acceptedAt DateTime?
+
+  @@index([companyId])
+}
+
+// Внутренняя команда Wabio (владелец платформы + сотрудники: бухгалтеры,
+// разработчики, саппорт, админы). Полностью отделена от клиентских Company/
+// User — это не тенант, а сама компания-создатель Wabio. Доступ только через
+// отдельный вход /team/login, приглашения — через /team/signup?token=...
+enum PlatformRole {
+  OWNER
+  ADMIN
+  ACCOUNTANT
+  DEVELOPER
+  SUPPORT
+}
+
+model PlatformUser {
+  id        String       @id @default(cuid())
+  email     String       @unique
+  name      String?
+  role      PlatformRole @default(SUPPORT)
+  createdAt DateTime     @default(now())
+}
+
+model PlatformInvite {
+  id         String       @id @default(cuid())
+  email      String
+  role       PlatformRole @default(SUPPORT)
+  token      String       @unique
+  createdAt  DateTime     @default(now())
+  acceptedAt DateTime?
+}
+
+// Техподдержка Wabio ↔ клиент — отдельный канал от WhatsApp-переписки клиента
+// с ЕГО клиентами (Contact/Message). Один тред на компанию (как у Intercom):
+// вся команда клиента видит и пишет в один и тот же чат с поддержкой, вся
+// команда Wabio (PlatformUser) видит и отвечает в том же треде. Авторство
+// сообщения храним денормализованно (imя + признак стороны) — своей модели
+// прав доступа тут не нужно, обе стороны видят весь тред целиком.
+model SupportThread {
+  id            String   @id @default(cuid())
+  companyId     String   @unique
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+  lastMessageAt DateTime @default(now())
+  clientReadAt  DateTime @default(now()) // когда команда клиента последний раз открывала виджет
+  supportReadAt DateTime @default(now()) // когда саппорт последний раз открывал этот тред в /admin
+
+  messages SupportMessage[]
+}
+
+model SupportMessage {
+  id          String        @id @default(cuid())
+  threadId    String
+  thread      SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  body        String
+  fromSupport Boolean // true — написал саппорт Wabio, false — клиент
+  authorName  String // отображаемое имя автора на момент отправки
+  createdAt   DateTime      @default(now())
+
+  @@index([threadId])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email     String   @unique
+  name      String?
+  role      Role     @default(AGENT)
+  isTeamLead Boolean @default(false) // РОП — доп. права поверх роли (например, создание шаблонов), не отдельная роль в Role
+  createdAt DateTime @default(now())
+
+  // Метод распределения PERCENTAGE: ручная квота (%) + внутренний счётчик
+  // для smooth weighted round-robin (не трогать руками, ведётся алгоритмом).
+  distributionWeight  Int   @default(0)
+  distributionCounter Float @default(0)
+
+  deals             Deal[]
+  tasks             Task[]         @relation("TaskAssignee")
+  tasksCreated      Task[]         @relation("TaskCreatedBy")
+  sentMessages      Message[]
+  chatFolders       ChatFolder[]
+  chatPins          ChatPin[]
+  dealNotes         DealNote[]
+  schedule          WorkSchedule[]
+  broadcastsCreated Broadcast[]
+
+  @@index([companyId])
+}
+
+// Одно подключение WABA/номера телефона клиента (через Embedded Signup).
+model WhatsAppAccount {
+  id                 String                @id @default(cuid())
+  companyId          String
+  company            Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  wabaId             String                @unique
+  phoneNumberId      String                @unique
+  displayPhoneNumber String?
+  accessToken        String? // TODO: шифровать перед сохранением, когда появится KMS/шифрование на прикладном уровне
+  twoStepPin         String? // PIN двухэтапной проверки, установленный при регистрации номера на Cloud API — может понадобиться Meta повторно при миграции/восстановлении номера
+  status             WhatsAppAccountStatus @default(PENDING)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  messages  Message[]
+  templates Template[]
+
+  @@index([companyId])
+}
+
+model Contact {
+  id            String    @id @default(cuid())
+  companyId     String
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  waId          String // номер телефона контакта в формате WhatsApp (без +)
+  name          String?
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  // Карточка контакта — поля 21-24 из ТЗ (лояльность/покупки считает бот,
+  // пока обновляем при закрытии сделки в WON; полноценные боты — фаза 2)
+  purchaseCount  Int       @default(0)
+  loyaltyScore   Int       @default(0)
+  lastDealAt     DateTime?
+  lastDealBudget Int?
+  reengagementAt DateTime? // когда в последний раз ставили задачу "давно не было контакта" — Phase 2 автоматизация
+
+  messages            Message[]
+  deals               Deal[]
+  folderLinks         ChatFolderContact[]
+  pins                ChatPin[]
+  tagLinks            ContactTag[]
+  customValues        ContactCustomValue[]
+  flowRuns            FlowRun[]
+  broadcastRecipients BroadcastRecipient[]
+
+  @@unique([companyId, waId])
+  @@index([companyId])
+}
+
+// Сделка — карточка воронки продаж. Поля и этапы взяты из WABIO CRM2.xlsx.
+model Deal {
+  id        String  @id @default(cuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  title         String // название сделки (для "Рабочих чатов" — имя группы/чата)
+  stageId       String
+  pipelineStage PipelineStage @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  isWorkingChat Boolean       @default(false) // помечен из чата "Это рабочий чат" — не двигается по воронке, отдельная вкладка в Чатах
+  chatStatus    ChatStatus    @default(IN_PROGRESS)
+  assigneeId    String?
+  assignee      User?         @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  assignedAt    DateTime? // когда сделку назначили текущему assignee — для уведомления "вам назначена заявка"
+
+  // Phase 2 автоматизация (задачи-напоминания, без авто-рассылок в WhatsApp):
+  stageEnteredAt DateTime  @default(now()) // когда сделка попала в текущий этап — база для "24ч без оплаты"
+  slaReminderAt  DateTime? // когда создали задачу "клиент ждёт ответа 12+ мин" для текущего цикла ожидания
+  paymentCheckAt DateTime? // когда создали задачу "проверить оплату" для текущего захода в этап счёта
+  npsRequestedAt DateTime? // когда создали задачу "запросить отзыв" после закрытия сделки в won
+
+  budget          Int? // бюджет, ОБЯЗАТЕЛЬНО для предзаказа
+  lossReason      LossReason?
+  lossReasonOther String? // текст для "другое"
+
+  preorderAt     DateTime? // дата и время предзаказа
+  equipmentTypes String[] // мультисписок
+  extraSaleNotes String? // доп.продажа (расходники)
+  interestedIn   String? // интересовались оборудованием
+  paymentMethod  PaymentMethod?
+
+  deliveryAddress String?
+  deliveryMethod  DeliveryMethod?
+
+  source    String? // источник
+  channel   String? // канал
+  utmSource String?
+  nps       Int?
+
+  wonAt  DateTime?
+  lostAt DateTime?
+
+  customValues DealCustomValue[]
+  tasks        Task[]
+  tagLinks     DealTag[]
+  notes        DealNote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([stageId])
+  @@index([contactId])
+  @@index([assigneeId])
+}
+
+// Примечание к сделке (как в amoCRM) — внутренняя заметка команды, клиент её
+// не видит и не получает в WhatsApp. Показывается и в карточке сделки, и
+// прямо в ленте переписки с клиентом (визуально отделена от сообщений).
+model DealNote {
+  id        String   @id @default(cuid())
+  dealId    String
+  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([dealId])
+}
+
+model Message {
+  id                String           @id @default(cuid())
+  companyId         String
+  company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  whatsappAccountId String
+  whatsappAccount   WhatsAppAccount  @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  contactId         String
+  contact           Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  direction         MessageDirection
+  waMessageId       String?          @unique
+  type              String // text / template / image / ...
+  body              String?
+  status            String? // sent / delivered / read / failed (для исходящих)
+  error             String? // текст ошибки от Meta, если status = failed
+  createdAt         DateTime         @default(now())
+
+  // Какой сотрудник отправил исходящее сообщение (видно в чате, кто отвечает
+  // клиенту). У входящих всегда null — их пишет клиент, не мы.
+  senderId String?
+  sender   User?   @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  // Медиа (image/video/audio/document) — своё хранилище не заводим, файл живёт
+  // в Meta (у них ~30 дней), мы храним только media_id и проксируем по запросу.
+  mediaId       String?
+  mediaMimeType String?
+  mediaFilename String?
+  isVoiceNote   Boolean @default(false)
+
+  // Пересылка — если сообщение переслано из другого чата, ссылка на оригинал.
+  forwardedFromId String?
+  forwardedFrom   Message?  @relation("Forward", fields: [forwardedFromId], references: [id], onDelete: SetNull)
+  forwardedTo     Message[] @relation("Forward")
+
+  broadcastRecipient BroadcastRecipient?
+
+  @@index([companyId, createdAt])
+  @@index([whatsappAccountId])
+  @@index([contactId])
+}
+
+model Template {
+  id                String          @id @default(cuid())
+  companyId         String
+  company           Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  whatsappAccountId String
+  whatsappAccount   WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  metaTemplateId    String?         @unique
+  name              String // технический slug для Meta — латиница/цифры/_, требование Graph API
+  displayName       String? // человекочитаемое имя для менеджеров (например, по-русски) — если не задано, в интерфейсе показывается name
+  language          String
+  category          String?
+  status            TemplateStatus  @default(PENDING)
+  body              String?
+  variableLabels    String[]        @default([]) // подписи переменных вида "Имя", "Номер" — позиция в массиве = номер {{n}}-1, для Meta всё равно уходит {{1}}, {{2}}
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  broadcasts Broadcast[]
+
+  @@index([companyId])
+}
+
+// Обычные заготовки текста — не WABA-шаблоны, не проходят модерацию Meta,
+// работают как обычное сообщение (значит только внутри 24-часового окна).
+// Нужны для частых ответов, которые не требуют официального шаблона —
+// быстрее в создании и не нужно ждать одобрения Meta.
+model Snippet {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  title     String // короткое название для поиска (через "/" в чате)
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+// Одна рассылка — привязана к шаблону и списку получателей на момент
+// отправки. recipientов status фиксирует исход именно попытки отправки
+// (SENT — реально ушёл в Graph API, SKIPPED — пропущен из-за персонализации,
+// FAILED — Meta отклонила запрос); дальнейшая судьба сообщения (доставлено/
+// прочитано) не дублируется отдельно — читается через messageId у Message,
+// который и так обновляется вебхуком статусов.
+model Broadcast {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  templateId  String
+  template    Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  recipients BroadcastRecipient[]
+
+  @@index([companyId])
+  @@index([templateId])
+}
+
+enum BroadcastRecipientStatus {
+  SENT
+  SKIPPED
+  FAILED
+}
+
+model BroadcastRecipient {
+  id          String                    @id @default(cuid())
+  broadcastId String
+  broadcast   Broadcast                 @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  contactId   String
+  contact     Contact                   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  messageId   String?                   @unique
+  message     Message?                  @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  status      BroadcastRecipientStatus
+  error       String? // причина SKIPPED/FAILED — для отчёта "вот кто именно и почему"
+
+  @@index([broadcastId])
+  @@index([contactId])
+}
+
+// Папки чатов (по аналогии с Телеграм) — личные для каждого сотрудника, не
+// общие на компанию: у каждого свой набор папок и своё распределение чатов
+// по ним, никак не влияет на то, что видят коллеги.
+model ChatFolder {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  contacts ChatFolderContact[]
+
+  @@index([userId])
+  @@index([companyId])
+}
+
+// Контакт может лежать в нескольких папках одновременно (как в Телеграм).
+model ChatFolderContact {
+  id        String     @id @default(cuid())
+  folderId  String
+  folder    ChatFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  @@unique([folderId, contactId])
+  @@index([contactId])
+}
+
+// Закреплённые чаты — тоже личные для каждого сотрудника.
+model ChatPin {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  pinnedAt  DateTime @default(now())
+
+  @@unique([userId, contactId])
+  @@index([contactId])
+}
+
+// Теги — общие на компанию (не личные, в отличие от папок чатов): категории
+// вроде "VIP" или "Проблемный" должна видеть вся команда одинаково. Каталог
+// тегов неограничен, но на одну сделку/контакт — не больше MAX_TAGS_PER_ENTITY
+// (см. lib/tags.ts), чтобы бейджи не расползались в интерфейсе.
+model Tag {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  color     String // hex-цвет бейджа, назначается автоматически при создании
+  createdAt DateTime @default(now())
+
+  deals    DealTag[]
+  contacts ContactTag[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+}
+
+model DealTag {
+  id        String   @id @default(cuid())
+  dealId    String
+  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  tagId     String
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([dealId, tagId])
+  @@index([tagId])
+}
+
+model ContactTag {
+  id        String   @id @default(cuid())
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tagId     String
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([contactId, tagId])
+  @@index([tagId])
+}
+
+// Простые правила-автоматизации ("боты"): триггер → (опционально) условия →
+// список действий. V1 — плоские правила, не визуальный конструктор цепочек
+// (пользователь просил и то и то; цепочки шагов — отдельная фаза 2 поверх
+// этой же таблицы: actions уже хранится как упорядоченный JSON-список,
+// достаточно будет добавить ветвление/паузы между шагами, не переделывая
+// модель данных). Логика выполнения — lib/automations-engine.ts.
+enum AutomationTriggerType {
+  KEYWORD // входящее сообщение содержит одно из ключевых слов
+  NEW_CONTACT // самое первое входящее сообщение от контакта
+  NO_REPLY_TIMEOUT // клиент написал, менеджер не ответил N минут
+  OUTSIDE_HOURS // входящее вне рабочих часов, заданных в самом правиле
+}
+
+model Automation {
+  id        String  @id @default(cuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  name          String
+  enabled       Boolean               @default(true)
+  triggerType   AutomationTriggerType
+  // Конфиг триггера, формат зависит от triggerType:
+  //  KEYWORD          — { keywords: string[] }
+  //  NEW_CONTACT      — {}
+  //  NO_REPLY_TIMEOUT — { afterMinutes: number }
+  //  OUTSIDE_HOURS    — { startMinute: number, endMinute: number, days: number[] } (0=вс..6=сб, локальное время компании)
+  triggerConfig Json                  @default("{}")
+  // Упорядоченный список действий: [{ type: "SEND_TEXT", text }, { type: "SEND_TEMPLATE", templateId },
+  // { type: "ADD_TAG", tagId }, { type: "ASSIGN", userId }, { type: "CREATE_TASK", title }]
+  actions       Json
+
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  runs AutomationRun[]
+
+  @@index([companyId])
+}
+
+// Лог срабатываний — история в UI + дедуп-защита: одно и то же входящее
+// сообщение не должно триггерить одно и то же правило дважды (веб-хук может
+// повторно прислать событие, а NO_REPLY_TIMEOUT/OUTSIDE_HOURS перепроверяются
+// на каждом опросе /api/notifications/poll, пока у менеджера открыт инбокс).
+model AutomationRun {
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  contactId    String?
+  messageId    String? // входящее сообщение, вызвавшее срабатывание — уникально вместе с automationId
+  ok           Boolean    @default(true)
+  detail       String? // текст ошибки, если какое-то действие не выполнилось
+
+  createdAt DateTime @default(now())
+
+  @@unique([automationId, messageId])
+  @@index([automationId])
+  @@index([contactId])
+}
+
+// Визуальный конструктор цепочек ("бот из нескольких шагов") — фаза 2 поверх
+// Automation. В отличие от плоских правил, шаг "Вопрос" ждёт ответа клиента
+// (может прийти хоть через час), поэтому состояние прохождения нужно хранить
+// между вебхук-событиями — для этого FlowRun.
+//
+// Формат nodes — не generic-граф с отдельной таблицей edges, а объект
+// { [nodeId]: NodeData } с "next"/"branches" прямо внутри данных узла:
+//   { type: 'message', text, next }
+//   { type: 'question', text, branches: [{ id, keyword, next }] } — branches
+//     всегда содержит один "иначе"-элемент с keyword: null, это гарантирует,
+//     что диалог не зависает намертво на неожиданном ответе клиента
+//   { type: 'add_tag' | 'assign' | 'create_task' | 'send_template', ...поля действия, next }
+//   { type: 'end' }
+// Проще редактировать формой и достаточно для DAG без циклов внутри одного
+// прохода (страховка от случайного цикла — лимит шагов в lib/flows-engine.ts).
+model Flow {
+  id            String                @id @default(cuid())
+  companyId     String
+  company       Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name          String
+  enabled       Boolean               @default(true)
+  triggerType   AutomationTriggerType
+  triggerConfig Json                  @default("{}")
+  startNodeId   String?
+  nodes         Json                  @default("{}")
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  runs FlowRun[]
+
+  @@index([companyId])
+}
+
+enum FlowRunStatus {
+  ACTIVE // выполняется прямо сейчас (внутри одного вызова движка)
+  WAITING // остановился на "Вопросе", ждёт следующего сообщения от клиента
+  DONE // дошёл до "Конца" либо оборвался по лимиту шагов
+}
+
+model FlowRun {
+  id            String        @id @default(cuid())
+  flowId        String
+  flow          Flow          @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  contactId     String
+  contact       Contact       @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  currentNodeId String?
+  status        FlowRunStatus @default(ACTIVE)
+  waitingSince  DateTime?
+  lastMessageId String? // последнее обработанное входящее сообщение — дедуп повторной доставки вебхука
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([flowId])
+  @@index([contactId])
+}
+
+// Журнал действий — кто что создал/изменил/удалил во всей системе. Пишется
+// автоматически из единого перехватчика на уровне Prisma (lib/activity-log.ts +
+// расширение клиента в lib/db.ts), а не руками в каждом роуте — так гарантированно
+// ничего не пропустим. companyId — чьих данных касается запись (для Company —
+// это id самой строки, для остальных моделей — их собственный companyId; null
+// для чисто платформенных объектов вроде PlatformUser). Без @relation намеренно —
+// журнал должен пережить удаление компании/пользователя, которых он описывает,
+// а не удаляться каскадом вместе с ними.
+model ActivityLog {
+  id                  String   @id @default(cuid())
+  companyId           String?
+  actorUserId         String?
+  actorPlatformUserId String?
+  actorName           String
+  actorEmail          String
+  model               String // имя модели Prisma, например "Contact"
+  action              String // create / update / upsert / delete / createMany / updateMany / deleteMany
+  recordId            String?
+  before              Json?
+  after               Json?
+  createdAt           DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([actorUserId])
+  @@index([actorPlatformUserId])
+  @@index([model, recordId])
+}
+
+// Сырой лог всего, что прислала Meta — источник истины, из которого строятся проекции выше.
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  wabaId      String?
+  field       String? // messages / message_template_status_update / ...
+  payload     Json
+  processedAt DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+
+  @@index([wabaId])
+  @@index([createdAt])
+}

@@ -1,0 +1,3694 @@
+[
+  {
+    "asset": "assets/official-sign-figure/p092-01.jpg",
+    "source_page": 92,
+    "source_object": "img189",
+    "candidate_sign_id": "1.1",
+    "position": {
+      "x0": 86.66,
+      "top": 99.22,
+      "x1": 262.91,
+      "bottom": 252.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-02.jpg",
+    "source_page": 92,
+    "source_object": "img190",
+    "candidate_sign_id": "1.2",
+    "position": {
+      "x0": 329.77,
+      "top": 99.22,
+      "x1": 501.52,
+      "bottom": 253.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-03.jpg",
+    "source_page": 92,
+    "source_object": "img191",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 567.19,
+      "top": 99.22,
+      "x1": 743.44,
+      "bottom": 216.22
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-04.jpg",
+    "source_page": 92,
+    "source_object": "img192",
+    "candidate_sign_id": "1.3.2",
+    "position": {
+      "x0": 328.27,
+      "top": 290.21,
+      "x1": 503.02,
+      "bottom": 477.71
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-05.jpg",
+    "source_page": 92,
+    "source_object": "img193",
+    "candidate_sign_id": "1.4.1",
+    "position": {
+      "x0": 77.44,
+      "top": 517.58,
+      "x1": 167.44,
+      "bottom": 690.83
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-06.jpg",
+    "source_page": 92,
+    "source_object": "img194",
+    "candidate_sign_id": "1.4.2",
+    "position": {
+      "x0": 180.6,
+      "top": 517.58,
+      "x1": 272.1,
+      "bottom": 692.33
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-07.jpg",
+    "source_page": 92,
+    "source_object": "img195",
+    "candidate_sign_id": "1.4.3",
+    "position": {
+      "x0": 305.63,
+      "top": 517.58,
+      "x1": 392.63,
+      "bottom": 691.58
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-08.jpg",
+    "source_page": 92,
+    "source_object": "img196",
+    "candidate_sign_id": "1.4.4",
+    "position": {
+      "x0": 441.86,
+      "top": 517.58,
+      "x1": 530.36,
+      "bottom": 691.58
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p092-09.jpg",
+    "source_page": 92,
+    "source_object": "img197",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 558.98,
+      "top": 517.58,
+      "x1": 649.73,
+      "bottom": 691.58
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-01.jpg",
+    "source_page": 93,
+    "source_object": "img200",
+    "candidate_sign_id": "1.5",
+    "position": {
+      "x0": 87.79,
+      "top": 99.22,
+      "x1": 261.79,
+      "bottom": 252.22
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-02.jpg",
+    "source_page": 93,
+    "source_object": "img201",
+    "candidate_sign_id": "1.6",
+    "position": {
+      "x0": 328.65,
+      "top": 99.22,
+      "x1": 502.65,
+      "bottom": 252.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-03.jpg",
+    "source_page": 93,
+    "source_object": "img202",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 568.31,
+      "top": 99.22,
+      "x1": 742.31,
+      "bottom": 255.22
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-04.jpg",
+    "source_page": 93,
+    "source_object": "img203",
+    "candidate_sign_id": "1.8",
+    "position": {
+      "x0": 88.54,
+      "top": 306.56,
+      "x1": 261.04,
+      "bottom": 460.31
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-05.jpg",
+    "source_page": 93,
+    "source_object": "img204",
+    "candidate_sign_id": "1.9",
+    "position": {
+      "x0": 329.4,
+      "top": 306.56,
+      "x1": 501.9,
+      "bottom": 463.31
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-06.jpg",
+    "source_page": 93,
+    "source_object": "img205",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 569.44,
+      "top": 306.56,
+      "x1": 741.19,
+      "bottom": 460.31
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-07.jpg",
+    "source_page": 93,
+    "source_object": "img206",
+    "candidate_sign_id": "1.11.1",
+    "position": {
+      "x0": 201.11,
+      "top": 503.18,
+      "x1": 375.11,
+      "bottom": 655.43
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p093-08.jpg",
+    "source_page": 93,
+    "source_object": "img207",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 546.19,
+      "top": 503.18,
+      "x1": 717.19,
+      "bottom": 657.68
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p094-01.jpg",
+    "source_page": 94,
+    "source_object": "img210",
+    "candidate_sign_id": "1.12.1",
+    "position": {
+      "x0": 207.11,
+      "top": 99.22,
+      "x1": 369.11,
+      "bottom": 243.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p094-02.jpg",
+    "source_page": 94,
+    "source_object": "img211",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 549.56,
+      "top": 99.22,
+      "x1": 713.81,
+      "bottom": 244.72
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p094-03.jpg",
+    "source_page": 94,
+    "source_object": "img212",
+    "candidate_sign_id": "1.13",
+    "position": {
+      "x0": 91.16,
+      "top": 285.34,
+      "x1": 258.41,
+      "bottom": 430.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p094-04.jpg",
+    "source_page": 94,
+    "source_object": "img213",
+    "candidate_sign_id": "1.14",
+    "position": {
+      "x0": 334.27,
+      "top": 285.34,
+      "x1": 497.02,
+      "bottom": 429.34
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p094-05.jpg",
+    "source_page": 94,
+    "source_object": "img214",
+    "candidate_sign_id": "1.16",
+    "position": {
+      "x0": 92.66,
+      "top": 472.95,
+      "x1": 256.91,
+      "bottom": 617.7
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p094-06.jpg",
+    "source_page": 94,
+    "source_object": "img215",
+    "candidate_sign_id": "1.16.1",
+    "position": {
+      "x0": 333.9,
+      "top": 472.95,
+      "x1": 497.4,
+      "bottom": 618.45
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p095-01.jpg",
+    "source_page": 95,
+    "source_object": "img218",
+    "candidate_sign_id": "1.18.1",
+    "position": {
+      "x0": 93.04,
+      "top": 99.22,
+      "x1": 256.54,
+      "bottom": 243.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p095-02.jpg",
+    "source_page": 95,
+    "source_object": "img219",
+    "candidate_sign_id": "1.18.2",
+    "position": {
+      "x0": 333.52,
+      "top": 99.22,
+      "x1": 497.77,
+      "bottom": 244.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p095-03.jpg",
+    "source_page": 95,
+    "source_object": "img220",
+    "candidate_sign_id": "1.19",
+    "position": {
+      "x0": 93.41,
+      "top": 285.34,
+      "x1": 256.16,
+      "bottom": 430.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p095-04.jpg",
+    "source_page": 95,
+    "source_object": "img221",
+    "candidate_sign_id": "1.20",
+    "position": {
+      "x0": 332.77,
+      "top": 285.34,
+      "x1": 498.52,
+      "bottom": 430.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p095-05.jpg",
+    "source_page": 95,
+    "source_object": "img222",
+    "candidate_sign_id": "1.22",
+    "position": {
+      "x0": 92.66,
+      "top": 470.7,
+      "x1": 256.91,
+      "bottom": 613.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p095-06.jpg",
+    "source_page": 95,
+    "source_object": "img223",
+    "candidate_sign_id": "1.23",
+    "position": {
+      "x0": 333.9,
+      "top": 470.7,
+      "x1": 497.4,
+      "bottom": 616.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p096-01.jpg",
+    "source_page": 96,
+    "source_object": "img226",
+    "candidate_sign_id": "1.25",
+    "position": {
+      "x0": 93.04,
+      "top": 99.22,
+      "x1": 256.54,
+      "bottom": 244.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p096-02.jpg",
+    "source_page": 96,
+    "source_object": "img227",
+    "candidate_sign_id": "1.26",
+    "position": {
+      "x0": 333.9,
+      "top": 99.22,
+      "x1": 497.4,
+      "bottom": 243.22
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p096-03.jpg",
+    "source_page": 96,
+    "source_object": "img228",
+    "candidate_sign_id": "1.28",
+    "position": {
+      "x0": 82.54,
+      "top": 284.59,
+      "x1": 267.04,
+      "bottom": 449.59
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p096-04.jpg",
+    "source_page": 96,
+    "source_object": "img229",
+    "candidate_sign_id": "1.29",
+    "position": {
+      "x0": 322.27,
+      "top": 284.59,
+      "x1": 509.02,
+      "bottom": 449.59
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p096-05.jpg",
+    "source_page": 96,
+    "source_object": "img230",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 560.44,
+      "top": 284.59,
+      "x1": 750.19,
+      "bottom": 449.59
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p096-06.jpg",
+    "source_page": 96,
+    "source_object": "img234",
+    "candidate_sign_id": "1.31.4",
+    "position": {
+      "x0": 232.24,
+      "top": 572.06,
+      "x1": 343.99,
+      "bottom": 682.31
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p097-01.jpg",
+    "source_page": 97,
+    "source_object": "img239",
+    "candidate_sign_id": "1.33",
+    "position": {
+      "x0": 180.04,
+      "top": 250.84,
+      "x1": 367.54,
+      "bottom": 417.34
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p097-02.jpg",
+    "source_page": 97,
+    "source_object": "img240",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 524.36,
+      "top": 250.84,
+      "x1": 710.36,
+      "bottom": 417.34
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p097-03.jpg",
+    "source_page": 97,
+    "source_object": "img241",
+    "candidate_sign_id": "2.1",
+    "position": {
+      "x0": 78.79,
+      "top": 472.8,
+      "x1": 270.79,
+      "bottom": 656.55
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p097-04.jpg",
+    "source_page": 97,
+    "source_object": "img242",
+    "candidate_sign_id": "2.2",
+    "position": {
+      "x0": 318.15,
+      "top": 472.8,
+      "x1": 513.15,
+      "bottom": 661.05
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p097-05.jpg",
+    "source_page": 97,
+    "source_object": "img243",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 561.19,
+      "top": 472.8,
+      "x1": 749.44,
+      "bottom": 637.8
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p098-01.jpg",
+    "source_page": 98,
+    "source_object": "img246",
+    "candidate_sign_id": "2.3.2",
+    "position": {
+      "x0": 92.29,
+      "top": 99.22,
+      "x1": 257.29,
+      "bottom": 244.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p098-02.jpg",
+    "source_page": 98,
+    "source_object": "img247",
+    "candidate_sign_id": "2.3.3",
+    "position": {
+      "x0": 335.02,
+      "top": 99.22,
+      "x1": 496.27,
+      "bottom": 243.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p098-03.jpg",
+    "source_page": 98,
+    "source_object": "img248",
+    "candidate_sign_id": "2.3.5",
+    "position": {
+      "x0": 93.79,
+      "top": 285.34,
+      "x1": 255.79,
+      "bottom": 427.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p098-04.jpg",
+    "source_page": 98,
+    "source_object": "img249",
+    "candidate_sign_id": "2.3.6",
+    "position": {
+      "x0": 334.27,
+      "top": 285.34,
+      "x1": 497.02,
+      "bottom": 427.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p098-05.jpg",
+    "source_page": 98,
+    "source_object": "img250",
+    "candidate_sign_id": "2.4",
+    "position": {
+      "x0": 91.91,
+      "top": 472.58,
+      "x1": 257.66,
+      "bottom": 618.08
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p098-06.jpg",
+    "source_page": 98,
+    "source_object": "img251",
+    "candidate_sign_id": "2.5",
+    "position": {
+      "x0": 339.52,
+      "top": 472.58,
+      "x1": 491.77,
+      "bottom": 619.58
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p099-01.jpg",
+    "source_page": 99,
+    "source_object": "img254",
+    "candidate_sign_id": "2.7",
+    "position": {
+      "x0": 342.15,
+      "top": 99.22,
+      "x1": 489.15,
+      "bottom": 245.47
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p099-02.jpg",
+    "source_page": 99,
+    "source_object": "img255",
+    "candidate_sign_id": "3.1",
+    "position": {
+      "x0": 98.66,
+      "top": 308.44,
+      "x1": 250.91,
+      "bottom": 455.44
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p099-03.jpg",
+    "source_page": 99,
+    "source_object": "img256",
+    "candidate_sign_id": "3.2",
+    "position": {
+      "x0": 339.15,
+      "top": 308.44,
+      "x1": 492.15,
+      "bottom": 455.44
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p099-04.png",
+    "source_page": 99,
+    "source_object": "img259",
+    "candidate_sign_id": "3.5",
+    "position": {
+      "x0": 374.4,
+      "top": 506.4,
+      "x1": 456.9,
+      "bottom": 588.9
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p099-05.jpg",
+    "source_page": 99,
+    "source_object": "img257",
+    "candidate_sign_id": "3.4",
+    "position": {
+      "x0": 99.41,
+      "top": 509.78,
+      "x1": 250.16,
+      "bottom": 660.53
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p100-01.jpg",
+    "source_page": 100,
+    "source_object": "img262",
+    "candidate_sign_id": "3.7",
+    "position": {
+      "x0": 101.29,
+      "top": 99.22,
+      "x1": 248.29,
+      "bottom": 243.22
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p100-02.jpg",
+    "source_page": 100,
+    "source_object": "img263",
+    "candidate_sign_id": "3.8",
+    "position": {
+      "x0": 341.02,
+      "top": 99.22,
+      "x1": 490.27,
+      "bottom": 249.22
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p100-03.jpg",
+    "source_page": 100,
+    "source_object": "img264",
+    "candidate_sign_id": "3.9",
+    "position": {
+      "x0": 97.91,
+      "top": 294.56,
+      "x1": 251.66,
+      "bottom": 446.06
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p100-04.png",
+    "source_page": 100,
+    "source_object": "img266",
+    "candidate_sign_id": "3.10",
+    "position": {
+      "x0": 374.4,
+      "top": 294.56,
+      "x1": 456.9,
+      "bottom": 377.06
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p100-05.png",
+    "source_page": 100,
+    "source_object": "img268",
+    "candidate_sign_id": "3.12",
+    "position": {
+      "x0": 133.54,
+      "top": 497.4,
+      "x1": 216.04,
+      "bottom": 579.9
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p100-06.png",
+    "source_page": 100,
+    "source_object": "img270",
+    "candidate_sign_id": "3.13",
+    "position": {
+      "x0": 374.4,
+      "top": 497.4,
+      "x1": 456.9,
+      "bottom": 579.9
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-01.png",
+    "source_page": 101,
+    "source_object": "img274",
+    "candidate_sign_id": "3.15",
+    "position": {
+      "x0": 133.54,
+      "top": 99.22,
+      "x1": 216.04,
+      "bottom": 181.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-02.jpg",
+    "source_page": 101,
+    "source_object": "img275",
+    "candidate_sign_id": "3.16",
+    "position": {
+      "x0": 341.02,
+      "top": 99.22,
+      "x1": 490.27,
+      "bottom": 245.47
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-03.jpg",
+    "source_page": 101,
+    "source_object": "img276",
+    "candidate_sign_id": "3.17.2",
+    "position": {
+      "x0": 96.41,
+      "top": 289.09,
+      "x1": 253.16,
+      "bottom": 435.34
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-04.jpg",
+    "source_page": 101,
+    "source_object": "img277",
+    "candidate_sign_id": "3.17.3",
+    "position": {
+      "x0": 341.02,
+      "top": 289.09,
+      "x1": 490.27,
+      "bottom": 435.34
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-05.png",
+    "source_page": 101,
+    "source_object": "img279",
+    "candidate_sign_id": "3.18.2",
+    "position": {
+      "x0": 133.54,
+      "top": 474.83,
+      "x1": 216.04,
+      "bottom": 557.33
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-06.jpg",
+    "source_page": 101,
+    "source_object": "img280",
+    "candidate_sign_id": "3.19",
+    "position": {
+      "x0": 360.52,
+      "top": 474.83,
+      "x1": 470.77,
+      "bottom": 581.33
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-07.jpg",
+    "source_page": 101,
+    "source_object": "img281",
+    "candidate_sign_id": "3.21",
+    "position": {
+      "x0": 120.41,
+      "top": 617.81,
+      "x1": 229.16,
+      "bottom": 726.56
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p101-08.jpg",
+    "source_page": 101,
+    "source_object": "img282",
+    "candidate_sign_id": "3.22",
+    "position": {
+      "x0": 362.4,
+      "top": 617.81,
+      "x1": 468.9,
+      "bottom": 724.31
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p102-01.png",
+    "source_page": 102,
+    "source_object": "img286",
+    "candidate_sign_id": "3.24",
+    "position": {
+      "x0": 133.54,
+      "top": 102.75,
+      "x1": 216.04,
+      "bottom": 185.25
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p102-02.png",
+    "source_page": 102,
+    "source_object": "img288",
+    "candidate_sign_id": "3.25",
+    "position": {
+      "x0": 374.4,
+      "top": 102.75,
+      "x1": 456.9,
+      "bottom": 185.25
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p102-03.png",
+    "source_page": 102,
+    "source_object": "img290",
+    "candidate_sign_id": "3.27",
+    "position": {
+      "x0": 113.29,
+      "top": 225.11,
+      "x1": 236.29,
+      "bottom": 348.11
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p102-04.png",
+    "source_page": 102,
+    "source_object": "img292",
+    "candidate_sign_id": "3.28",
+    "position": {
+      "x0": 374.4,
+      "top": 225.11,
+      "x1": 456.9,
+      "bottom": 307.61
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p102-05.png",
+    "source_page": 102,
+    "source_object": "img294",
+    "candidate_sign_id": "3.30",
+    "position": {
+      "x0": 133.54,
+      "top": 407.85,
+      "x1": 216.04,
+      "bottom": 490.35
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p102-06.png",
+    "source_page": 102,
+    "source_object": "img296",
+    "candidate_sign_id": "3.31",
+    "position": {
+      "x0": 374.4,
+      "top": 407.85,
+      "x1": 456.9,
+      "bottom": 490.35
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p102-07.jpg",
+    "source_page": 102,
+    "source_object": "img297",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 341.02,
+      "top": 610.31,
+      "x1": 490.27,
+      "bottom": 758.81
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p103-01.jpg",
+    "source_page": 103,
+    "source_object": "img300",
+    "candidate_sign_id": "4.1.1",
+    "position": {
+      "x0": 99.41,
+      "top": 164.7,
+      "x1": 250.16,
+      "bottom": 311.7
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p103-02.jpg",
+    "source_page": 103,
+    "source_object": "img301",
+    "candidate_sign_id": "4.1.2",
+    "position": {
+      "x0": 342.15,
+      "top": 164.7,
+      "x1": 489.15,
+      "bottom": 310.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p103-03.jpg",
+    "source_page": 103,
+    "source_object": "img302",
+    "candidate_sign_id": "4.1.4",
+    "position": {
+      "x0": 100.91,
+      "top": 352.31,
+      "x1": 248.66,
+      "bottom": 501.56
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p103-04.jpg",
+    "source_page": 103,
+    "source_object": "img303",
+    "candidate_sign_id": "4.1.5",
+    "position": {
+      "x0": 342.15,
+      "top": 352.31,
+      "x1": 489.15,
+      "bottom": 499.31
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p103-05.jpg",
+    "source_page": 103,
+    "source_object": "img304",
+    "candidate_sign_id": "4.2.1",
+    "position": {
+      "x0": 98.66,
+      "top": 541.43,
+      "x1": 250.91,
+      "bottom": 691.43
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p103-06.jpg",
+    "source_page": 103,
+    "source_object": "img305",
+    "candidate_sign_id": "4.2.2",
+    "position": {
+      "x0": 340.65,
+      "top": 541.43,
+      "x1": 490.65,
+      "bottom": 689.93
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p104-01.jpg",
+    "source_page": 104,
+    "source_object": "img308",
+    "candidate_sign_id": "4.3",
+    "position": {
+      "x0": 101.66,
+      "top": 99.22,
+      "x1": 247.91,
+      "bottom": 244.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p104-02.jpg",
+    "source_page": 104,
+    "source_object": "img309",
+    "candidate_sign_id": "4.4",
+    "position": {
+      "x0": 341.02,
+      "top": 99.22,
+      "x1": 490.27,
+      "bottom": 243.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p104-03.jpg",
+    "source_page": 104,
+    "source_object": "img310",
+    "candidate_sign_id": "4.5.1",
+    "position": {
+      "x0": 98.29,
+      "top": 296.81,
+      "x1": 251.29,
+      "bottom": 445.31
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p104-04.jpg",
+    "source_page": 104,
+    "source_object": "img311",
+    "candidate_sign_id": "4.5.4",
+    "position": {
+      "x0": 344.02,
+      "top": 296.81,
+      "x1": 487.27,
+      "bottom": 446.06
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p104-05.jpg",
+    "source_page": 104,
+    "source_object": "img312",
+    "candidate_sign_id": "4.5.6",
+    "position": {
+      "x0": 100.16,
+      "top": 501.53,
+      "x1": 249.41,
+      "bottom": 651.53
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p104-06.jpg",
+    "source_page": 104,
+    "source_object": "img313",
+    "candidate_sign_id": "4.5.7",
+    "position": {
+      "x0": 342.9,
+      "top": 501.53,
+      "x1": 488.4,
+      "bottom": 649.28
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p105-01.jpg",
+    "source_page": 105,
+    "source_object": "img316",
+    "candidate_sign_id": "4.7",
+    "position": {
+      "x0": 102.04,
+      "top": 99.22,
+      "x1": 247.54,
+      "bottom": 244.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p105-02.jpg",
+    "source_page": 105,
+    "source_object": "img317",
+    "candidate_sign_id": "4.9.1",
+    "position": {
+      "x0": 100.54,
+      "top": 300.19,
+      "x1": 249.04,
+      "bottom": 490.69
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p105-03.jpg",
+    "source_page": 105,
+    "source_object": "img318",
+    "candidate_sign_id": "4.9.2",
+    "position": {
+      "x0": 340.65,
+      "top": 300.19,
+      "x1": 490.65,
+      "bottom": 490.69
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p105-04.jpg",
+    "source_page": 105,
+    "source_object": "img319",
+    "candidate_sign_id": "5.1",
+    "position": {
+      "x0": 224.74,
+      "top": 550.28,
+      "x1": 351.49,
+      "bottom": 733.28
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p105-05.jpg",
+    "source_page": 105,
+    "source_object": "img320",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 568.31,
+      "top": 550.28,
+      "x1": 695.06,
+      "bottom": 734.78
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p106-01.jpg",
+    "source_page": 106,
+    "source_object": "img323",
+    "candidate_sign_id": "5.3",
+    "position": {
+      "x0": 225.11,
+      "top": 118.2,
+      "x1": 351.11,
+      "bottom": 300.45
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p106-02.jpg",
+    "source_page": 106,
+    "source_object": "img324",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 569.06,
+      "top": 118.2,
+      "x1": 694.31,
+      "bottom": 300.45
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p106-03.png",
+    "source_page": 106,
+    "source_object": "img326",
+    "candidate_sign_id": "5.5",
+    "position": {
+      "x0": 250.61,
+      "top": 336.94,
+      "x1": 325.61,
+      "bottom": 411.94
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p106-04.png",
+    "source_page": 106,
+    "source_object": "img328",
+    "candidate_sign_id": "5.7.1",
+    "position": {
+      "x0": 223.61,
+      "top": 462.53,
+      "x1": 352.61,
+      "bottom": 506.03
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p106-05.png",
+    "source_page": 106,
+    "source_object": "img330",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 567.19,
+      "top": 462.53,
+      "x1": 696.19,
+      "bottom": 506.78
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p106-06.jpg",
+    "source_page": 106,
+    "source_object": "img331",
+    "candidate_sign_id": "5.8.1",
+    "position": {
+      "x0": 280.16,
+      "top": 548.14,
+      "x1": 548.66,
+      "bottom": 680.89
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-01.png",
+    "source_page": 107,
+    "source_object": "img335",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 177.64,
+      "top": 99.22,
+      "x1": 280.39,
+      "bottom": 201.97
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-02.png",
+    "source_page": 107,
+    "source_object": "img337",
+    "candidate_sign_id": "5.8.2",
+    "position": {
+      "x0": 282.52,
+      "top": 99.22,
+      "x1": 385.27,
+      "bottom": 201.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-03.png",
+    "source_page": 107,
+    "source_object": "img339",
+    "candidate_sign_id": "5.8.2",
+    "position": {
+      "x0": 387.41,
+      "top": 99.22,
+      "x1": 490.16,
+      "bottom": 201.97
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-04.jpg",
+    "source_page": 107,
+    "source_object": "img340",
+    "candidate_sign_id": "5.8.2",
+    "position": {
+      "x0": 211.24,
+      "top": 240.52,
+      "x1": 346.99,
+      "bottom": 374.02
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-05.jpg",
+    "source_page": 107,
+    "source_object": "img341",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 549.23,
+      "top": 240.52,
+      "x1": 683.48,
+      "bottom": 376.27
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-06.jpg",
+    "source_page": 107,
+    "source_object": "img342",
+    "candidate_sign_id": "5.8.3",
+    "position": {
+      "x0": 143.44,
+      "top": 417.64,
+      "x1": 278.44,
+      "bottom": 553.39
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-07.jpg",
+    "source_page": 107,
+    "source_object": "img343",
+    "candidate_sign_id": "5.8.3",
+    "position": {
+      "x0": 280.58,
+      "top": 417.64,
+      "x1": 414.83,
+      "bottom": 552.64
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-08.jpg",
+    "source_page": 107,
+    "source_object": "img344",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 547.73,
+      "top": 417.64,
+      "x1": 684.98,
+      "bottom": 550.39
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-09.jpg",
+    "source_page": 107,
+    "source_object": "img345",
+    "candidate_sign_id": "5.8.4",
+    "position": {
+      "x0": 194.03,
+      "top": 593.25,
+      "x1": 329.78,
+      "bottom": 728.25
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p107-10.jpg",
+    "source_page": 107,
+    "source_object": "img346",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 530.1,
+      "top": 593.25,
+      "x1": 668.1,
+      "bottom": 729.0
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-01.jpg",
+    "source_page": 108,
+    "source_object": "img349",
+    "candidate_sign_id": "5.8.5",
+    "position": {
+      "x0": 190.65,
+      "top": 105.19,
+      "x1": 315.9,
+      "bottom": 229.69
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-02.jpg",
+    "source_page": 108,
+    "source_object": "img350",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 527.89,
+      "top": 105.19,
+      "x1": 653.14,
+      "bottom": 230.44
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-03.jpg",
+    "source_page": 108,
+    "source_object": "img351",
+    "candidate_sign_id": "5.8.6а",
+    "position": {
+      "x0": 120.64,
+      "top": 271.05,
+      "x1": 243.64,
+      "bottom": 396.3
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-04.jpg",
+    "source_page": 108,
+    "source_object": "img352",
+    "candidate_sign_id": "5.8.6б",
+    "position": {
+      "x0": 312.83,
+      "top": 271.05,
+      "x1": 438.08,
+      "bottom": 394.8
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-05.jpg",
+    "source_page": 108,
+    "source_object": "img353",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 545.1,
+      "top": 271.05,
+      "x1": 670.35,
+      "bottom": 396.3
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-06.jpg",
+    "source_page": 108,
+    "source_object": "img354",
+    "candidate_sign_id": "5.8.6г",
+    "position": {
+      "x0": 191.03,
+      "top": 436.91,
+      "x1": 315.53,
+      "bottom": 560.66
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-07.jpg",
+    "source_page": 108,
+    "source_object": "img355",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 528.64,
+      "top": 436.91,
+      "x1": 652.39,
+      "bottom": 561.41
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-08.jpg",
+    "source_page": 108,
+    "source_object": "img356",
+    "candidate_sign_id": "5.8.7",
+    "position": {
+      "x0": 170.36,
+      "top": 602.78,
+      "x1": 414.11,
+      "bottom": 724.28
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p108-09.jpg",
+    "source_page": 108,
+    "source_object": "img357",
+    "candidate_sign_id": "5.8.7",
+    "position": {
+      "x0": 416.25,
+      "top": 602.78,
+      "x1": 658.5,
+      "bottom": 728.03
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-01.jpg",
+    "source_page": 109,
+    "source_object": "img360",
+    "candidate_sign_id": "5.8.8",
+    "position": {
+      "x0": 131.4,
+      "top": 103.46,
+      "x1": 375.15,
+      "bottom": 227.96
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-02.jpg",
+    "source_page": 109,
+    "source_object": "img361",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 509.89,
+      "top": 103.46,
+      "x1": 671.14,
+      "bottom": 225.71
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-03.jpg",
+    "source_page": 109,
+    "source_object": "img362",
+    "candidate_sign_id": "5.8.9",
+    "position": {
+      "x0": 292.16,
+      "top": 269.33,
+      "x1": 536.66,
+      "bottom": 394.58
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-04.jpg",
+    "source_page": 109,
+    "source_object": "img363",
+    "candidate_sign_id": "5.9",
+    "position": {
+      "x0": 190.65,
+      "top": 438.56,
+      "x1": 315.9,
+      "bottom": 563.81
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-05.jpg",
+    "source_page": 109,
+    "source_object": "img364",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 529.01,
+      "top": 438.56,
+      "x1": 652.01,
+      "bottom": 563.81
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-06.jpg",
+    "source_page": 109,
+    "source_object": "img365",
+    "candidate_sign_id": "5.9.2",
+    "position": {
+      "x0": 119.89,
+      "top": 603.68,
+      "x1": 244.39,
+      "bottom": 726.68
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-07.jpg",
+    "source_page": 109,
+    "source_object": "img366",
+    "candidate_sign_id": "5.9.3",
+    "position": {
+      "x0": 312.83,
+      "top": 603.68,
+      "x1": 438.08,
+      "bottom": 728.93
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p109-08.jpg",
+    "source_page": 109,
+    "source_object": "img367",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 545.85,
+      "top": 603.68,
+      "x1": 669.6,
+      "bottom": 726.68
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-01.jpg",
+    "source_page": 110,
+    "source_object": "img370",
+    "candidate_sign_id": "5.10.1",
+    "position": {
+      "x0": 110.48,
+      "top": 105.11,
+      "x1": 236.48,
+      "bottom": 230.36
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-02.jpg",
+    "source_page": 110,
+    "source_object": "img371",
+    "candidate_sign_id": "5.10.2",
+    "position": {
+      "x0": 287.66,
+      "top": 105.11,
+      "x1": 411.41,
+      "bottom": 230.36
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-03.jpg",
+    "source_page": 110,
+    "source_object": "img372",
+    "candidate_sign_id": "5.10.3",
+    "position": {
+      "x0": 435.71,
+      "top": 105.11,
+      "x1": 560.96,
+      "bottom": 229.61
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-04.jpg",
+    "source_page": 110,
+    "source_object": "img373",
+    "candidate_sign_id": "5.10.5",
+    "position": {
+      "x0": 110.48,
+      "top": 282.45,
+      "x1": 236.48,
+      "bottom": 405.45
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-05.jpg",
+    "source_page": 110,
+    "source_object": "img374",
+    "candidate_sign_id": "5.10.7",
+    "position": {
+      "x0": 286.16,
+      "top": 282.45,
+      "x1": 412.91,
+      "bottom": 408.45
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-06.jpg",
+    "source_page": 110,
+    "source_object": "img375",
+    "candidate_sign_id": "5.10.8",
+    "position": {
+      "x0": 461.59,
+      "top": 282.45,
+      "x1": 589.09,
+      "bottom": 408.45
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-07.jpg",
+    "source_page": 110,
+    "source_object": "img376",
+    "candidate_sign_id": "5.11.1",
+    "position": {
+      "x0": 189.53,
+      "top": 459.79,
+      "x1": 317.03,
+      "bottom": 585.79
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-08.jpg",
+    "source_page": 110,
+    "source_object": "img377",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 527.89,
+      "top": 459.79,
+      "x1": 653.14,
+      "bottom": 585.04
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-09.png",
+    "source_page": 110,
+    "source_object": "img379",
+    "candidate_sign_id": "5.12",
+    "position": {
+      "x0": 148.76,
+      "top": 625.65,
+      "x1": 215.51,
+      "bottom": 723.9
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p110-10.png",
+    "source_page": 110,
+    "source_object": "img381",
+    "candidate_sign_id": "5.13",
+    "position": {
+      "x0": 342.45,
+      "top": 625.65,
+      "x1": 408.45,
+      "bottom": 723.9
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-01.jpg",
+    "source_page": 111,
+    "source_object": "img384",
+    "candidate_sign_id": "5.15",
+    "position": {
+      "x0": 139.57,
+      "top": 99.34,
+      "x1": 259.57,
+      "bottom": 218.59
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-02.jpg",
+    "source_page": 111,
+    "source_object": "img385",
+    "candidate_sign_id": "5.16.1",
+    "position": {
+      "x0": 349.35,
+      "top": 99.34,
+      "x1": 470.85,
+      "bottom": 220.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-03.jpg",
+    "source_page": 111,
+    "source_object": "img386",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 564.98,
+      "top": 99.34,
+      "x1": 684.98,
+      "bottom": 221.59
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-04.jpg",
+    "source_page": 111,
+    "source_object": "img387",
+    "candidate_sign_id": "5.16.3",
+    "position": {
+      "x0": 193.28,
+      "top": 262.2,
+      "x1": 313.28,
+      "bottom": 382.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-05.jpg",
+    "source_page": 111,
+    "source_object": "img388",
+    "candidate_sign_id": "5.17.1",
+    "position": {
+      "x0": 437.59,
+      "top": 262.2,
+      "x1": 559.09,
+      "bottom": 382.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-06.jpg",
+    "source_page": 111,
+    "source_object": "img389",
+    "candidate_sign_id": "5.17.3",
+    "position": {
+      "x0": 192.15,
+      "top": 424.31,
+      "x1": 314.4,
+      "bottom": 545.81
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-07.jpg",
+    "source_page": 111,
+    "source_object": "img390",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 530.14,
+      "top": 424.31,
+      "x1": 650.89,
+      "bottom": 543.56
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-08.jpg",
+    "source_page": 111,
+    "source_object": "img391",
+    "candidate_sign_id": "5.18.1",
+    "position": {
+      "x0": 171.53,
+      "top": 586.43,
+      "x1": 293.03,
+      "bottom": 707.18
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p111-09.jpg",
+    "source_page": 111,
+    "source_object": "img392",
+    "candidate_sign_id": "5.18.2",
+    "position": {
+      "x0": 508.35,
+      "top": 586.43,
+      "x1": 630.6,
+      "bottom": 707.93
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p112-01.jpg",
+    "source_page": 112,
+    "source_object": "img395",
+    "candidate_sign_id": "5.19.1",
+    "position": {
+      "x0": 122.14,
+      "top": 99.22,
+      "x1": 242.14,
+      "bottom": 221.47
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p112-02.jpg",
+    "source_page": 112,
+    "source_object": "img396",
+    "candidate_sign_id": "5.19.2",
+    "position": {
+      "x0": 315.83,
+      "top": 99.22,
+      "x1": 435.08,
+      "bottom": 219.22
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p112-03.jpg",
+    "source_page": 112,
+    "source_object": "img397",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 546.98,
+      "top": 99.22,
+      "x1": 668.48,
+      "bottom": 218.47
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p112-04.png",
+    "source_page": 112,
+    "source_object": "img400",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 550.39,
+      "top": 258.71,
+      "x1": 630.64,
+      "bottom": 387.71
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p112-05.jpg",
+    "source_page": 112,
+    "source_object": "img398",
+    "candidate_sign_id": "5.20.1",
+    "position": {
+      "x0": 113.03,
+      "top": 262.09,
+      "x1": 393.53,
+      "bottom": 437.59
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p112-06.png",
+    "source_page": 112,
+    "source_object": "img402",
+    "candidate_sign_id": "5.20.1",
+    "position": {
+      "x0": 180.53,
+      "top": 478.2,
+      "x1": 326.03,
+      "bottom": 568.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p112-07.png",
+    "source_page": 112,
+    "source_object": "img404",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 530.14,
+      "top": 478.2,
+      "x1": 650.89,
+      "bottom": 568.2
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p113-01.jpg",
+    "source_page": 113,
+    "source_object": "img407",
+    "candidate_sign_id": "5.20.2",
+    "position": {
+      "x0": 121.54,
+      "top": 99.23,
+      "x1": 416.29,
+      "bottom": 262.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p113-02.jpg",
+    "source_page": 113,
+    "source_object": "img408",
+    "candidate_sign_id": "5.20.2",
+    "position": {
+      "x0": 416.29,
+      "top": 99.23,
+      "x1": 707.29,
+      "bottom": 266.48
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p113-03.jpg",
+    "source_page": 113,
+    "source_object": "img409",
+    "candidate_sign_id": "5.20.3",
+    "position": {
+      "x0": 340.16,
+      "top": 311.21,
+      "x1": 488.66,
+      "bottom": 458.96
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p113-04.jpg",
+    "source_page": 113,
+    "source_object": "img410",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 155.74,
+      "top": 499.58,
+      "x1": 372.49,
+      "bottom": 626.33
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p113-05.jpg",
+    "source_page": 113,
+    "source_object": "img411",
+    "candidate_sign_id": "5.21.1",
+    "position": {
+      "x0": 374.63,
+      "top": 499.58,
+      "x1": 673.13,
+      "bottom": 629.33
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-01.jpg",
+    "source_page": 114,
+    "source_object": "img414",
+    "candidate_sign_id": "5.21.2",
+    "position": {
+      "x0": 194.36,
+      "top": 99.22,
+      "x1": 413.36,
+      "bottom": 240.22
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-02.jpg",
+    "source_page": 114,
+    "source_object": "img415",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 415.5,
+      "top": 99.22,
+      "x1": 634.5,
+      "bottom": 149.47
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-03.jpg",
+    "source_page": 114,
+    "source_object": "img416",
+    "candidate_sign_id": "5.22",
+    "position": {
+      "x0": 171.53,
+      "top": 280.09,
+      "x1": 335.03,
+      "bottom": 338.59
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-04.jpg",
+    "source_page": 114,
+    "source_object": "img417",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 508.39,
+      "top": 280.09,
+      "x1": 672.64,
+      "bottom": 337.84
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-05.jpg",
+    "source_page": 114,
+    "source_object": "img418",
+    "candidate_sign_id": "5.22а",
+    "position": {
+      "x0": 155.4,
+      "top": 367.73,
+      "x1": 351.15,
+      "bottom": 438.23
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-06.jpg",
+    "source_page": 114,
+    "source_object": "img419",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 493.01,
+      "top": 367.73,
+      "x1": 688.01,
+      "bottom": 437.48
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-07.jpg",
+    "source_page": 114,
+    "source_object": "img420",
+    "candidate_sign_id": "5.24",
+    "position": {
+      "x0": 174.53,
+      "top": 478.09,
+      "x1": 332.03,
+      "bottom": 526.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-08.jpg",
+    "source_page": 114,
+    "source_object": "img421",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 512.14,
+      "top": 478.09,
+      "x1": 668.89,
+      "bottom": 526.84
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-09.png",
+    "source_page": 114,
+    "source_object": "img423",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 191.03,
+      "top": 563.33,
+      "x1": 315.53,
+      "bottom": 603.83
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p114-10.jpg",
+    "source_page": 114,
+    "source_object": "img424",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 482.51,
+      "top": 563.33,
+      "x1": 698.51,
+      "bottom": 641.33
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p115-01.jpg",
+    "source_page": 115,
+    "source_object": "img427",
+    "candidate_sign_id": "5.27",
+    "position": {
+      "x0": 292.16,
+      "top": 99.23,
+      "x1": 536.66,
+      "bottom": 343.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p115-02.jpg",
+    "source_page": 115,
+    "source_object": "img432",
+    "candidate_sign_id": "5.29.2",
+    "position": {
+      "x0": 400.46,
+      "top": 463.58,
+      "x1": 488.96,
+      "bottom": 510.83
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p115-03.jpg",
+    "source_page": 115,
+    "source_object": "img433",
+    "candidate_sign_id": "5.30.1",
+    "position": {
+      "x0": 170.74,
+      "top": 549.56,
+      "x1": 370.24,
+      "bottom": 620.81
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p115-04.jpg",
+    "source_page": 115,
+    "source_object": "img434",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 507.98,
+      "top": 552.94,
+      "x1": 707.48,
+      "bottom": 624.19
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p115-05.jpg",
+    "source_page": 115,
+    "source_object": "img435",
+    "candidate_sign_id": "5.30.3",
+    "position": {
+      "x0": 314.66,
+      "top": 649.2,
+      "x1": 514.16,
+      "bottom": 719.7
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-01.png",
+    "source_page": 116,
+    "source_object": "img439",
+    "candidate_sign_id": "5.30.4",
+    "position": {
+      "x0": 206.03,
+      "top": 99.22,
+      "x1": 317.78,
+      "bottom": 136.72
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-02.png",
+    "source_page": 116,
+    "source_object": "img441",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 543.23,
+      "top": 99.22,
+      "x1": 654.98,
+      "bottom": 136.72
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-03.jpg",
+    "source_page": 116,
+    "source_object": "img442",
+    "candidate_sign_id": "5.31",
+    "position": {
+      "x0": 183.15,
+      "top": 177.34,
+      "x1": 340.65,
+      "bottom": 427.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-04.jpg",
+    "source_page": 116,
+    "source_object": "img443",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 474.6,
+      "top": 177.34,
+      "x1": 723.6,
+      "bottom": 259.09
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-05.jpg",
+    "source_page": 116,
+    "source_object": "img444",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 481.35,
+      "top": 284.1,
+      "x1": 716.85,
+      "bottom": 365.85
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-06.jpg",
+    "source_page": 116,
+    "source_object": "img445",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 481.35,
+      "top": 390.86,
+      "x1": 716.85,
+      "bottom": 472.61
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-07.jpg",
+    "source_page": 116,
+    "source_object": "img446",
+    "candidate_sign_id": "5.33",
+    "position": {
+      "x0": 294.41,
+      "top": 513.23,
+      "x1": 534.41,
+      "bottom": 589.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-08.png",
+    "source_page": 116,
+    "source_object": "img448",
+    "candidate_sign_id": "5.34.1",
+    "position": {
+      "x0": 219.15,
+      "top": 626.21,
+      "x1": 304.65,
+      "bottom": 739.46
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p116-09.png",
+    "source_page": 116,
+    "source_object": "img450",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 555.98,
+      "top": 626.21,
+      "x1": 642.23,
+      "bottom": 739.46
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p117-01.png",
+    "source_page": 117,
+    "source_object": "img454",
+    "candidate_sign_id": "5.35",
+    "position": {
+      "x0": 145.01,
+      "top": 118.2,
+      "x1": 219.26,
+      "bottom": 192.45
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p117-02.jpg",
+    "source_page": 117,
+    "source_object": "img455",
+    "candidate_sign_id": "5.36",
+    "position": {
+      "x0": 307.95,
+      "top": 118.2,
+      "x1": 442.95,
+      "bottom": 253.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p117-03.jpg",
+    "source_page": 117,
+    "source_object": "img456",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 540.6,
+      "top": 118.2,
+      "x1": 674.85,
+      "bottom": 253.2
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p117-04.jpg",
+    "source_page": 117,
+    "source_object": "img457",
+    "candidate_sign_id": "5.38",
+    "position": {
+      "x0": 219.49,
+      "top": 293.06,
+      "x1": 373.24,
+      "bottom": 519.56
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p118-01.jpg",
+    "source_page": 118,
+    "source_object": "img460",
+    "candidate_sign_id": "5.40",
+    "position": {
+      "x0": 222.11,
+      "top": 99.23,
+      "x1": 370.61,
+      "bottom": 322.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p118-02.jpg",
+    "source_page": 118,
+    "source_object": "img461",
+    "candidate_sign_id": "5.42",
+    "position": {
+      "x0": 222.86,
+      "top": 366.71,
+      "x1": 369.86,
+      "bottom": 588.71
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p118-03.jpg",
+    "source_page": 118,
+    "source_object": "img462",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 567.98,
+      "top": 366.71,
+      "x1": 699.23,
+      "bottom": 496.46
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p119-01.jpg",
+    "source_page": 119,
+    "source_object": "img465",
+    "candidate_sign_id": "5.44",
+    "position": {
+      "x0": 163.65,
+      "top": 99.23,
+      "x1": 342.9,
+      "bottom": 370.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p119-02.jpg",
+    "source_page": 119,
+    "source_object": "img466",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 524.14,
+      "top": 99.23,
+      "x1": 656.89,
+      "bottom": 300.98
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p119-03.jpg",
+    "source_page": 119,
+    "source_object": "img467",
+    "candidate_sign_id": "5.46",
+    "position": {
+      "x0": 163.28,
+      "top": 410.59,
+      "x1": 343.28,
+      "bottom": 679.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p119-04.jpg",
+    "source_page": 119,
+    "source_object": "img468",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 500.51,
+      "top": 410.59,
+      "x1": 680.51,
+      "bottom": 680.59
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p120-01.jpg",
+    "source_page": 120,
+    "source_object": "img471",
+    "candidate_sign_id": "5.48",
+    "position": {
+      "x0": 164.03,
+      "top": 99.23,
+      "x1": 342.53,
+      "bottom": 369.98
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p120-02.jpg",
+    "source_page": 120,
+    "source_object": "img472",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 524.14,
+      "top": 99.23,
+      "x1": 656.89,
+      "bottom": 300.23
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p120-03.png",
+    "source_page": 120,
+    "source_object": "img474",
+    "candidate_sign_id": "5.50",
+    "position": {
+      "x0": 203.78,
+      "top": 409.84,
+      "x1": 302.78,
+      "bottom": 559.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p120-04.png",
+    "source_page": 120,
+    "source_object": "img476",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 541.01,
+      "top": 409.84,
+      "x1": 640.01,
+      "bottom": 559.09
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p121-01.jpg",
+    "source_page": 121,
+    "source_object": "img479",
+    "candidate_sign_id": "6.1",
+    "position": {
+      "x0": 119.03,
+      "top": 99.23,
+      "x1": 297.53,
+      "bottom": 366.98
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p121-02.jpg",
+    "source_page": 121,
+    "source_object": "img480",
+    "candidate_sign_id": "6.2",
+    "position": {
+      "x0": 346.09,
+      "top": 99.23,
+      "x1": 526.09,
+      "bottom": 369.23
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p121-03.jpg",
+    "source_page": 121,
+    "source_object": "img481",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 558.6,
+      "top": 99.23,
+      "x1": 725.85,
+      "bottom": 351.98
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p121-04.jpg",
+    "source_page": 121,
+    "source_object": "img482",
+    "candidate_sign_id": "6.3а",
+    "position": {
+      "x0": 202.61,
+      "top": 409.09,
+      "x1": 355.61,
+      "bottom": 561.34
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p121-05.jpg",
+    "source_page": 121,
+    "source_object": "img483",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 539.48,
+      "top": 409.09,
+      "x1": 693.23,
+      "bottom": 561.34
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p122-01.jpg",
+    "source_page": 122,
+    "source_object": "img486",
+    "candidate_sign_id": "6.4",
+    "position": {
+      "x0": 118.28,
+      "top": 99.23,
+      "x1": 298.28,
+      "bottom": 367.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p122-02.jpg",
+    "source_page": 122,
+    "source_object": "img487",
+    "candidate_sign_id": "6.5",
+    "position": {
+      "x0": 346.09,
+      "top": 99.23,
+      "x1": 526.09,
+      "bottom": 371.48
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p122-03.jpg",
+    "source_page": 122,
+    "source_object": "img488",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 558.23,
+      "top": 99.23,
+      "x1": 726.23,
+      "bottom": 351.98
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p122-04.jpg",
+    "source_page": 122,
+    "source_object": "img489",
+    "candidate_sign_id": "6.7",
+    "position": {
+      "x0": 118.28,
+      "top": 411.34,
+      "x1": 298.28,
+      "bottom": 679.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p122-05.jpg",
+    "source_page": 122,
+    "source_object": "img490",
+    "candidate_sign_id": "6.8",
+    "position": {
+      "x0": 346.09,
+      "top": 411.34,
+      "x1": 526.09,
+      "bottom": 681.34
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p122-06.jpg",
+    "source_page": 122,
+    "source_object": "img491",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 556.35,
+      "top": 411.34,
+      "x1": 728.1,
+      "bottom": 670.84
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p123-01.jpg",
+    "source_page": 123,
+    "source_object": "img494",
+    "candidate_sign_id": "6.10",
+    "position": {
+      "x0": 118.65,
+      "top": 99.23,
+      "x1": 297.9,
+      "bottom": 369.23
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p123-02.jpg",
+    "source_page": 123,
+    "source_object": "img495",
+    "candidate_sign_id": "6.11",
+    "position": {
+      "x0": 347.59,
+      "top": 99.23,
+      "x1": 524.59,
+      "bottom": 366.23
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p123-03.jpg",
+    "source_page": 123,
+    "source_object": "img496",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 564.23,
+      "top": 99.23,
+      "x1": 720.23,
+      "bottom": 331.73
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p123-04.jpg",
+    "source_page": 123,
+    "source_object": "img497",
+    "candidate_sign_id": "6.13",
+    "position": {
+      "x0": 125.78,
+      "top": 409.09,
+      "x1": 290.78,
+      "bottom": 656.59
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p123-05.jpg",
+    "source_page": 123,
+    "source_object": "img498",
+    "candidate_sign_id": "6.14",
+    "position": {
+      "x0": 345.71,
+      "top": 409.09,
+      "x1": 526.46,
+      "bottom": 676.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p123-06.jpg",
+    "source_page": 123,
+    "source_object": "img499",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 558.6,
+      "top": 409.09,
+      "x1": 725.85,
+      "bottom": 675.34
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p124-01.jpg",
+    "source_page": 124,
+    "source_object": "img502",
+    "candidate_sign_id": "6.16",
+    "position": {
+      "x0": 118.65,
+      "top": 99.23,
+      "x1": 297.9,
+      "bottom": 367.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p124-02.jpg",
+    "source_page": 124,
+    "source_object": "img503",
+    "candidate_sign_id": "6.17",
+    "position": {
+      "x0": 347.59,
+      "top": 99.23,
+      "x1": 524.59,
+      "bottom": 367.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p124-03.jpg",
+    "source_page": 124,
+    "source_object": "img504",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 559.35,
+      "top": 99.23,
+      "x1": 725.1,
+      "bottom": 350.48
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p124-04.jpg",
+    "source_page": 124,
+    "source_object": "img505",
+    "candidate_sign_id": "6.19",
+    "position": {
+      "x0": 163.28,
+      "top": 419.06,
+      "x1": 343.28,
+      "bottom": 687.56
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p124-05.jpg",
+    "source_page": 124,
+    "source_object": "img506",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 495.26,
+      "top": 419.06,
+      "x1": 685.76,
+      "bottom": 707.06
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-01.jpg",
+    "source_page": 125,
+    "source_object": "img509",
+    "candidate_sign_id": "7.1.1",
+    "position": {
+      "x0": 78.3,
+      "top": 129.15,
+      "x1": 212.55,
+      "bottom": 198.15
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-02.jpg",
+    "source_page": 125,
+    "source_object": "img510",
+    "candidate_sign_id": "7.1.2",
+    "position": {
+      "x0": 227.06,
+      "top": 129.15,
+      "x1": 362.06,
+      "bottom": 263.4
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-03.jpg",
+    "source_page": 125,
+    "source_object": "img511",
+    "candidate_sign_id": "7.1.3",
+    "position": {
+      "x0": 376.61,
+      "top": 129.15,
+      "x1": 511.61,
+      "bottom": 198.9
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-04.jpg",
+    "source_page": 125,
+    "source_object": "img512",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 535.42,
+      "top": 129.15,
+      "x1": 651.67,
+      "bottom": 191.4
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-05.jpg",
+    "source_page": 125,
+    "source_object": "img513",
+    "candidate_sign_id": "7.2.1",
+    "position": {
+      "x0": 78.3,
+      "top": 304.01,
+      "x1": 212.55,
+      "bottom": 373.76
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-06.jpg",
+    "source_page": 125,
+    "source_object": "img517",
+    "candidate_sign_id": "7.2.5",
+    "position": {
+      "x0": 152.89,
+      "top": 464.03,
+      "x1": 287.14,
+      "bottom": 533.78
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-07.jpg",
+    "source_page": 125,
+    "source_object": "img518",
+    "candidate_sign_id": "7.2.6",
+    "position": {
+      "x0": 451.46,
+      "top": 464.03,
+      "x1": 585.71,
+      "bottom": 532.28
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-08.jpg",
+    "source_page": 125,
+    "source_object": "img519",
+    "candidate_sign_id": "7.3.1",
+    "position": {
+      "x0": 77.21,
+      "top": 574.39,
+      "x1": 213.71,
+      "bottom": 643.39
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-09.jpg",
+    "source_page": 125,
+    "source_object": "img520",
+    "candidate_sign_id": "7.3.2",
+    "position": {
+      "x0": 301.95,
+      "top": 574.39,
+      "x1": 436.95,
+      "bottom": 644.14
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-10.jpg",
+    "source_page": 125,
+    "source_object": "img521",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 525.23,
+      "top": 574.39,
+      "x1": 661.73,
+      "bottom": 643.39
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-11.jpg",
+    "source_page": 125,
+    "source_object": "img522",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 77.21,
+      "top": 681.38,
+      "x1": 212.21,
+      "bottom": 751.13
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-12.png",
+    "source_page": 125,
+    "source_object": "img526",
+    "candidate_sign_id": "7.4.3",
+    "position": {
+      "x0": 409.24,
+      "top": 681.38,
+      "x1": 478.99,
+      "bottom": 716.63
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p125-13.png",
+    "source_page": 125,
+    "source_object": "img528",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 558.67,
+      "top": 681.38,
+      "x1": 628.42,
+      "bottom": 716.63
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-01.png",
+    "source_page": 126,
+    "source_object": "img532",
+    "candidate_sign_id": "7.4.5",
+    "position": {
+      "x0": 110.55,
+      "top": 114.83,
+      "x1": 180.3,
+      "bottom": 150.08
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-02.png",
+    "source_page": 126,
+    "source_object": "img534",
+    "candidate_sign_id": "7.4.6",
+    "position": {
+      "x0": 259.69,
+      "top": 114.83,
+      "x1": 329.44,
+      "bottom": 150.08
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-03.png",
+    "source_page": 126,
+    "source_object": "img537",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 540.3,
+      "top": 114.83,
+      "x1": 646.8,
+      "bottom": 168.83
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-04.jpg",
+    "source_page": 126,
+    "source_object": "img535",
+    "candidate_sign_id": "7.4.7",
+    "position": {
+      "x0": 376.61,
+      "top": 118.2,
+      "x1": 511.61,
+      "bottom": 187.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-05.jpg",
+    "source_page": 126,
+    "source_object": "img538",
+    "candidate_sign_id": "7.4.8а",
+    "position": {
+      "x0": 165.26,
+      "top": 227.81,
+      "x1": 274.76,
+      "bottom": 284.81
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-06.jpg",
+    "source_page": 126,
+    "source_object": "img539",
+    "candidate_sign_id": "7.4.8б",
+    "position": {
+      "x0": 449.96,
+      "top": 227.81,
+      "x1": 587.21,
+      "bottom": 363.56
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-07.jpg",
+    "source_page": 126,
+    "source_object": "img540",
+    "candidate_sign_id": "7.4.9",
+    "position": {
+      "x0": 77.21,
+      "top": 400.05,
+      "x1": 212.96,
+      "bottom": 489.3
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-08.jpg",
+    "source_page": 126,
+    "source_object": "img541",
+    "candidate_sign_id": "7.4.10",
+    "position": {
+      "x0": 226.31,
+      "top": 400.05,
+      "x1": 362.81,
+      "bottom": 486.3
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-09.jpg",
+    "source_page": 126,
+    "source_object": "img542",
+    "candidate_sign_id": "7.4.11",
+    "position": {
+      "x0": 375.49,
+      "top": 400.05,
+      "x1": 510.49,
+      "bottom": 484.8
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-10.jpg",
+    "source_page": 126,
+    "source_object": "img543",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 527.92,
+      "top": 400.05,
+      "x1": 659.17,
+      "bottom": 484.8
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-11.jpg",
+    "source_page": 126,
+    "source_object": "img544",
+    "candidate_sign_id": "7.4.13",
+    "position": {
+      "x0": 77.55,
+      "top": 510.94,
+      "x1": 213.3,
+      "bottom": 598.69
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-12.jpg",
+    "source_page": 126,
+    "source_object": "img545",
+    "candidate_sign_id": "7.4.14",
+    "position": {
+      "x0": 227.06,
+      "top": 514.31,
+      "x1": 362.06,
+      "bottom": 602.06
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-13.jpg",
+    "source_page": 126,
+    "source_object": "img546",
+    "candidate_sign_id": "7.5.1",
+    "position": {
+      "x0": 77.55,
+      "top": 642.68,
+      "x1": 213.3,
+      "bottom": 713.93
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-14.jpg",
+    "source_page": 126,
+    "source_object": "img547",
+    "candidate_sign_id": "7.5.2",
+    "position": {
+      "x0": 301.99,
+      "top": 642.68,
+      "x1": 436.99,
+      "bottom": 712.43
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p126-15.jpg",
+    "source_page": 126,
+    "source_object": "img548",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 525.64,
+      "top": 642.68,
+      "x1": 661.39,
+      "bottom": 712.43
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-01.jpg",
+    "source_page": 127,
+    "source_object": "img551",
+    "candidate_sign_id": "7.5.4",
+    "position": {
+      "x0": 77.93,
+      "top": 100.84,
+      "x1": 212.93,
+      "bottom": 169.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-02.jpg",
+    "source_page": 127,
+    "source_object": "img552",
+    "candidate_sign_id": "7.5.5",
+    "position": {
+      "x0": 227.06,
+      "top": 100.84,
+      "x1": 362.06,
+      "bottom": 169.84
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-03.jpg",
+    "source_page": 127,
+    "source_object": "img553",
+    "candidate_sign_id": "7.5.6",
+    "position": {
+      "x0": 376.31,
+      "top": 100.84,
+      "x1": 509.81,
+      "bottom": 169.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-04.jpg",
+    "source_page": 127,
+    "source_object": "img554",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 532.05,
+      "top": 100.84,
+      "x1": 655.05,
+      "bottom": 163.84
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-05.jpg",
+    "source_page": 127,
+    "source_object": "img555",
+    "candidate_sign_id": "7.6.1",
+    "position": {
+      "x0": 77.93,
+      "top": 210.45,
+      "x1": 212.93,
+      "bottom": 280.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-06.jpg",
+    "source_page": 127,
+    "source_object": "img556",
+    "candidate_sign_id": "7.6.2",
+    "position": {
+      "x0": 226.69,
+      "top": 210.45,
+      "x1": 362.44,
+      "bottom": 280.2
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-07.jpg",
+    "source_page": 127,
+    "source_object": "img557",
+    "candidate_sign_id": "7.6.3",
+    "position": {
+      "x0": 377.74,
+      "top": 210.45,
+      "x1": 510.49,
+      "bottom": 279.45
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-08.jpg",
+    "source_page": 127,
+    "source_object": "img558",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 533.55,
+      "top": 210.45,
+      "x1": 653.55,
+      "bottom": 271.2
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-09.png",
+    "source_page": 127,
+    "source_object": "img561",
+    "candidate_sign_id": "7.6.6",
+    "position": {
+      "x0": 259.69,
+      "top": 301.84,
+      "x1": 329.44,
+      "bottom": 337.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-10.png",
+    "source_page": 127,
+    "source_object": "img563",
+    "candidate_sign_id": "7.6.7",
+    "position": {
+      "x0": 409.24,
+      "top": 301.84,
+      "x1": 478.99,
+      "bottom": 337.09
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-11.png",
+    "source_page": 127,
+    "source_object": "img565",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 558.67,
+      "top": 301.84,
+      "x1": 628.42,
+      "bottom": 337.09
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-12.jpg",
+    "source_page": 127,
+    "source_object": "img559",
+    "candidate_sign_id": "7.6.5",
+    "position": {
+      "x0": 78.3,
+      "top": 305.21,
+      "x1": 212.55,
+      "bottom": 374.21
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-13.png",
+    "source_page": 127,
+    "source_object": "img567",
+    "candidate_sign_id": "7.6.9",
+    "position": {
+      "x0": 110.55,
+      "top": 395.85,
+      "x1": 180.3,
+      "bottom": 431.1
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-14.png",
+    "source_page": 127,
+    "source_object": "img569",
+    "candidate_sign_id": "7.6.10",
+    "position": {
+      "x0": 259.69,
+      "top": 395.85,
+      "x1": 329.44,
+      "bottom": 431.1
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-15.png",
+    "source_page": 127,
+    "source_object": "img571",
+    "candidate_sign_id": "7.6.11",
+    "position": {
+      "x0": 409.24,
+      "top": 395.85,
+      "x1": 478.99,
+      "bottom": 431.1
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-16.png",
+    "source_page": 127,
+    "source_object": "img573",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 558.67,
+      "top": 395.85,
+      "x1": 628.42,
+      "bottom": 431.1
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-17.png",
+    "source_page": 127,
+    "source_object": "img575",
+    "candidate_sign_id": "7.6.13",
+    "position": {
+      "x0": 110.55,
+      "top": 452.74,
+      "x1": 180.3,
+      "bottom": 487.99
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-18.png",
+    "source_page": 127,
+    "source_object": "img577",
+    "candidate_sign_id": "7.6.14",
+    "position": {
+      "x0": 259.69,
+      "top": 452.74,
+      "x1": 329.44,
+      "bottom": 487.99
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-19.png",
+    "source_page": 127,
+    "source_object": "img579",
+    "candidate_sign_id": "7.6.15",
+    "position": {
+      "x0": 409.24,
+      "top": 452.74,
+      "x1": 478.99,
+      "bottom": 487.99
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-20.jpg",
+    "source_page": 127,
+    "source_object": "img580",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 530.55,
+      "top": 456.11,
+      "x1": 656.55,
+      "bottom": 521.36
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-21.jpg",
+    "source_page": 127,
+    "source_object": "img581",
+    "candidate_sign_id": "7.6.17",
+    "position": {
+      "x0": 152.14,
+      "top": 546.38,
+      "x1": 287.89,
+      "bottom": 616.13
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-22.jpg",
+    "source_page": 127,
+    "source_object": "img582",
+    "candidate_sign_id": "7.6.18",
+    "position": {
+      "x0": 451.09,
+      "top": 546.38,
+      "x1": 586.09,
+      "bottom": 614.63
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-23.jpg",
+    "source_page": 127,
+    "source_object": "img583",
+    "candidate_sign_id": "7.7",
+    "position": {
+      "x0": 78.68,
+      "top": 656.74,
+      "x1": 212.18,
+      "bottom": 726.49
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-24.jpg",
+    "source_page": 127,
+    "source_object": "img584",
+    "candidate_sign_id": "7.8",
+    "position": {
+      "x0": 228.56,
+      "top": 656.74,
+      "x1": 360.56,
+      "bottom": 723.49
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-25.jpg",
+    "source_page": 127,
+    "source_object": "img585",
+    "candidate_sign_id": "7.9",
+    "position": {
+      "x0": 376.61,
+      "top": 656.74,
+      "x1": 511.61,
+      "bottom": 724.99
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p127-26.jpg",
+    "source_page": 127,
+    "source_object": "img586",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 532.8,
+      "top": 656.74,
+      "x1": 654.3,
+      "bottom": 719.74
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-01.jpg",
+    "source_page": 128,
+    "source_object": "img589",
+    "candidate_sign_id": "7.11",
+    "position": {
+      "x0": 78.68,
+      "top": 131.36,
+      "x1": 212.18,
+      "bottom": 198.86
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-02.jpg",
+    "source_page": 128,
+    "source_object": "img590",
+    "candidate_sign_id": "7.13",
+    "position": {
+      "x0": 227.44,
+      "top": 131.36,
+      "x1": 361.69,
+      "bottom": 264.86
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-03.jpg",
+    "source_page": 128,
+    "source_object": "img591",
+    "candidate_sign_id": "7.14",
+    "position": {
+      "x0": 375.86,
+      "top": 131.36,
+      "x1": 512.36,
+      "bottom": 201.86
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-04.jpg",
+    "source_page": 128,
+    "source_object": "img592",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 532.42,
+      "top": 131.36,
+      "x1": 654.67,
+      "bottom": 194.36
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-05.jpg",
+    "source_page": 128,
+    "source_object": "img593",
+    "candidate_sign_id": "7.16",
+    "position": {
+      "x0": 78.3,
+      "top": 304.73,
+      "x1": 212.55,
+      "bottom": 372.98
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-06.jpg",
+    "source_page": 128,
+    "source_object": "img594",
+    "candidate_sign_id": "7.17",
+    "position": {
+      "x0": 229.69,
+      "top": 304.73,
+      "x1": 359.44,
+      "bottom": 370.73
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-07.jpg",
+    "source_page": 128,
+    "source_object": "img595",
+    "candidate_sign_id": "7.18",
+    "position": {
+      "x0": 378.49,
+      "top": 304.73,
+      "x1": 509.74,
+      "bottom": 371.48
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-08.jpg",
+    "source_page": 128,
+    "source_object": "img596",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 531.67,
+      "top": 304.73,
+      "x1": 655.42,
+      "bottom": 381.23
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-09.png",
+    "source_page": 128,
+    "source_object": "img600",
+    "candidate_sign_id": "7.22",
+    "position": {
+      "x0": 375.49,
+      "top": 422.81,
+      "x1": 512.74,
+      "bottom": 491.06
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-10.jpg",
+    "source_page": 128,
+    "source_object": "img601",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 527.92,
+      "top": 422.81,
+      "x1": 659.17,
+      "bottom": 508.31
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-11.jpg",
+    "source_page": 128,
+    "source_object": "img597",
+    "candidate_sign_id": "7.21",
+    "position": {
+      "x0": 77.55,
+      "top": 426.19,
+      "x1": 213.3,
+      "bottom": 493.69
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-12.jpg",
+    "source_page": 128,
+    "source_object": "img598",
+    "candidate_sign_id": "7.21.1",
+    "position": {
+      "x0": 227.06,
+      "top": 426.19,
+      "x1": 362.06,
+      "bottom": 504.19
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-13.jpg",
+    "source_page": 128,
+    "source_object": "img602",
+    "candidate_sign_id": "7.24",
+    "position": {
+      "x0": 78.3,
+      "top": 552.15,
+      "x1": 212.55,
+      "bottom": 621.15
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-14.jpg",
+    "source_page": 128,
+    "source_object": "img604",
+    "candidate_sign_id": "7.26",
+    "position": {
+      "x0": 376.24,
+      "top": 552.15,
+      "x1": 511.99,
+      "bottom": 622.65
+    },
+    "review_status": "auto-linked"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-15.jpg",
+    "source_page": 128,
+    "source_object": "img605",
+    "candidate_sign_id": null,
+    "position": {
+      "x0": 526.05,
+      "top": 552.15,
+      "x1": 661.05,
+      "bottom": 638.4
+    },
+    "review_status": "needs-manual-link"
+  },
+  {
+    "asset": "assets/official-sign-figure/p128-16.jpg",
+    "source_page": 128,
+    "source_object": "img603",
+    "candidate_sign_id": "7.25",
+    "position": {
+      "x0": 232.69,
+      "top": 555.53,
+      "x1": 356.44,
+      "bottom": 618.53
+    },
+    "review_status": "auto-linked"
+  }
+]

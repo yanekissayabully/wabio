@@ -1,0 +1,224 @@
+'use client'
+
+import { useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { ListTodo, Send as SendIcon, MessageCircle, IdCard, Settings as SettingsIcon } from 'lucide-react'
+import { InboxView } from '@/components/inbox-view'
+import { DealsBoard } from '@/components/deals-board'
+import { TeamPanel } from '@/components/team-panel'
+import { TemplatesPanel } from '@/components/templates-panel'
+import { SnippetsPanel } from '@/components/snippets-panel'
+import { TasksPanel } from '@/components/tasks-panel'
+import { SchedulePanel } from '@/components/schedule-panel'
+import { DistributionSettings } from '@/components/distribution-settings'
+import { DealAutoCreatePanel } from '@/components/deal-auto-create-panel'
+import { NotificationCenter } from '@/components/notification-center'
+import { SupportWidget } from '@/components/support-widget'
+import { TeamProfiles } from '@/components/team-profiles'
+import { ImportExportPanel } from '@/components/import-export-panel'
+import { AutomationsPanel } from '@/components/automations-panel'
+import { FlowsPanel } from '@/components/flows-panel'
+import { AnalyticsPanel } from '@/components/analytics-panel'
+import { ActivityLogView } from '@/components/activity-log-view'
+import { InboxHeader } from '@/components/inbox-header'
+import { LanguageSwitcher } from '@/components/language-switcher'
+import { SignOutButton } from '@/components/sign-out-button'
+import { useLocale } from '@/lib/i18n/context'
+
+type Tab = 'chats' | 'deals' | 'tasks' | 'templates' | 'settings'
+
+export function InboxTabs({
+  companyName, companyCode, email, companies, canInvite, whatsappAccounts, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
+}: {
+  companyName: string; companyCode: string; email: string
+  companies: any[]; canInvite: boolean; whatsappAccounts: { id: string; displayPhoneNumber: string }[]
+  userId: string; isAdmin: boolean; canManageTemplates: boolean; userRole: string
+  teamMembers: { id: string; name: string | null; email: string }[]
+  folders: { id: string; name: string; order: number; contactIds: string[] }[]
+}) {
+  const [tab, setTab] = useState<Tab>('chats')
+  const isOwner = userRole === 'OWNER'
+  const { t } = useLocale()
+  // Открытый чат живёт в ?chat=id (см. inbox-view.tsx) — читаем тот же
+  // параметр здесь, чтобы спрятать нижнюю навигацию, когда пользователь
+  // внутри полноэкранного диалога (иначе она рисуется поверх оверлея —
+  // у обоих z-40, порядок в DOM решает, и нижняя панель как раз рисуется
+  // последней).
+  const searchParams = useSearchParams()
+  const chatOpen = tab === 'chats' && !!searchParams.get('chat')
+
+  // Десктопный хедер переключает только эти три — Задачи/Шаблоны там живут
+  // в сворачиваемой полоске у переписки (см. ниже), не как отдельные вкладки.
+  const DESKTOP_TABS = [
+    ['chats', t('app.tabs.chats')],
+    ['deals', t('app.tabs.deals')],
+    ['settings', t('app.tabs.settings')],
+  ] as const
+
+  // На мобильном — нижняя панель как в Телеграме: Задачи и Шаблоны здесь уже
+  // полноценные вкладки (пользователь прислал скриншот и попросил перенести
+  // их вниз), а не блоки, которые нужно было проматывать под перепиской.
+  const MOBILE_TABS = [
+    ['chats', t('app.tabs.chats'), MessageCircle],
+    ['deals', t('app.tabs.deals'), IdCard],
+    ['tasks', t('app.tabs.tasks'), ListTodo],
+    ['templates', t('app.tabs.templates'), SendIcon],
+    ['settings', t('app.tabs.settings'), SettingsIcon],
+  ] as const
+
+  return (
+    // На мобильном/планшете — страница растёт и скроллится целиком
+    // (min-h-screen), навигация — нижняя панель фиксированной высоты, как в
+    // Телеграме (пользователь прислал скриншот). От lg — фиксированная
+    // высота ровно в экран (h-dvh), вся навигация в одном хедер-баре сверху
+    // на всю ширину — так просил раньше, "как в Битрикс24".
+    <div className="flex min-h-screen flex-col lg:h-dvh lg:overflow-hidden">
+      <NotificationCenter />
+
+      <div className="flex items-start justify-between gap-3 p-5 pb-0 md:p-10 md:pb-0 lg:hidden">
+        <InboxHeader companyName={companyName} companyCode={companyCode} email={email} />
+        <SupportWidget />
+      </div>
+
+      <header className="hidden shrink-0 items-center gap-6 border-b border-border bg-card px-6 py-2.5 lg:flex">
+        <span className="font-display text-lg font-semibold">Wabio</span>
+        <nav className="flex items-center gap-1">
+          {DESKTOP_TABS.map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${tab === key ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="ml-auto flex min-w-0 items-center gap-4">
+          <SupportWidget />
+          <p className="truncate text-xs text-muted-foreground">{companyName} · <span className="font-mono">{companyCode}</span> · {email}</p>
+        </div>
+      </header>
+
+      <div className="flex-1 pb-16 lg:min-h-0 lg:overflow-y-auto lg:pb-0">
+        {/* grid-cols-1 в базе обязателен, даже до lg: без явной колонки грид
+            использует content-based "auto" сайзинг, который может раздуть
+            колонку по содержимому и вытолкнуть её за пределы контейнера —
+            именно так randomly overflow'ило на мобильном (см. скриншот +
+            замер scrollWidth). min-w-0 у детей эту частную проблему не решает. */}
+        {tab === 'chats' && (
+          <>
+            {/* Мобильный/планшетный вид — карточка с отступами. Задачи и
+                шаблоны больше не стоят стопкой под перепиской — переехали в
+                нижнюю панель (вкладки "Задачи"/"Шаблоны"). */}
+            <div className="p-5 pt-0 md:p-10 md:pt-0 lg:hidden">
+              <InboxView companies={companies} teamMembers={teamMembers} isAdmin={isAdmin} initialFolders={folders} />
+            </div>
+
+            {/* Десктоп — во всю ширину и высоту экрана под хедером: рельс
+                папок + список чатов + переписка (все внутри InboxView)
+                занимают всё место, кроме узкой полоски с задачами/шаблонами
+                у правого края. Полоска — сворачиваемая: обычно ~64px с
+                иконками, при наведении "выезжает" поверх переписки (не
+                толкает её — position:absolute, layout не дёргается). */}
+            <div className="hidden lg:flex lg:h-full">
+              <InboxView companies={companies} teamMembers={teamMembers} isAdmin={isAdmin} initialFolders={folders} />
+              <div className="relative w-16 shrink-0">
+                <aside className="group absolute inset-y-0 right-0 z-30 flex w-16 flex-col overflow-hidden border-l border-border bg-card transition-[width] duration-200 ease-out hover:w-[400px] hover:shadow-2xl">
+                  <div className="flex flex-1 flex-col items-center gap-4 overflow-hidden py-4 group-hover:hidden">
+                    <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary" title={t('inboxTabs.myTasks')}><ListTodo className="size-5" /></span>
+                    <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary" title={t('inboxTabs.messageTemplates')}><SendIcon className="size-5" /></span>
+                  </div>
+                  <div className="hidden flex-1 flex-col gap-5 overflow-y-auto p-4 group-hover:flex">
+                    <TasksPanel mineOnly currentUserId={userId} canDelete={isAdmin} />
+                    <TemplatesPanel whatsappAccounts={whatsappAccounts} canManage={canManageTemplates} />
+                    <SnippetsPanel />
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Задачи и Шаблоны как отдельные полноэкранные вкладки — только
+            на мобильном (в нижней панели). На десктопе до них не добраться
+            через tab — там своя сворачиваемая полоска у переписки. */}
+        {tab === 'tasks' && (
+          <div className="p-5 md:p-10 lg:hidden">
+            <TasksPanel mineOnly currentUserId={userId} canDelete={isAdmin} />
+          </div>
+        )}
+
+        {tab === 'templates' && (
+          <div className="flex flex-col gap-5 p-5 md:p-10 lg:hidden">
+            <TemplatesPanel whatsappAccounts={whatsappAccounts} canManage={canManageTemplates} />
+            <SnippetsPanel />
+          </div>
+        )}
+
+        {tab === 'deals' && (
+          <div className="p-5 md:p-10">
+            <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-[1440px]">
+              <DealsBoard currentUserId={userId} isAdmin={isAdmin} />
+            </div>
+          </div>
+        )}
+
+        {tab === 'settings' && (
+          <div className="p-5 md:p-10">
+            <div className="mx-auto flex max-w-5xl flex-col gap-6 xl:max-w-6xl 2xl:max-w-[1440px]">
+              {/* Язык и выход переехали сюда с шапки — и на мобильном, и на
+                  десктопе (пользователь попросил не держать их в шапке). */}
+              <div className="rounded-[28px] border border-border bg-card p-6">
+                <h3 className="font-display text-lg font-semibold">{t('inboxTabs.account')}</h3>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">{t('inboxTabs.interfaceLanguage')}</p>
+                    <p className="text-xs text-muted-foreground">{t('inboxTabs.savedInBrowser')}</p>
+                  </div>
+                  <LanguageSwitcher />
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4">
+                  <p className="text-sm font-medium">{companyName} · <span className="font-mono">{companyCode}</span> · {email}</p>
+                  <SignOutButton />
+                </div>
+              </div>
+              {isAdmin && <AnalyticsPanel />}
+              <TeamProfiles currentUserId={userId} />
+              <TeamPanel canInvite={canInvite} isOwner={isOwner} currentUserId={userId} />
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start">
+                {isAdmin && <SchedulePanel members={teamMembers} />}
+                {isAdmin && <DistributionSettings />}
+              </div>
+              {isAdmin && <DealAutoCreatePanel />}
+              {isAdmin && <AutomationsPanel />}
+              {isAdmin && <FlowsPanel />}
+              {isAdmin && <ImportExportPanel />}
+              {isAdmin && <ActivityLogView scope="company" />}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Нижняя панель на мобильном — как в Телеграме (пользователь прислал
+          скриншот): Сделки/Задачи/Шаблоны/Настройки переехали сюда с
+          верхних вкладок-пилюль, освобождая место под шапкой для самого
+          важного — переписки. safe-area-отступ — чтобы не упиралась в
+          домашнюю полоску iPhone. */}
+      <nav
+        className={`fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card lg:hidden ${chatOpen ? 'hidden' : 'flex'}`}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        {MOBILE_TABS.map(([key, label, Icon]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition ${tab === key ? 'text-primary' : 'text-muted-foreground'}`}
+          >
+            <Icon className="size-5" />
+            {label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}

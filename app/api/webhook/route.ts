@@ -1,0 +1,235 @@
+import { NextRequest } from 'next/server'
+import crypto from 'crypto'
+import { db } from '@/lib/db'
+import { pickAssignee } from '@/lib/distribution'
+import { evaluateMessageTriggers } from '@/lib/automations-engine'
+import { evaluateFlowMessage } from '@/lib/flows-engine'
+
+export const runtime = 'nodejs'
+
+// Фиксированный wa_id официального системного аккаунта Meta "WhatsApp Business",
+// который шлёт новым номерам подсказки по настройке — не реальный клиент.
+const META_SYSTEM_WA_ID = '16465894168'
+
+// --- GET: Meta вызывает это один раз при настройке вебхука в кабинете,
+// чтобы убедиться, что мы владеем этим URL. Должны вернуть ровно hub.challenge.
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url)
+  const mode = searchParams.get('hub.mode')
+  const token = searchParams.get('hub.verify_token')
+  const challenge = searchParams.get('hub.challenge')
+
+  if (mode === 'subscribe' && token === process.env.WABIO_VERIFY_TOKEN) {
+    return new Response(challenge ?? '', { status: 200 })
+  }
+  return new Response('Forbidden', { status: 403 })
+}
+
+// --- POST: сюда прилетают реальные события — входящие сообщения,
+// статусы доставки, изменения статуса шаблонов и т.д.
+//
+// Стратегия: сначала всегда пишем сырой payload в WebhookEvent (это наш
+// журнал истины, из него можно пересобрать проекции заново, если логика
+// обработки поменяется). Потом best-effort раскладываем событие по
+// Contact/Message/Template — но только если найдём подключённый
+// WhatsAppAccount с таким phone_number_id/waba id. Пока в базе нет ни
+// одного реального клиента (Embedded Signup ещё не подключён), события
+// просто останутся в логе — это нормально и ожидаемо на этом этапе.
+export async function POST(req: NextRequest) {
+  const raw = await req.text()
+
+  const signature = req.headers.get('x-hub-signature-256')
+  const appSecret = process.env.META_APP_SECRET
+  if (appSecret && signature) {
+    const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(raw).digest('hex')
+    const valid =
+      expected.length === signature.length &&
+      crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
+    if (!valid) {
+      console.warn('Webhook: invalid signature, ignoring payload')
+      return new Response('EVENT_RECEIVED', { status: 200 })
+    }
+  }
+
+  let payload: any
+  try {
+    payload = JSON.parse(raw)
+  } catch {
+    return new Response('EVENT_RECEIVED', { status: 200 })
+  }
+
+  const entries: any[] = payload.entry ?? []
+  const event = await db.webhookEvent.create({
+    data: {
+      wabaId: entries[0]?.id ?? null,
+      field: entries[0]?.changes?.[0]?.field ?? null,
+      payload,
+    },
+  })
+
+  try {
+    for (const entry of entries) await processEntry(entry)
+    await db.webhookEvent.update({ where: { id: event.id }, data: { processedAt: new Date() } })
+  } catch (err) {
+    console.error('Webhook processing error:', err)
+    await db.webhookEvent.update({ where: { id: event.id }, data: { error: String(err) } })
+  }
+
+  return new Response('EVENT_RECEIVED', { status: 200 })
+}
+
+async function processEntry(entry: any) {
+  const wabaId: string | undefined = entry.id
+  for (const change of entry.changes ?? []) {
+    if (change.field === 'messages') {
+      await processMessages(change.value)
+    } else if (change.field === 'message_template_status_update') {
+      await processTemplateStatus(wabaId, change.value)
+    }
+  }
+}
+
+async function processMessages(value: any) {
+  const phoneNumberId: string | undefined = value?.metadata?.phone_number_id
+  if (!phoneNumberId) return
+  const account = await db.whatsAppAccount.findUnique({
+    where: { phoneNumberId },
+    include: { company: { select: { dealAutoCreateMode: true } } },
+  })
+  if (!account) return // клиент с этим номером ещё не подключён — оставляем только в логе
+
+  for (const msg of value.messages ?? []) {
+    const waId: string = msg.from
+    const profileName = value.contacts?.find((c: any) => c.wa_id === waId)?.profile?.name
+
+    // Meta сама шлёт новым бизнес-номерам служебные сообщения от системного
+    // аккаунта "WhatsApp Business" (советы по настройке и т.п.) — это не
+    // клиент, отфильтровываем, чтобы не засорять инбокс и не плодить сделки в CRM.
+    if (waId === META_SYSTEM_WA_ID || profileName === 'WhatsApp Business') continue
+
+    const contact = await db.contact.upsert({
+      where: { companyId_waId: { companyId: account.companyId, waId } },
+      update: { lastMessageAt: new Date(Number(msg.timestamp) * 1000), ...(profileName ? { name: profileName } : {}) },
+      create: { companyId: account.companyId, waId, name: profileName, lastMessageAt: new Date(Number(msg.timestamp) * 1000) },
+    })
+    const media = extractMedia(msg)
+    const message = await db.message.upsert({
+      where: { waMessageId: msg.id },
+      update: {},
+      create: {
+        companyId: account.companyId,
+        whatsappAccountId: account.id,
+        contactId: contact.id,
+        direction: 'INBOUND',
+        waMessageId: msg.id,
+        type: msg.type ?? 'unknown',
+        body: msg.text?.body ?? media?.caption ?? null,
+        mediaId: media?.id ?? null,
+        mediaMimeType: media?.mimeType ?? null,
+        mediaFilename: media?.filename ?? null,
+        isVoiceNote: media?.isVoiceNote ?? false,
+      },
+    })
+
+    // Автосоздание сделки на входящее обращение (ТЗ: "На этом этапе
+    // автоматически создаются сделки по входящим обращениям клиентов") —
+    // правило настраивается в Настройках (Company.dealAutoCreateMode),
+    // ONLY_IF_NO_OPEN — прежнее поведение по умолчанию.
+    const mode = account.company.dealAutoCreateMode
+    const openDeal = mode !== 'ALWAYS'
+      ? await db.deal.findFirst({ where: { contactId: contact.id, pipelineStage: { isWon: false, isLost: false } } })
+      : null
+    const shouldCreate = mode === 'ALWAYS'
+      ? true
+      : mode === 'NEVER_IF_ANY'
+        ? (await db.deal.count({ where: { contactId: contact.id } })) === 0
+        : !openDeal // ONLY_IF_NO_OPEN
+
+    if (shouldCreate) {
+      const firstStage = await db.pipelineStage.findFirst({
+        where: { companyId: account.companyId, isWon: false, isLost: false },
+        orderBy: { order: 'asc' },
+      })
+      if (firstStage) {
+        const assigneeId = await pickAssignee(account.companyId)
+        await db.deal.create({
+          data: {
+            companyId: account.companyId,
+            contactId: contact.id,
+            title: profileName || `+${waId}`,
+            stageId: firstStage.id,
+            assigneeId,
+            assignedAt: assigneeId ? new Date() : null,
+          },
+        })
+      }
+    } else if (openDeal) {
+      // Клиент написал сам — чат снова "в работе", даже если до этого стоял
+      // "ожидание ответа клиента" (или был на паузе).
+      await db.deal.update({ where: { id: openDeal.id }, data: { chatStatus: 'IN_PROGRESS' } })
+    }
+
+    // Пользовательские автоматизации ("боты") — ключевые слова / первое
+    // сообщение от контакта / вне рабочих часов. Считаем контакт новым, если
+    // это его первое входящее сообщение вообще — надёжнее, чем сверяться с
+    // upsert (contact мог быть создан секунду назад тем же запросом).
+    const inboundCount = await db.message.count({ where: { contactId: contact.id, direction: 'INBOUND' } })
+    const triggerCtx = {
+      companyId: account.companyId,
+      contactId: contact.id,
+      waId,
+      messageId: message.id,
+      messageBody: message.body,
+      isNewContact: inboundCount === 1,
+      occurredAt: message.createdAt,
+      whatsappAccountId: account.id,
+    }
+    await evaluateMessageTriggers(triggerCtx)
+    // Визуальные цепочки (фаза 2) — независимо от плоских правил выше: могут
+    // продолжить прогон, ждущий ответа этого контакта, либо запустить новый.
+    await evaluateFlowMessage(triggerCtx)
+  }
+
+  // Статусы доставки исходящих сообщений (sent/delivered/read/failed) —
+  // приходят в этом же поле "messages", отдельным массивом. Раньше это
+  // просто оседало в WebhookEvent и терялось — теперь дописываем в саму
+  // запись Message, чтобы в инбоксе было видно, что доставка провалилась и почему.
+  for (const st of value.statuses ?? []) {
+    const errorMsg = st.errors?.[0]?.error_data?.details || st.errors?.[0]?.message
+    await db.message.updateMany({
+      where: { waMessageId: st.id },
+      data: { status: st.status, error: errorMsg ?? null },
+    })
+  }
+}
+
+// Достаём media_id/mime_type/имя файла из сообщения image/video/audio/document/sticker.
+// Своё хранилище не заводим — id используем потом, чтобы проксировать файл из Meta.
+const MEDIA_TYPES = ['image', 'video', 'audio', 'document', 'sticker'] as const
+function extractMedia(msg: any) {
+  const type = MEDIA_TYPES.find((t) => t === msg.type)
+  if (!type) return null
+  const node = msg[type]
+  if (!node?.id) return null
+  return {
+    id: node.id as string,
+    mimeType: node.mime_type as string | undefined,
+    filename: node.filename as string | undefined,
+    caption: node.caption as string | undefined,
+    isVoiceNote: type === 'audio' && node.voice === true,
+  }
+}
+
+const TEMPLATE_STATUSES = new Set(['PENDING', 'APPROVED', 'REJECTED', 'PAUSED'])
+
+async function processTemplateStatus(wabaId: string | undefined, value: any) {
+  if (!wabaId) return
+  const account = await db.whatsAppAccount.findUnique({ where: { wabaId } })
+  if (!account) return
+
+  const status = TEMPLATE_STATUSES.has(value.event) ? value.event : undefined
+  await db.template.updateMany({
+    where: { metaTemplateId: String(value.message_template_id) },
+    data: status ? { status } : {},
+  })
+}

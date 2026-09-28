@@ -1,0 +1,531 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { Plus, X, Search, LayoutGrid, Rows3, Info, CheckSquare, Square } from 'lucide-react'
+import { money } from '@/lib/deal-constants'
+import { DealEditor } from '@/components/deal-editor'
+import { CreateDealModal } from '@/components/create-deal-modal'
+import { TagT } from '@/components/tag-picker'
+import { useLocale } from '@/lib/i18n/context'
+import { LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
+
+type Stage = { id: string; name: string; order: number; isWon: boolean; isLost: boolean; description: string | null }
+type Deal = {
+  id: string
+  title: string
+  code: string
+  stageId: string
+  budget: number | null
+  updatedAt: string
+  contact: { id: string; name: string | null; waId: string }
+  assignee: { id: string; name: string | null; email: string } | null
+  tags: TagT[]
+}
+type Member = { id: string; name: string | null; email: string }
+type DealField = { id: string; name: string }
+
+const SORTS = {
+  recent: (a: Deal, b: Deal) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  oldest: (a: Deal, b: Deal) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime(),
+  budgetDesc: (a: Deal, b: Deal) => (b.budget ?? -1) - (a.budget ?? -1),
+  budgetAsc: (a: Deal, b: Deal) => (a.budget ?? Infinity) - (b.budget ?? Infinity),
+} as const
+
+export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; isAdmin?: boolean }) {
+  const { t, locale } = useLocale()
+  const [stages, setStages] = useState<Stage[]>([])
+  const [deals, setDeals] = useState<Deal[]>([])
+  const [members, setMembers] = useState<Member[]>([])
+  const [allTags, setAllTags] = useState<TagT[]>([])
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [creatingOpen, setCreatingOpen] = useState(false)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dragOverStage, setDragOverStage] = useState<string | null>(null)
+  const [dragStageId, setDragStageId] = useState<string | null>(null)
+  const [addingAfter, setAddingAfter] = useState<string | 'end' | null>(null)
+  const [newStageName, setNewStageName] = useState('')
+  const [search, setSearch] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState('')
+  const [stageFilter, setStageFilter] = useState('')
+  const [tagFilter, setTagFilter] = useState('')
+  const [sortBy, setSortBy] = useState<keyof typeof SORTS>('recent')
+  const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban')
+  const [hintOpenFor, setHintOpenFor] = useState<string | null>(null)
+
+  // Массовые действия — режим множественного выбора карточек/строк. Пока он
+  // включён, клик по сделке выбирает её вместо открытия карточки, а
+  // перетаскивание отключено (иначе конфликтовало бы с выбором).
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [dealFields, setDealFields] = useState<DealField[]>([])
+  const [bulkTagId, setBulkTagId] = useState('')
+  const [bulkFieldId, setBulkFieldId] = useState('')
+  const [bulkFieldValue, setBulkFieldValue] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
+
+  async function load() {
+    const [dealsRes, stagesRes, teamRes, tagsRes, fieldsRes] = await Promise.all([fetch('/api/deals'), fetch('/api/stages'), fetch('/api/team'), fetch('/api/tags'), fetch('/api/deal-fields')])
+    if (dealsRes.ok) setDeals((await dealsRes.json()).deals)
+    if (stagesRes.ok) setStages((await stagesRes.json()).stages)
+    if (teamRes.ok) setMembers((await teamRes.json()).users)
+    if (tagsRes.ok) setAllTags((await tagsRes.json()).tags)
+    if (fieldsRes.ok) setDealFields((await fieldsRes.json()).fields)
+  }
+
+  useEffect(() => { load() }, [])
+
+  // Живое обновление доски: NotificationCenter шлёт это событие, когда
+  // поллинг находит что-то новое (сделка передвинута, тег добавлен и т.д.) —
+  // не перезапускаем только пока идёт перетаскивание карточки: замена всего
+  // списка deals прямо посреди drag'а сорвала бы взаимодействие.
+  useEffect(() => {
+    function onLiveUpdate() { if (!dragId) load() }
+    window.addEventListener(LIVE_UPDATE_EVENT, onLiveUpdate)
+    return () => window.removeEventListener(LIVE_UPDATE_EVENT, onLiveUpdate)
+  }, [dragId])
+
+  const filteredDeals = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    let list = deals
+    if (assigneeFilter) list = list.filter((d) => (assigneeFilter === 'none' ? !d.assignee : d.assignee?.id === assigneeFilter))
+    if (stageFilter) list = list.filter((d) => d.stageId === stageFilter)
+    if (tagFilter) list = list.filter((d) => d.tags.some((t) => t.id === tagFilter))
+    if (q) list = list.filter((d) => d.title.toLowerCase().includes(q) || (d.contact.name ?? '').toLowerCase().includes(q) || d.contact.waId.includes(q))
+    return [...list].sort(SORTS[sortBy])
+  }, [deals, search, assigneeFilter, stageFilter, tagFilter, sortBy])
+
+  // Нативный HTML5 drag делает скриншот элемента для "призрака" под курсором.
+  // Наши цвета завязаны на CSS-переменные (oklch) — некоторые браузеры не
+  // успевают их разрешить в момент снимка и рисуют пустой белый прямоугольник.
+  // Подсовываем свой лёгкий клон с обычными инлайн-цветами вместо этого.
+  function handleDragStart(e: React.DragEvent, deal: Deal) {
+    e.dataTransfer.setData('text/plain', deal.id)
+    setDragId(deal.id)
+
+    const ghost = document.createElement('div')
+    ghost.style.cssText = 'position:fixed;top:-1000px;left:-1000px;max-width:220px;padding:10px 14px;border-radius:14px;background:#ffffff;border:1px solid #e2e2e2;font:600 13px system-ui,sans-serif;color:#111;box-shadow:0 10px 24px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis'
+    ghost.textContent = deal.title
+    document.body.appendChild(ghost)
+    e.dataTransfer.setDragImage(ghost, 16, 16)
+    setTimeout(() => document.body.removeChild(ghost), 0)
+  }
+
+  async function patchDeal(id: string, data: Record<string, unknown>) {
+    setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, ...data } as Deal : d)))
+    await fetch(`/api/deals/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    load()
+  }
+
+  function toggleSelectMode() {
+    setSelectMode((v) => !v)
+    setSelectedIds(new Set())
+  }
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  async function runBulk(patch: Record<string, unknown>) {
+    if (selectedIds.size === 0) return
+    setBulkBusy(true)
+    try {
+      await fetch('/api/deals/bulk', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dealIds: Array.from(selectedIds), ...patch }),
+      })
+      await load()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  async function runBulkDelete() {
+    if (selectedIds.size === 0) return
+    if (!confirm(t('deals.confirmBulkDelete', { count: selectedIds.size }))) return
+    setBulkBusy(true)
+    try {
+      await fetch('/api/deals/bulk', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dealIds: Array.from(selectedIds) }),
+      })
+      setSelectedIds(new Set())
+      await load()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  async function addStage() {
+    if (!newStageName.trim()) return
+    await fetch('/api/stages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: newStageName, afterStageId: addingAfter === 'end' || !addingAfter ? undefined : addingAfter }),
+    })
+    setNewStageName('')
+    setAddingAfter(null)
+    load()
+  }
+
+  async function updateStageHint(id: string, description: string) {
+    setStages((prev) => prev.map((s) => (s.id === id ? { ...s, description } : s)))
+    await fetch(`/api/stages/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) })
+  }
+
+  async function removeStage(id: string) {
+    if (!confirm(t('deals.confirmRemoveStage'))) return
+    const res = await fetch(`/api/stages/${id}`, { method: 'DELETE' })
+    const json = await res.json()
+    if (!res.ok) { alert(json.message || t('deals.removeFailed')); return }
+    load()
+  }
+
+  // Перетаскивание самих колонок — бросаем колонку A на колонку B, A встаёт
+  // сразу перед B (order = среднее между B и её предыдущей соседкой).
+  async function dropStage(targetId: string) {
+    if (!dragStageId || dragStageId === targetId) { setDragStageId(null); return }
+    const sorted = [...stages].sort((a, b) => a.order - b.order)
+    const targetIdx = sorted.findIndex((s) => s.id === targetId)
+    const prev = sorted[targetIdx - 1]
+    const target = sorted[targetIdx]
+    const newOrder = prev && prev.id !== dragStageId ? (prev.order + target.order) / 2 : target.order - 100
+    setDragStageId(null)
+    await fetch(`/api/stages/${dragStageId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: newOrder }) })
+    load()
+  }
+
+  const sortedStages = [...stages].sort((a, b) => a.order - b.order)
+
+  return (
+    <div className="rounded-[28px] border border-border bg-card p-4">
+      <div className="mb-3 flex flex-wrap items-center gap-2 px-1">
+        <div className="relative w-full sm:w-auto">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('deals.searchPlaceholder')}
+            className="h-9 w-full rounded-full border border-border bg-background pl-8 pr-3 text-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30 sm:w-56"
+          />
+        </div>
+        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as keyof typeof SORTS)} className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary">
+          <option value="recent">{t('deals.sortRecent')}</option>
+          <option value="oldest">{t('deals.sortOldest')}</option>
+          <option value="budgetDesc">{t('deals.sortBudgetDesc')}</option>
+          <option value="budgetAsc">{t('deals.sortBudgetAsc')}</option>
+        </select>
+        {members.length > 0 && (
+          <select value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)} className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary">
+            <option value="">{t('deals.anyAssignee')}</option>
+            <option value="none">{t('deals.noAssignee')}</option>
+            {members.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
+          </select>
+        )}
+        <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary">
+          <option value="">{t('deals.anyStage')}</option>
+          {sortedStages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        {allTags.length > 0 && (
+          <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary">
+            <option value="">{t('deals.anyTag')}</option>
+            {allTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+          </select>
+        )}
+        <button onClick={() => setCreatingOpen(true)} className="flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition active:scale-[0.97]">
+          <Plus className="size-3.5" />{t('deals.createDeal')}
+        </button>
+        <button
+          onClick={toggleSelectMode}
+          className={`flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition active:scale-[0.97] ${selectMode ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground hover:text-foreground'}`}
+        >
+          {selectMode ? <CheckSquare className="size-3.5" /> : <Square className="size-3.5" />}
+          {t('deals.selectMode')}
+        </button>
+        <div className="ml-auto inline-flex rounded-full border border-border bg-background p-1">
+          <button
+            onClick={() => setViewMode('kanban')}
+            title={t('deals.kanban')}
+            className={`grid size-7 place-items-center rounded-full transition ${viewMode === 'kanban' ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            <LayoutGrid className="size-3.5" />
+          </button>
+          <button
+            onClick={() => setViewMode('list')}
+            title={t('deals.list')}
+            className={`grid size-7 place-items-center rounded-full transition ${viewMode === 'list' ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            <Rows3 className="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'kanban' ? (
+      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+        {sortedStages.map((stage) => {
+          const stageDeals = filteredDeals.filter((d) => d.stageId === stage.id)
+          const isDragOver = dragOverStage === stage.id
+          return (
+            <div
+              key={stage.id}
+              draggable
+              onDragStart={(e) => { e.stopPropagation(); setDragStageId(stage.id) }}
+              onDragOver={(e) => { e.preventDefault(); setDragOverStage(stage.id) }}
+              onDragLeave={() => setDragOverStage((s) => (s === stage.id ? null : s))}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragOverStage(null)
+                if (dragStageId) { dropStage(stage.id); return }
+                setDragId(null)
+                const id = e.dataTransfer.getData('text/plain')
+                if (id) patchDeal(id, { stageId: stage.id })
+              }}
+              className={`w-64 shrink-0 rounded-2xl transition ${isDragOver ? 'bg-primary/10 ring-2 ring-primary/40' : ''}`}
+            >
+              <div className="mb-1.5 flex cursor-grab items-center justify-between px-2 pt-2 active:cursor-grabbing">
+                <div className="flex min-w-0 items-center gap-1">
+                  <h4 className="truncate text-sm font-semibold">{stage.name}</h4>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setHintOpenFor(hintOpenFor === stage.id ? null : stage.id) }}
+                    title={t('deals.stageHint')}
+                    className={`grid size-5 shrink-0 place-items-center rounded-full transition ${stage.description ? 'text-primary' : 'text-muted-foreground/50 hover:text-muted-foreground'}`}
+                  >
+                    <Info className="size-3.5" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">{stageDeals.length}</span>
+                  <button onClick={() => removeStage(stage.id)} className="grid size-5 place-items-center rounded text-muted-foreground/60 transition hover:bg-red-50 hover:text-red-600">
+                    <X className="size-3" />
+                  </button>
+                </div>
+              </div>
+              {hintOpenFor === stage.id && (
+                <div className="mx-2 mb-2 rounded-xl border border-primary/20 bg-primary/5 p-2.5" onClick={(e) => e.stopPropagation()}>
+                  <textarea
+                    defaultValue={stage.description ?? ''}
+                    onBlur={(e) => updateStageHint(stage.id, e.target.value)}
+                    placeholder={t('deals.stageHintPlaceholder')}
+                    rows={4}
+                    className="w-full resize-none rounded-lg border-none bg-transparent text-xs leading-relaxed outline-none placeholder:text-muted-foreground"
+                  />
+                </div>
+              )}
+              <div className="flex flex-col gap-2 px-2 pb-2">
+                {stageDeals.map((deal) => (
+                  <div
+                    key={deal.id}
+                    draggable={!selectMode}
+                    onDragStart={(e) => handleDragStart(e, deal)}
+                    onDragEnd={() => setDragId(null)}
+                    onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))}
+                    className={`relative rounded-2xl border p-3 text-left text-sm transition hover:shadow-[0_12px_28px_-16px_var(--primary)] ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${selectedIds.has(deal.id) ? 'border-primary bg-primary/5' : 'border-border bg-background hover:border-primary/40'} ${dragId === deal.id ? 'opacity-40' : ''}`}
+                  >
+                    {selectMode && (
+                      <span className={`absolute right-2 top-2 grid size-5 place-items-center rounded-md border ${selectedIds.has(deal.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>
+                        {selectedIds.has(deal.id) && <CheckSquare className="size-3" />}
+                      </span>
+                    )}
+                    <p className="font-medium">{deal.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">+{deal.contact.waId}</p>
+                    <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">{deal.code}</p>
+                    {deal.tags.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
+                      </div>
+                    )}
+                    <div className="mt-2 flex items-center justify-between">
+                      {deal.budget != null ? <span className="text-xs font-semibold text-primary">{money(deal.budget, locale)}</span> : <span />}
+                      {deal.assignee && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">{deal.assignee.name || deal.assignee.email.split('@')[0]}</span>}
+                    </div>
+                  </div>
+                ))}
+                {stageDeals.length === 0 && <div className="rounded-2xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">{t('deals.empty')}</div>}
+
+                {addingAfter === stage.id ? (
+                  <div className="flex gap-1">
+                    <input autoFocus value={newStageName} onChange={(e) => setNewStageName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addStage()} placeholder={t('deals.stageNamePlaceholder')} className="h-9 flex-1 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary" />
+                    <button onClick={addStage} className="rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground">OK</button>
+                  </div>
+                ) : (
+                  <button onClick={() => { setAddingAfter(stage.id); setNewStageName('') }} className="flex items-center justify-center gap-1 rounded-2xl border border-dashed border-border p-2 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-primary">
+                    <Plus className="size-3.5" />{t('deals.stage')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+
+        <div className="w-64 shrink-0 pt-2">
+          {addingAfter === 'end' ? (
+            <div className="flex gap-1">
+              <input autoFocus value={newStageName} onChange={(e) => setNewStageName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addStage()} placeholder={t('deals.stageNamePlaceholder')} className="h-9 flex-1 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary" />
+              <button onClick={addStage} className="rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground">OK</button>
+            </div>
+          ) : (
+            <button onClick={() => { setAddingAfter('end'); setNewStageName('') }} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border p-3 text-xs font-semibold text-muted-foreground transition hover:border-primary/40 hover:text-primary">
+              <Plus className="size-4" />{t('deals.addColumn')}
+            </button>
+          )}
+        </div>
+      </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
+                {selectMode && <th className="w-8 p-3" />}
+                <th className="p-3">{t('deals.colDeal')}</th>
+                <th className="p-3">{t('deals.colStage')}</th>
+                <th className="p-3">{t('deals.colAssignee')}</th>
+                <th className="p-3">{t('deals.colBudget')}</th>
+                <th className="p-3">{t('deals.colUpdated')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredDeals.map((deal) => {
+                const stage = stages.find((s) => s.id === deal.stageId)
+                return (
+                  <tr key={deal.id} onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))} className={`cursor-pointer border-b border-border last:border-0 transition hover:bg-muted ${selectedIds.has(deal.id) ? 'bg-primary/5' : ''}`}>
+                    {selectMode && (
+                      <td className="p-3">
+                        <span className={`grid size-5 place-items-center rounded-md border ${selectedIds.has(deal.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>
+                          {selectedIds.has(deal.id) && <CheckSquare className="size-3" />}
+                        </span>
+                      </td>
+                    )}
+                    <td className="p-3">
+                      <p className="font-medium">{deal.title}</p>
+                      <p className="text-xs text-muted-foreground">{deal.contact.name || `+${deal.contact.waId}`} · <span className="font-mono text-muted-foreground/70">{deal.code}</span></p>
+                      {deal.tags.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
+                        </div>
+                      )}
+                    </td>
+                    <td className="p-3">
+                      <select
+                        value={deal.stageId}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => patchDeal(deal.id, { stageId: e.target.value })}
+                        className={`h-8 rounded-full border px-2.5 text-xs font-semibold outline-none ${stage?.isWon ? 'border-primary/30 bg-primary/10 text-primary' : stage?.isLost ? 'border-red-200 bg-red-50 text-red-600' : 'border-border bg-background'}`}
+                      >
+                        {sortedStages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    </td>
+                    <td className="p-3">
+                      {deal.assignee ? <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">{deal.assignee.name || deal.assignee.email.split('@')[0]}</span> : <span className="text-xs text-muted-foreground">—</span>}
+                    </td>
+                    <td className="p-3 tabular-nums">{deal.budget != null ? money(deal.budget, locale) : '—'}</td>
+                    <td className="p-3 text-xs text-muted-foreground">{new Date(deal.updatedAt).toLocaleDateString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</td>
+                  </tr>
+                )
+              })}
+              {filteredDeals.length === 0 && (
+                <tr><td colSpan={selectMode ? 6 : 5} className="p-6 text-center text-sm text-muted-foreground">{t('common.nothingFound')}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selectMode && selectedIds.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+          <div className="flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-2xl">
+            <span className="shrink-0 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary">{t('deals.selectedCount', { count: selectedIds.size })}</span>
+
+            <select
+              defaultValue=""
+              disabled={bulkBusy}
+              onChange={(e) => { if (e.target.value) { runBulk({ stageId: e.target.value }); e.target.value = '' } }}
+              className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary"
+            >
+              <option value="" disabled>{t('deals.bulkStage')}</option>
+              {sortedStages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+
+            <select
+              defaultValue=""
+              disabled={bulkBusy}
+              onChange={(e) => { if (e.target.value) { runBulk({ assigneeId: e.target.value === 'none' ? null : e.target.value }); e.target.value = '' } }}
+              className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary"
+            >
+              <option value="" disabled>{t('deals.bulkAssignee')}</option>
+              <option value="none">{t('deals.noAssignee')}</option>
+              {members.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
+            </select>
+
+            {allTags.length > 0 && (
+              <div className="flex items-center gap-1">
+                <select value={bulkTagId} disabled={bulkBusy} onChange={(e) => setBulkTagId(e.target.value)} className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary">
+                  <option value="">{t('deals.bulkAddTag')}</option>
+                  {allTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+                </select>
+                <button
+                  disabled={bulkBusy || !bulkTagId}
+                  onClick={() => { runBulk({ addTagId: bulkTagId }); setBulkTagId('') }}
+                  className="h-9 rounded-full bg-ink px-3 text-xs font-semibold text-ink-foreground disabled:opacity-40"
+                >
+                  {t('deals.bulkApply')}
+                </button>
+              </div>
+            )}
+
+            {dealFields.length > 0 && (
+              <div className="flex items-center gap-1">
+                <select value={bulkFieldId} disabled={bulkBusy} onChange={(e) => setBulkFieldId(e.target.value)} className="h-9 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary">
+                  <option value="">{t('deals.bulkField')}</option>
+                  {dealFields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+                {bulkFieldId && (
+                  <input
+                    value={bulkFieldValue}
+                    disabled={bulkBusy}
+                    onChange={(e) => setBulkFieldValue(e.target.value)}
+                    placeholder={t('deals.bulkFieldValuePlaceholder')}
+                    className="h-9 w-32 rounded-full border border-border bg-background px-3 text-xs outline-none focus:border-primary"
+                  />
+                )}
+                <button
+                  disabled={bulkBusy || !bulkFieldId}
+                  onClick={() => { runBulk({ customField: { fieldId: bulkFieldId, value: bulkFieldValue } }); setBulkFieldId(''); setBulkFieldValue('') }}
+                  className="h-9 rounded-full bg-ink px-3 text-xs font-semibold text-ink-foreground disabled:opacity-40"
+                >
+                  {t('deals.bulkApply')}
+                </button>
+              </div>
+            )}
+
+            {isAdmin && (
+              <button disabled={bulkBusy} onClick={runBulkDelete} className="h-9 shrink-0 rounded-full border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-40">
+                {t('deals.bulkDelete')}
+              </button>
+            )}
+
+            <button onClick={() => setSelectedIds(new Set())} className="ml-auto h-9 shrink-0 rounded-full px-3 text-xs font-semibold text-muted-foreground transition hover:bg-muted">
+              {t('deals.bulkCancel')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {openId && <DealEditor dealId={openId} canDelete={isAdmin} onClose={() => setOpenId(null)} onChanged={load} />}
+
+      {creatingOpen && (
+        <CreateDealModal
+          stages={sortedStages}
+          members={members}
+          currentUserId={currentUserId}
+          onClose={() => setCreatingOpen(false)}
+          onCreated={() => { setCreatingOpen(false); load() }}
+        />
+      )}
+    </div>
+  )
+}
