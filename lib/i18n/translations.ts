@@ -503,6 +503,8 @@ export const translations: Record<Locale, Dict> = {
     'whatsappConnect.title': 'Подключить WhatsApp',
     'whatsappConnect.desc': 'Официальный способ через Meta Embedded Signup — вы останетесь на facebook.com, мы не увидим ваш пароль.',
     'whatsappConnect.connecting': 'Подключаем…',
+    'whatsappConnect.coexistenceButton': 'Оставить в приложении и подключить',
+    'whatsappConnect.coexistenceHint': 'Номер останется рабочим в самом WhatsApp Business на телефоне — Wabio будет синхронизироваться с ним, а не заменит собой приложение.',
 
     'notify.newMessage': 'Новое сообщение',
     'notify.dealAssignedTitle': 'Вам назначена заявка',
@@ -1141,6 +1143,8 @@ export const translations: Record<Locale, Dict> = {
     'whatsappConnect.title': 'WhatsApp қосу',
     'whatsappConnect.desc': 'Meta Embedded Signup арқылы ресми тәсіл — сіз facebook.com-да қаласыз, біз құпия сөзіңізді көрмейміз.',
     'whatsappConnect.connecting': 'Қосылуда…',
+    'whatsappConnect.coexistenceButton': 'Қолданбада қалдырып, қосу',
+    'whatsappConnect.coexistenceHint': 'Нөмір телефондағы WhatsApp Business қолданбасында жұмыс істей береді — Wabio онымен синхрондалады, қолданбаны алмастырмайды.',
 
     'notify.newMessage': 'Жаңа хабарлама',
     'notify.dealAssignedTitle': 'Сізге мәміле тағайындалды',

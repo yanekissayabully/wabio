@@ -468,6 +468,7 @@ model WhatsAppAccount {
   accessToken        String? // TODO: шифровать перед сохранением, когда появится KMS/шифрование на прикладном уровне
   twoStepPin         String? // PIN двухэтапной проверки, установленный при регистрации номера на Cloud API — может понадобиться Meta повторно при миграции/восстановлении номера
   status             WhatsAppAccountStatus @default(PENDING)
+  isCoexistence      Boolean               @default(false) // подключён через WhatsApp Business App Coexistence — номер остаётся живым в приложении на телефоне, регистрация на Cloud API (/register) не делается, история/контакты подтягиваются через smb_app_data
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
 

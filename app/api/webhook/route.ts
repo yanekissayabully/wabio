@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { pickAssignee } from '@/lib/distribution'
 import { evaluateMessageTriggers } from '@/lib/automations-engine'
 import { evaluateFlowMessage } from '@/lib/flows-engine'
+import { markWaitingClient } from '@/lib/chat-status'
 
 export const runtime = 'nodejs'
 
@@ -85,6 +86,12 @@ async function processEntry(entry: any) {
       await processMessages(change.value)
     } else if (change.field === 'message_template_status_update') {
       await processTemplateStatus(wabaId, change.value)
+    } else if (change.field === 'smb_message_echoes') {
+      await processMessageEchoes(change.value)
+    } else if (change.field === 'history') {
+      await processHistorySync(change.value)
+    } else if (change.field === 'smb_app_state_sync') {
+      await processStateSync(change.value)
     }
   }
 }
@@ -217,6 +224,126 @@ function extractMedia(msg: any) {
     filename: node.filename as string | undefined,
     caption: node.caption as string | undefined,
     isVoiceNote: type === 'audio' && node.voice === true,
+  }
+}
+
+// --- Coexistence (WhatsApp Business App + Cloud API) — три новых поля
+// вебхука, приходят только для номеров, подключённых через coexistence
+// (WhatsAppAccount.isCoexistence). См. запрос синхронизации в
+// app/api/whatsapp/connect/route.ts (POST .../smb_app_data сразу после подключения).
+
+// Эхо сообщений, отправленных прямо из приложения на телефоне (не через
+// Wabio) — показываем их в переписке так же, как обычную исходящую
+// отправку, только без привязки к менеджеру (senderId: null — ушло не из
+// нашего интерфейса).
+async function processMessageEchoes(value: any) {
+  const phoneNumberId: string | undefined = value?.metadata?.phone_number_id
+  if (!phoneNumberId) return
+  const account = await db.whatsAppAccount.findUnique({ where: { phoneNumberId } })
+  if (!account) return
+
+  for (const echo of value.message_echoes ?? []) {
+    const waId: string | undefined = echo.to
+    if (!waId) continue
+    const contact = await db.contact.upsert({
+      where: { companyId_waId: { companyId: account.companyId, waId } },
+      update: { lastMessageAt: new Date(Number(echo.timestamp) * 1000) },
+      create: { companyId: account.companyId, waId, lastMessageAt: new Date(Number(echo.timestamp) * 1000) },
+    })
+    const media = extractMedia(echo)
+    await db.message.upsert({
+      where: { waMessageId: echo.id },
+      update: {},
+      create: {
+        companyId: account.companyId,
+        whatsappAccountId: account.id,
+        contactId: contact.id,
+        direction: 'OUTBOUND',
+        waMessageId: echo.id,
+        type: echo.type ?? 'unknown',
+        body: echo.text?.body ?? media?.caption ?? null,
+        mediaId: media?.id ?? null,
+        mediaMimeType: media?.mimeType ?? null,
+        mediaFilename: media?.filename ?? null,
+        isVoiceNote: media?.isVoiceNote ?? false,
+        status: 'sent',
+      },
+    })
+    // Менеджер ответил (пусть и с телефона, а не из Wabio) — чат снова "ждёт клиента".
+    await markWaitingClient(contact.id)
+  }
+}
+
+// Разовая подгрузка истории переписки из приложения — запрашивается сразу
+// после подключения (см. connect/route.ts), но приходит сюда асинхронно,
+// может занять время. Один вебхук способен описывать тысячи сообщений сразу,
+// сгруппированных по диалогам (threads) — внутри каждого обычные сообщения
+// в обе стороны, направление определяем по "from" относительно wa_id диалога.
+// Сознательно НЕ создаём сделки на эти сообщения — это разбор уже прошедших
+// переписок, а не новые обращения клиентов.
+async function processHistorySync(value: any) {
+  const phoneNumberId: string | undefined = value?.metadata?.phone_number_id
+  if (!phoneNumberId) return
+  const account = await db.whatsAppAccount.findUnique({ where: { phoneNumberId } })
+  if (!account) return
+
+  for (const chunk of value.history ?? []) {
+    for (const thread of chunk.threads ?? []) {
+      const waId: string | undefined = thread.id
+      if (!waId) continue
+      const contact = await db.contact.upsert({
+        where: { companyId_waId: { companyId: account.companyId, waId } },
+        update: {},
+        create: { companyId: account.companyId, waId },
+      })
+      for (const msg of thread.messages ?? []) {
+        const media = extractMedia(msg)
+        const direction: 'INBOUND' | 'OUTBOUND' = msg.from === waId ? 'INBOUND' : 'OUTBOUND'
+        await db.message.upsert({
+          where: { waMessageId: msg.id },
+          update: {},
+          create: {
+            companyId: account.companyId,
+            whatsappAccountId: account.id,
+            contactId: contact.id,
+            direction,
+            waMessageId: msg.id,
+            type: msg.type ?? 'unknown',
+            body: msg.text?.body ?? media?.caption ?? null,
+            mediaId: media?.id ?? null,
+            mediaMimeType: media?.mimeType ?? null,
+            mediaFilename: media?.filename ?? null,
+            isVoiceNote: media?.isVoiceNote ?? false,
+            status: direction === 'OUTBOUND' ? 'sent' : null,
+            createdAt: new Date(Number(msg.timestamp) * 1000),
+          },
+        })
+      }
+    }
+  }
+}
+
+// Список контактов из адресной книги приложения на телефоне — заводим/
+// обновляем имя контакта в CRM. Про сами сделки/переписку это событие
+// ничего не говорит, не трогаем их. "remove" осознанно игнорируем — не
+// удаляем контакт из CRM только потому, что его убрали из адресной книги
+// на телефоне, на нём могут висеть реальные сделки.
+async function processStateSync(value: any) {
+  const phoneNumberId: string | undefined = value?.metadata?.phone_number_id
+  if (!phoneNumberId) return
+  const account = await db.whatsAppAccount.findUnique({ where: { phoneNumberId } })
+  if (!account) return
+
+  for (const item of value.state_sync ?? []) {
+    if (item.type !== 'contact' || item.action === 'remove') continue
+    const waId: string | undefined = item.contact?.phone_number?.replace(/[^0-9]/g, '')
+    if (!waId) continue
+    const name: string | undefined = item.contact?.full_name || item.contact?.first_name
+    await db.contact.upsert({
+      where: { companyId_waId: { companyId: account.companyId, waId } },
+      update: name ? { name } : {},
+      create: { companyId: account.companyId, waId, name: name ?? null },
+    })
   }
 }
 
