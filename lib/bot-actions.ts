@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { markWaitingClient } from '@/lib/chat-status'
+import { decryptToken } from '@/lib/token-crypto'
 
 // Действия, которые умеет выполнять и плоское правило (lib/automations-engine.ts),
 // и шаг визуальной цепочки (lib/flows-engine.ts) — вынесены сюда, чтобы не
@@ -51,6 +52,9 @@ export async function runBotAction(action: BotAction, ctx: BotActionContext) {
       const template = await db.template.findUnique({ where: { id: action.templateId }, include: { whatsappAccount: true } })
       if (!template || template.companyId !== ctx.companyId) throw new Error('шаблон не найден')
       if (template.status !== 'APPROVED') throw new Error('шаблон ещё не одобрен Meta')
+      // include-запрос — расширение lib/db.ts расшифровывает токен только при
+      // прямом db.whatsAppAccount.*, вложенную связь нужно расшифровать явно.
+      if (template.whatsappAccount.accessToken) template.whatsappAccount.accessToken = decryptToken(template.whatsappAccount.accessToken)
       // Шаблон привязан к своему номеру — если клиент написал на ДРУГОЙ
       // подключённый номер компании, слать с номера шаблона нельзя (тот номер
       // с этим клиентом мог вообще не переписываться).

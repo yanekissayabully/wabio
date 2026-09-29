@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
+import { decryptToken } from '@/lib/token-crypto'
 
 export const runtime = 'nodejs'
 
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ message
   if (!message || message.companyId !== dbUser.companyId || !message.mediaId) {
     return new Response('not_found', { status: 404 })
   }
-  const token = message.whatsappAccount.accessToken
+  const token = message.whatsappAccount.accessToken ? decryptToken(message.whatsappAccount.accessToken) : null
   if (!token) return new Response('no_access_token', { status: 500 })
 
   const metaRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${message.mediaId}`, {

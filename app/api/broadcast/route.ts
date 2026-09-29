@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth/server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { markWaitingClient } from '@/lib/chat-status'
 import { extractTemplateVariables, type BroadcastVarBinding } from '@/lib/templates'
+import { decryptToken } from '@/lib/token-crypto'
 
 export const runtime = 'nodejs'
 
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
   if (!template || template.companyId !== dbUser.companyId) {
     return Response.json({ error: 'forbidden' }, { status: 403 })
   }
+  if (template.whatsappAccount.accessToken) template.whatsappAccount.accessToken = decryptToken(template.whatsappAccount.accessToken)
   if (template.status !== 'APPROVED') {
     return Response.json({ error: 'not_approved', message: 'Шаблон ещё не одобрен Meta' }, { status: 400 })
   }

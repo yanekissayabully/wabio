@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { sendWhatsAppMessage, MediaKind } from '@/lib/whatsapp'
 import { markWaitingClient } from '@/lib/chat-status'
+import { decryptToken } from '@/lib/token-crypto'
 
 export const runtime = 'nodejs'
 
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const source = await db.message.findUnique({ where: { id }, include: { whatsappAccount: true } })
   if (!source || source.companyId !== dbUser.companyId) return Response.json({ error: 'forbidden' }, { status: 403 })
+  if (source.whatsappAccount.accessToken) source.whatsappAccount.accessToken = decryptToken(source.whatsappAccount.accessToken)
 
   const body = await req.json().catch(() => null)
   const contactIds: string[] = Array.isArray(body?.contactIds) ? body.contactIds : []
