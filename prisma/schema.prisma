@@ -465,7 +465,7 @@ model WhatsAppAccount {
   wabaId             String                @unique
   phoneNumberId      String                @unique
   displayPhoneNumber String?
-  accessToken        String? // TODO: шифровать перед сохранением, когда появится KMS/шифрование на прикладном уровне
+  accessToken        String? // хранится зашифрованным (AES-256-GCM, см. lib/token-crypto.ts) — прозрачно шифруется/расшифровывается расширением Prisma-клиента в lib/db.ts
   twoStepPin         String? // PIN двухэтапной проверки, установленный при регистрации номера на Cloud API — может понадобиться Meta повторно при миграции/восстановлении номера
   status             WhatsAppAccountStatus @default(PENDING)
   isCoexistence      Boolean               @default(false) // подключён через WhatsApp Business App Coexistence — номер остаётся живым в приложении на телефоне, регистрация на Cloud API (/register) не делается, история/контакты подтягиваются через smb_app_data
