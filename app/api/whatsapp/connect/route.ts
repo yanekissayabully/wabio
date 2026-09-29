@@ -15,7 +15,9 @@ const GRAPH_VERSION = 'v21.0'
 // Фронт присылает нам:
 //  - code           — одноразовый код авторизации от FB.login callback
 //  - wabaId          — ID WhatsApp Business Account (из postMessage-события Embedded Signup)
-//  - phoneNumberId   — ID подключённого номера (из того же postMessage-события)
+//  - phoneNumberId   — ID подключённого номера (из того же postMessage-события).
+//                      Для coexistence Meta его не присылает — резолвим сами
+//                      через Graph API по wabaId (см. ниже).
 //  - coexistence     — true, если клиент выбрал "остаться в приложении" (WhatsApp
 //                      Business App Coexistence), а не полный переезд на Cloud API
 //
@@ -35,9 +37,13 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null)
-  const { code, wabaId, phoneNumberId, coexistence } = body ?? {}
+  const { code, wabaId, coexistence } = body ?? {}
+  let phoneNumberId: string | undefined = body?.phoneNumberId
 
-  if (!code || !wabaId || !phoneNumberId) {
+  // Для coexistence Meta не присылает phoneNumberId в postMessage-событии
+  // FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING (в отличие от обычного FINISH) —
+  // номер там резолвим сами ниже, через Graph API по wabaId.
+  if (!code || !wabaId || (!coexistence && !phoneNumberId)) {
     return Response.json({ error: 'missing_fields', message: 'Нужны code, wabaId, phoneNumberId' }, { status: 400 })
   }
 
@@ -57,6 +63,24 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'token_exchange_failed', details: tokenJson }, { status: 400 })
   }
   const accessToken: string = tokenJson.access_token
+
+  // 1.5) Coexistence без phoneNumberId от клиента — достаём его сами: у
+  // только что подключённого WABA он всегда ровно один (номер из приложения
+  // на телефоне, с которым и проходили Embedded Signup).
+  if (!phoneNumberId) {
+    try {
+      const numbersRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${wabaId}/phone_numbers`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      const numbersJson = await numbersRes.json()
+      phoneNumberId = numbersJson.data?.[0]?.id
+    } catch (err) {
+      console.warn('Could not resolve phoneNumberId from wabaId:', err)
+    }
+    if (!phoneNumberId) {
+      return Response.json({ error: 'no_phone_number', message: 'Не нашли номер телефона у этого WhatsApp-аккаунта. Попробуйте подключить ещё раз.' }, { status: 400 })
+    }
+  }
 
   // 2) подписываем наш вебхук на этот WABA — без этого события клиента к нам не пойдут
   const subRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${wabaId}/subscribed_apps`, {

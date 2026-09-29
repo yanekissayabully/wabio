@@ -85,13 +85,17 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
   }
 
   async function finish(code: string, coexistence: boolean) {
+    // Для coexistence Meta в FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING присылает
+    // только waba_id, без phone_number_id (в отличие от обычного FINISH) —
+    // номер там уже привязан к приложению на телефоне, а не выбирается заново.
+    // Сервер сам найдёт phone_number_id через Graph API по waba_id.
     let waited = 0
-    while ((!sessionInfo.current.wabaId || !sessionInfo.current.phoneNumberId) && waited < 8000) {
+    while (!sessionInfo.current.wabaId && waited < 8000) {
       await new Promise((r) => setTimeout(r, 300))
       waited += 300
     }
     const { wabaId, phoneNumberId } = sessionInfo.current
-    if (!wabaId || !phoneNumberId) {
+    if (!wabaId || (!coexistence && !phoneNumberId)) {
       setStatus('error')
       setMessage(t('whatsappConnect.noWabaData'))
       return
