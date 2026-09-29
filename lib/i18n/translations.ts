@@ -495,6 +495,15 @@ export const translations: Record<Locale, Dict> = {
     'platformTeam.desc': 'Внутренние сотрудники платформы — не клиенты CRM.',
     'platformTeam.emailPlaceholder': 'email сотрудника',
 
+    'whatsappAccounts.title': 'Подключённые номера',
+    'whatsappAccounts.addAnother': 'Подключить ещё один номер',
+    'whatsappAccounts.none': 'Номеров пока нет.',
+    'whatsappAccounts.coexistence': 'Coexistence',
+    'whatsappAccounts.statusActive': 'Активен',
+    'whatsappAccounts.statusPending': 'Ожидание',
+    'whatsappAccounts.statusError': 'Ошибка',
+    'whatsappAccounts.statusDisconnected': 'Отключён',
+
     'whatsappConnect.sdkNotReady': 'Facebook SDK ещё не загрузился, попробуйте через пару секунд',
     'whatsappConnect.authCodeFailed': 'Не удалось получить код авторизации — окно закрыто или доступ не предоставлен',
     'whatsappConnect.noWabaData': 'Не получили данные WABA/номера от Meta. Попробуйте ещё раз.',
@@ -1135,6 +1144,15 @@ export const translations: Record<Locale, Dict> = {
     'platformTeam.title': 'Wabio командасы',
     'platformTeam.desc': 'Платформаның ішкі қызметкерлері — CRM клиенттері емес.',
     'platformTeam.emailPlaceholder': 'қызметкер email-і',
+
+    'whatsappAccounts.title': 'Қосылған нөмірлер',
+    'whatsappAccounts.addAnother': 'Тағы бір нөмір қосу',
+    'whatsappAccounts.none': 'Нөмірлер әлі жоқ.',
+    'whatsappAccounts.coexistence': 'Coexistence',
+    'whatsappAccounts.statusActive': 'Белсенді',
+    'whatsappAccounts.statusPending': 'Күтуде',
+    'whatsappAccounts.statusError': 'Қате',
+    'whatsappAccounts.statusDisconnected': 'Ажыратылған',
 
     'whatsappConnect.sdkNotReady': 'Facebook SDK әлі жүктелген жоқ, бірнеше секундтан кейін қайталап көріңіз',
     'whatsappConnect.authCodeFailed': 'Авторизация кодын алу мүмкін болмады — терезе жабылды немесе қолжетімділік берілмеді',

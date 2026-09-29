@@ -144,7 +144,7 @@ export default async function InboxPage() {
         canManageTemplates={canManageTemplates(dbUser)}
         userRole={dbUser.role}
         userId={dbUser.id}
-        whatsappAccounts={whatsappAccounts.map((a) => ({ id: a.id, displayPhoneNumber: a.displayPhoneNumber ?? a.phoneNumberId }))}
+        whatsappAccounts={whatsappAccounts.map((a) => ({ id: a.id, displayPhoneNumber: a.displayPhoneNumber ?? a.phoneNumberId, status: a.status, isCoexistence: a.isCoexistence }))}
         teamMembers={teamMembers}
         folders={foldersData}
       />

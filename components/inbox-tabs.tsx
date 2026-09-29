@@ -12,6 +12,7 @@ import { TasksPanel } from '@/components/tasks-panel'
 import { SchedulePanel } from '@/components/schedule-panel'
 import { DistributionSettings } from '@/components/distribution-settings'
 import { DealAutoCreatePanel } from '@/components/deal-auto-create-panel'
+import { WhatsAppAccountsPanel } from '@/components/whatsapp-accounts-panel'
 import { NotificationCenter } from '@/components/notification-center'
 import { SupportWidget } from '@/components/support-widget'
 import { TeamProfiles } from '@/components/team-profiles'
@@ -31,7 +32,7 @@ export function InboxTabs({
   companyName, companyCode, email, companies, canInvite, whatsappAccounts, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
 }: {
   companyName: string; companyCode: string; email: string
-  companies: any[]; canInvite: boolean; whatsappAccounts: { id: string; displayPhoneNumber: string }[]
+  companies: any[]; canInvite: boolean; whatsappAccounts: { id: string; displayPhoneNumber: string; status: string; isCoexistence: boolean }[]
   userId: string; isAdmin: boolean; canManageTemplates: boolean; userRole: string
   teamMembers: { id: string; name: string | null; email: string }[]
   folders: { id: string; name: string; order: number; contactIds: string[] }[]
@@ -189,6 +190,7 @@ export function InboxTabs({
                 {isAdmin && <SchedulePanel members={teamMembers} />}
                 {isAdmin && <DistributionSettings />}
               </div>
+              {isAdmin && <WhatsAppAccountsPanel accounts={whatsappAccounts} />}
               {isAdmin && <DealAutoCreatePanel />}
               {isAdmin && <AutomationsPanel />}
               {isAdmin && <FlowsPanel />}
