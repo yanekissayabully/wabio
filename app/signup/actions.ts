@@ -3,6 +3,7 @@
 import { auth } from '@/lib/auth/server'
 import { db } from '@/lib/db'
 import { seedDefaultStages } from '@/lib/default-stages'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { redirect } from 'next/navigation'
 
 // Neon Auth хранит саму identity (email/пароль/подтверждение) отдельно от
@@ -16,6 +17,10 @@ async function isEmailAlreadyVerified(email: string): Promise<boolean> {
 }
 
 export async function signUpWithEmail(_prevState: { error?: string } | null, formData: FormData) {
+  const ip = await getClientIp()
+  const allowed = await checkRateLimit(`signup:${ip}`, 5, 15 * 60 * 1000)
+  if (!allowed) return { error: 'RATE_LIMITED' }
+
   const email = String(formData.get('email') ?? '').trim().toLowerCase()
   const name = String(formData.get('name') ?? '').trim()
   const password = String(formData.get('password') ?? '')

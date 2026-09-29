@@ -35,7 +35,7 @@ function LoginForm() {
           <form action={formAction} className="flex flex-col gap-4">
             <input name="email" type="email" placeholder={t('auth.emailPlaceholder')} required className="h-12 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30" />
             <input name="password" type="password" placeholder={t('auth.passwordPlaceholder')} required className="h-12 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30" />
-            {state?.error && <p className="text-sm text-red-600">{state.error === 'GENERIC_LOGIN_ERROR' ? t('auth.login.genericError') : state.error}</p>}
+            {state?.error && <p className="text-sm text-red-600">{state.error === 'GENERIC_LOGIN_ERROR' ? t('auth.login.genericError') : state.error === 'RATE_LIMITED' ? t('auth.rateLimited') : state.error}</p>}
             <button type="submit" disabled={isPending} className="h-12 rounded-xl bg-primary font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50">
               {isPending ? t('auth.login.submitting') : t('auth.login.submit')}
             </button>

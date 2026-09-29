@@ -1,9 +1,14 @@
 'use server'
 
 import { auth } from '@/lib/auth/server'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { redirect } from 'next/navigation'
 
 export async function signInWithEmail(_prevState: { error?: string } | null, formData: FormData) {
+  const ip = await getClientIp()
+  const allowed = await checkRateLimit(`login:${ip}`, 10, 15 * 60 * 1000)
+  if (!allowed) return { error: 'RATE_LIMITED' }
+
   const email = String(formData.get('email') ?? '').trim().toLowerCase()
   const password = String(formData.get('password') ?? '')
 

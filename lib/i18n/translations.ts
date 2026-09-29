@@ -44,6 +44,7 @@ export const translations: Record<Locale, Dict> = {
     'auth.signup.companyNameRequired': 'Укажите название компании',
     'auth.signup.accountAlreadyExists': 'Аккаунт с таким email уже существует — просто войдите на странице входа.',
     'auth.signup.genericError': 'Не удалось создать аккаунт',
+    'auth.rateLimited': 'Слишком много попыток. Подождите немного и попробуйте снова.',
 
     'auth.verify.title': 'Подтвердите email',
     'auth.verify.subtitle': 'Мы отправили 6-значный код на {email}. Введите его ниже.',
@@ -684,6 +685,7 @@ export const translations: Record<Locale, Dict> = {
     'auth.signup.companyNameRequired': 'Компания атауын көрсетіңіз',
     'auth.signup.accountAlreadyExists': 'Бұл email-мен аккаунт бұрыннан бар — кіру бетінен жай ғана кіріңіз.',
     'auth.signup.genericError': 'Аккаунт жасау мүмкін болмады',
+    'auth.rateLimited': 'Тым көп әрекет. Сәл күтіп, қайталап көріңіз.',
 
     'auth.verify.title': 'Email-ды растаңыз',
     'auth.verify.subtitle': 'Біз {email} мекенжайына 6 таңбалы код жібердік. Оны төменге енгізіңіз.',

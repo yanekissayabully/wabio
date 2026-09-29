@@ -946,3 +946,17 @@ model WebhookEvent {
   @@index([wabaId])
   @@index([createdAt])
 }
+
+// Rate limiting публичных неаутентифицированных ручек (регистрация, вход) —
+// без Redis/Upstash, на своей же базе: по одной строке на попытку, лимит
+// считается по количеству строк за окно. Не идеально атомарно под очень
+// высокой конкурентной нагрузкой (check-then-insert, не единая транзакция),
+// но для защиты от простого перебора этого достаточно — не крипто-гарантия,
+// а сдерживающий барьер. См. lib/rate-limit.ts.
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String // например "signup:203.0.113.5"
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}

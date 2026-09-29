@@ -2,12 +2,17 @@
 
 import { auth } from '@/lib/auth/server'
 import { db } from '@/lib/db'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { redirect } from 'next/navigation'
 
 // Регистрация во внутреннюю команду Wabio — только по приглашению. Нет
 // самостоятельного создания "компании" — это одна-единственная команда
 // платформы, вступить в неё можно только по ссылке от OWNER/ADMIN.
 export async function signUpPlatform(_prevState: { error?: string } | null, formData: FormData) {
+  const ip = await getClientIp()
+  const allowed = await checkRateLimit(`platform-signup:${ip}`, 5, 15 * 60 * 1000)
+  if (!allowed) return { error: 'Слишком много попыток. Подождите немного и попробуйте снова.' }
+
   const email = String(formData.get('email') ?? '').trim().toLowerCase()
   const name = String(formData.get('name') ?? '').trim()
   const password = String(formData.get('password') ?? '')

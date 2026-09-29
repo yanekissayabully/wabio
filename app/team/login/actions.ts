@@ -2,6 +2,7 @@
 
 import { auth } from '@/lib/auth/server'
 import { db } from '@/lib/db'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { redirect } from 'next/navigation'
 
 // Вход для внутренней команды Wabio (не клиентов). Тот же провайдер сессий
@@ -9,6 +10,10 @@ import { redirect } from 'next/navigation'
 // проверяется только по членству в PlatformUser — обычный клиент, даже
 // зная этот путь, просто получит отказ после входа.
 export async function signInPlatform(_prevState: { error?: string } | null, formData: FormData) {
+  const ip = await getClientIp()
+  const allowed = await checkRateLimit(`platform-login:${ip}`, 10, 15 * 60 * 1000)
+  if (!allowed) return { error: 'Слишком много попыток входа. Подождите немного и попробуйте снова.' }
+
   const email = String(formData.get('email') ?? '').trim().toLowerCase()
   const password = String(formData.get('password') ?? '')
 

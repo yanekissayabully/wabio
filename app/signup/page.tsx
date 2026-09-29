@@ -23,6 +23,7 @@ function formatSignupError(error: string, t: (key: string, vars?: Record<string,
   if (error === 'COMPANY_NAME_REQUIRED') return t('auth.signup.companyNameRequired')
   if (error === 'ACCOUNT_ALREADY_EXISTS') return t('auth.signup.accountAlreadyExists')
   if (error === 'GENERIC_SIGNUP_ERROR') return t('auth.signup.genericError')
+  if (error === 'RATE_LIMITED') return t('auth.rateLimited')
   return error
 }
 
