@@ -48,14 +48,23 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
 
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
+      // ВРЕМЕННО: логируем вообще все postMessage, не только с facebook.com —
+      // разбираемся, почему для coexistence не долетает ожидаемое событие.
+      // eslint-disable-next-line no-console
+      console.log('[WA Embedded Signup] postMessage from', event.origin, ':', event.data)
       if (!event.origin.endsWith('facebook.com')) return
       try {
         const data = JSON.parse(event.data)
-        if (data.type === 'WA_EMBEDDED_SIGNUP' && (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING')) {
-          sessionInfo.current = { wabaId: data.data?.waba_id, phoneNumberId: data.data?.phone_number_id }
+        console.log('[WA Embedded Signup] parsed:', data)
+        if (data.type === 'WA_EMBEDDED_SIGNUP') {
+          if (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
+            sessionInfo.current = { wabaId: data.data?.waba_id, phoneNumberId: data.data?.phone_number_id }
+          } else {
+            console.log('[WA Embedded Signup] событие не FINISH, а:', data.event, data.data)
+          }
         }
-      } catch {
-        // не JSON — не наше сообщение, игнорируем
+      } catch (e) {
+        console.log('[WA Embedded Signup] не JSON:', event.data)
       }
     }
     window.addEventListener('message', handleMessage)
@@ -70,6 +79,7 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
     sessionInfo.current = {}
 
     window.FB.login((response: any) => {
+      console.log('[WA Embedded Signup] FB.login callback response:', JSON.stringify(response))
       if (response?.authResponse?.code) {
         finish(response.authResponse.code, coexistence)
       } else {
@@ -94,6 +104,7 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
       await new Promise((r) => setTimeout(r, 300))
       waited += 300
     }
+    console.log('[WA Embedded Signup] после ожидания sessionInfo.current =', JSON.stringify(sessionInfo.current), 'coexistence =', coexistence)
     const { wabaId, phoneNumberId } = sessionInfo.current
     if (!wabaId || (!coexistence && !phoneNumberId)) {
       setStatus('error')
