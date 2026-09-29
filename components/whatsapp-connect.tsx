@@ -47,24 +47,18 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
   }, [])
 
   useEffect(() => {
+    // Для coexistence это сообщение не всегда приходит вообще (проверено
+    // живьём) — тогда wabaId/phoneNumberId сервер находит сам через
+    // debug_token по коду авторизации, см. finish() и app/api/whatsapp/connect.
     function handleMessage(event: MessageEvent) {
-      // ВРЕМЕННО: логируем вообще все postMessage, не только с facebook.com —
-      // разбираемся, почему для coexistence не долетает ожидаемое событие.
-      // eslint-disable-next-line no-console
-      console.log('[WA Embedded Signup] postMessage from', event.origin, ':', event.data)
       if (!event.origin.endsWith('facebook.com')) return
       try {
         const data = JSON.parse(event.data)
-        console.log('[WA Embedded Signup] parsed:', data)
-        if (data.type === 'WA_EMBEDDED_SIGNUP') {
-          if (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
-            sessionInfo.current = { wabaId: data.data?.waba_id, phoneNumberId: data.data?.phone_number_id }
-          } else {
-            console.log('[WA Embedded Signup] событие не FINISH, а:', data.event, data.data)
-          }
+        if (data.type === 'WA_EMBEDDED_SIGNUP' && (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING')) {
+          sessionInfo.current = { wabaId: data.data?.waba_id, phoneNumberId: data.data?.phone_number_id }
         }
-      } catch (e) {
-        console.log('[WA Embedded Signup] не JSON:', event.data)
+      } catch {
+        // не JSON — не наше сообщение (например, служебная релейка самого FB SDK), игнорируем
       }
     }
     window.addEventListener('message', handleMessage)
@@ -79,7 +73,6 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
     sessionInfo.current = {}
 
     window.FB.login((response: any) => {
-      console.log('[WA Embedded Signup] FB.login callback response:', JSON.stringify(response))
       if (response?.authResponse?.code) {
         finish(response.authResponse.code, coexistence)
       } else {
@@ -95,18 +88,17 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
   }
 
   async function finish(code: string, coexistence: boolean) {
-    // Для coexistence Meta в FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING присылает
-    // только waba_id, без phone_number_id (в отличие от обычного FINISH) —
-    // номер там уже привязан к приложению на телефоне, а не выбирается заново.
-    // Сервер сам найдёт phone_number_id через Graph API по waba_id.
+    // Обычный флоу — postMessage с waba_id/phone_number_id приходит надёжно,
+    // ждём его как раньше. Coexistence — на практике это событие иногда не
+    // приходит вообще (проверено живым тестом), тогда просто идём дальше:
+    // сервер сам найдёт и wabaId, и phoneNumberId через debug_token по code.
     let waited = 0
-    while (!sessionInfo.current.wabaId && waited < 8000) {
+    while (!sessionInfo.current.wabaId && waited < (coexistence ? 4000 : 8000)) {
       await new Promise((r) => setTimeout(r, 300))
       waited += 300
     }
-    console.log('[WA Embedded Signup] после ожидания sessionInfo.current =', JSON.stringify(sessionInfo.current), 'coexistence =', coexistence)
     const { wabaId, phoneNumberId } = sessionInfo.current
-    if (!wabaId || (!coexistence && !phoneNumberId)) {
+    if (!coexistence && !wabaId) {
       setStatus('error')
       setMessage(t('whatsappConnect.noWabaData'))
       return

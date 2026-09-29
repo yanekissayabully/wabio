@@ -14,9 +14,11 @@ const GRAPH_VERSION = 'v21.0'
 //
 // Фронт присылает нам:
 //  - code           — одноразовый код авторизации от FB.login callback
-//  - wabaId          — ID WhatsApp Business Account (из postMessage-события Embedded Signup)
+//  - wabaId          — ID WhatsApp Business Account (из postMessage-события Embedded Signup).
+//                      Для coexistence это событие иногда не приходит вообще —
+//                      тогда резолвим сами через debug_token по code (см. ниже).
 //  - phoneNumberId   — ID подключённого номера (из того же postMessage-события).
-//                      Для coexistence Meta его не присылает — резолвим сами
+//                      Для coexistence тоже может отсутствовать — резолвим сами
 //                      через Graph API по wabaId (см. ниже).
 //  - coexistence     — true, если клиент выбрал "остаться в приложении" (WhatsApp
 //                      Business App Coexistence), а не полный переезд на Cloud API
@@ -37,13 +39,16 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null)
-  const { code, wabaId, coexistence } = body ?? {}
+  const { code, coexistence } = body ?? {}
+  let wabaId: string | undefined = body?.wabaId
   let phoneNumberId: string | undefined = body?.phoneNumberId
 
-  // Для coexistence Meta не присылает phoneNumberId в postMessage-событии
-  // FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING (в отличие от обычного FINISH) —
-  // номер там резолвим сами ниже, через Graph API по wabaId.
-  if (!code || !wabaId || (!coexistence && !phoneNumberId)) {
+  // Для coexistence postMessage-событие FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING
+  // на практике иногда не приходит вообще (не только без phoneNumberId, а
+  // вообще без ничего — проверено живым тестом) — тогда wabaId и phoneNumberId
+  // резолвим сами ниже через debug_token / Graph API. Для обычного флоу
+  // postMessage приходит надёжно, там оба поля обязательны как раньше.
+  if (!code || (!coexistence && (!wabaId || !phoneNumberId))) {
     return Response.json({ error: 'missing_fields', message: 'Нужны code, wabaId, phoneNumberId' }, { status: 400 })
   }
 
@@ -64,9 +69,29 @@ export async function POST(req: NextRequest) {
   }
   const accessToken: string = tokenJson.access_token
 
-  // 1.5) Coexistence без phoneNumberId от клиента — достаём его сами: у
-  // только что подключённого WABA он всегда ровно один (номер из приложения
-  // на телефоне, с которым и проходили Embedded Signup).
+  // 1.5) Coexistence без wabaId от клиента (postMessage не пришёл вообще) —
+  // официальный обходной путь от Meta: спросить сам access_token, какие
+  // WABA он реально затрагивает. debug_token возвращает granular_scopes —
+  // под scope "whatsapp_business_management" лежат id всех WABA, на которые
+  // только что выдали доступ (самый свежий — первым).
+  if (!wabaId) {
+    try {
+      const debugUrl = `https://graph.facebook.com/${GRAPH_VERSION}/debug_token?input_token=${encodeURIComponent(accessToken)}&access_token=${appId}|${appSecret}`
+      const debugRes = await fetch(debugUrl)
+      const debugJson = await debugRes.json()
+      const wabaScope = debugJson.data?.granular_scopes?.find((s: any) => s.scope === 'whatsapp_business_management')
+      wabaId = wabaScope?.target_ids?.[0]
+    } catch (err) {
+      console.warn('Could not resolve wabaId via debug_token:', err)
+    }
+    if (!wabaId) {
+      return Response.json({ error: 'no_waba_found', message: 'Не нашли WhatsApp-аккаунт у выданного доступа. Попробуйте подключить ещё раз.' }, { status: 400 })
+    }
+  }
+
+  // 1.6) Достаём phoneNumberId, если клиент его не прислал — у только что
+  // подключённого WABA он всегда ровно один (номер из приложения на
+  // телефоне, с которым и проходили Embedded Signup).
   if (!phoneNumberId) {
     try {
       const numbersRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${wabaId}/phone_numbers`, {
