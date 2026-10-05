@@ -36,6 +36,9 @@ export async function GET() {
         assignee: { select: { id: true, name: true, email: true } },
         customValues: true,
         tagLinks: { include: { tag: true } },
+        // Открытых (невыполненных) задач у сделки нет — сигнал "про неё
+        // забыли", отдельно от самого факта, что она давно не двигалась.
+        _count: { select: { tasks: { where: { done: false } } } },
       },
     }),
     db.contact.findMany({ where: { companyId: dbUser.companyId }, select: { id: true, createdAt: true, companyId: true } }),

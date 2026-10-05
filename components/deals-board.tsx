@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, X, Search, LayoutGrid, Rows3, Info, CheckSquare, Square } from 'lucide-react'
+import { Plus, X, Search, LayoutGrid, Rows3, Info, CheckSquare, Square, Clock, AlertCircle } from 'lucide-react'
 import { money } from '@/lib/deal-constants'
 import { DealEditor } from '@/components/deal-editor'
 import { CreateDealModal } from '@/components/create-deal-modal'
@@ -20,6 +20,22 @@ type Deal = {
   contact: { id: string; name: string | null; waId: string }
   assignee: { id: string; name: string | null; email: string } | null
   tags: TagT[]
+  _count: { tasks: number }
+}
+
+// Сделка "зависла" — давно ни одного изменения (сообщение от клиента тоже
+// считается, статус чата меняется тем же updatedAt) и это не закрытый этап.
+// Порог фиксированный, не настройка — сознательно, чтобы не плодить лишний
+// экран ради одного числа; можно вынести в настройку компании позже, если
+// понадобится другое значение под разные бизнесы.
+const STALE_DAYS = 3
+function isStaleDeal(deal: Deal, stage: Stage | undefined): boolean {
+  if (!stage || stage.isWon || stage.isLost) return false
+  return Date.now() - new Date(deal.updatedAt).getTime() > STALE_DAYS * 24 * 60 * 60 * 1000
+}
+function hasNoOpenTask(deal: Deal, stage: Stage | undefined): boolean {
+  if (!stage || stage.isWon || stage.isLost) return false
+  return deal._count.tasks === 0
 }
 type Member = { id: string; name: string | null; email: string }
 type DealField = { id: string; name: string }
@@ -317,34 +333,52 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                 </div>
               )}
               <div className="flex flex-col gap-2 px-2 pb-2">
-                {stageDeals.map((deal) => (
-                  <div
-                    key={deal.id}
-                    draggable={!selectMode}
-                    onDragStart={(e) => handleDragStart(e, deal)}
-                    onDragEnd={() => setDragId(null)}
-                    onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))}
-                    className={`relative rounded-2xl border p-3 text-left text-sm transition hover:shadow-[0_12px_28px_-16px_var(--primary)] ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${selectedIds.has(deal.id) ? 'border-primary bg-primary/5' : 'border-border bg-background hover:border-primary/40'} ${dragId === deal.id ? 'opacity-40' : ''}`}
-                  >
-                    {selectMode && (
-                      <span className={`absolute right-2 top-2 grid size-5 place-items-center rounded-md border ${selectedIds.has(deal.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>
-                        {selectedIds.has(deal.id) && <CheckSquare className="size-3" />}
-                      </span>
-                    )}
-                    <p className="font-medium">{deal.title}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">+{deal.contact.waId}</p>
-                    <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">{deal.code}</p>
-                    {deal.tags.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
+                {stageDeals.map((deal) => {
+                  const stale = isStaleDeal(deal, stage)
+                  const noTask = hasNoOpenTask(deal, stage)
+                  return (
+                    <div
+                      key={deal.id}
+                      draggable={!selectMode}
+                      onDragStart={(e) => handleDragStart(e, deal)}
+                      onDragEnd={() => setDragId(null)}
+                      onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))}
+                      className={`relative rounded-2xl border p-3 text-left text-sm transition hover:shadow-[0_12px_28px_-16px_var(--primary)] ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${selectedIds.has(deal.id) ? 'border-primary bg-primary/5' : 'border-border bg-background hover:border-primary/40'} ${stale ? 'border-l-[3px] !border-l-amber-400' : ''} ${dragId === deal.id ? 'opacity-40' : ''}`}
+                    >
+                      {selectMode && (
+                        <span className={`absolute right-2 top-2 grid size-5 place-items-center rounded-md border ${selectedIds.has(deal.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>
+                          {selectedIds.has(deal.id) && <CheckSquare className="size-3" />}
+                        </span>
+                      )}
+                      <p className="font-medium">{deal.title}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">+{deal.contact.waId}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">{deal.code}</p>
+                      {deal.tags.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
+                        </div>
+                      )}
+                      {(stale || noTask) && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {stale && (
+                            <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600" title={t('deals.staleHint')}>
+                              <Clock className="size-2.5" />{t('deals.staleBadge')}
+                            </span>
+                          )}
+                          {noTask && (
+                            <span className="flex items-center gap-1 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-red-600" title={t('deals.noTaskHint')}>
+                              <AlertCircle className="size-2.5" />{t('deals.noTaskBadge')}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="mt-2 flex items-center justify-between">
+                        {deal.budget != null ? <span className="text-xs font-semibold text-primary">{money(deal.budget, locale)}</span> : <span />}
+                        {deal.assignee && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">{deal.assignee.name || deal.assignee.email.split('@')[0]}</span>}
                       </div>
-                    )}
-                    <div className="mt-2 flex items-center justify-between">
-                      {deal.budget != null ? <span className="text-xs font-semibold text-primary">{money(deal.budget, locale)}</span> : <span />}
-                      {deal.assignee && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">{deal.assignee.name || deal.assignee.email.split('@')[0]}</span>}
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
                 {stageDeals.length === 0 && <div className="rounded-2xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">{t('deals.empty')}</div>}
 
                 {addingAfter === stage.id ? (
@@ -391,8 +425,10 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
             <tbody>
               {filteredDeals.map((deal) => {
                 const stage = stages.find((s) => s.id === deal.stageId)
+                const stale = isStaleDeal(deal, stage)
+                const noTask = hasNoOpenTask(deal, stage)
                 return (
-                  <tr key={deal.id} onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))} className={`cursor-pointer border-b border-border last:border-0 transition hover:bg-muted ${selectedIds.has(deal.id) ? 'bg-primary/5' : ''}`}>
+                  <tr key={deal.id} onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))} className={`cursor-pointer border-b border-border last:border-0 transition hover:bg-muted ${selectedIds.has(deal.id) ? 'bg-primary/5' : ''} ${stale ? 'border-l-[3px] border-l-amber-400' : ''}`}>
                     {selectMode && (
                       <td className="p-3">
                         <span className={`grid size-5 place-items-center rounded-md border ${selectedIds.has(deal.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>
@@ -406,6 +442,20 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                       {deal.tags.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
+                        </div>
+                      )}
+                      {(stale || noTask) && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {stale && (
+                            <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600" title={t('deals.staleHint')}>
+                              <Clock className="size-2.5" />{t('deals.staleBadge')}
+                            </span>
+                          )}
+                          {noTask && (
+                            <span className="flex items-center gap-1 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-red-600" title={t('deals.noTaskHint')}>
+                              <AlertCircle className="size-2.5" />{t('deals.noTaskBadge')}
+                            </span>
+                          )}
                         </div>
                       )}
                     </td>
