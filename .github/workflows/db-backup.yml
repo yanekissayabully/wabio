@@ -1,0 +1,65 @@
+name: DB backup
+
+# Снимок боевой базы Neon каждые 6 часов. Файл шифруется (age) и уходит в
+# Cloudflare R2 (S3-совместимое хранилище). Хранятся копии за последние 14 дней.
+# Секреты задаются в GitHub: Settings → Secrets and variables → Actions.
+# Подробности и восстановление: wabio-backup-restore.md
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - name: Install age
+        run: sudo apt-get update -y && sudo apt-get install -y age
+
+      - name: Dump production database
+        # postgres:18 — та же версия, что у Neon, иначе pg_dump откажется работать
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          docker run --rm -e DB_URL="$BACKUP_DATABASE_URL" postgres:18 \
+            sh -c 'pg_dump --no-owner --no-privileges --format=plain "$DB_URL"' \
+            | gzip -9 > "wabio-$STAMP.sql.gz"
+          # Пустой или битый дамп не должен попасть в хранилище
+          test "$(stat -c%s "wabio-$STAMP.sql.gz")" -gt 100000
+          gzip -dc "wabio-$STAMP.sql.gz" | sed -n '1,5p' | grep "PostgreSQL database dump" > /dev/null
+
+      - name: Encrypt
+        run: |
+          set -euo pipefail
+          age -r "$BACKUP_AGE_RECIPIENT" -o "wabio-$STAMP.sql.gz.age" "wabio-$STAMP.sql.gz"
+          rm -f "wabio-$STAMP.sql.gz"
+
+      - name: Upload to R2 and prune copies older than 14 days
+        run: |
+          set -euo pipefail
+          aws s3 cp "wabio-$STAMP.sql.gz.age" "s3://$R2_BUCKET/backups/wabio-$STAMP.sql.gz.age" --endpoint-url "$R2_ENDPOINT"
+          CUTOFF=$(date -u -d '14 days ago' +%Y%m%dT%H%M%SZ)
+          aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "backups/" --endpoint-url "$R2_ENDPOINT" \
+            --query 'Contents[].Key' --output text 2>/dev/null | tr '\t' '\n' | while read -r KEY; do
+              [ -z "$KEY" ] && continue
+              NAME=$(basename "$KEY")
+              TS=${NAME#wabio-}; TS=${TS%%.sql.gz.age}
+              if [[ "$TS" < "$CUTOFF" ]]; then
+                aws s3 rm "s3://$R2_BUCKET/$KEY" --endpoint-url "$R2_ENDPOINT"
+              fi
+            done
