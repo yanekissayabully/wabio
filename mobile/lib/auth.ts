@@ -1,3 +1,4 @@
+import { API_URL } from './api'
 import { getSessionToken, setJwt, setSessionToken } from './session'
 
 // Адрес Neon Auth для мобильной сборки. Специально без значения по умолчанию:
@@ -12,23 +13,30 @@ function requireAuthUrl(): string {
   return AUTH_URL
 }
 
-// ВНИМАНИЕ: этот обмен пока не проверен живьём. Нужен рабочий Neon Auth на dev.
-// Предположения, которые надо подтвердить на первом тесте:
-// 1) POST /sign-in/email возвращает { token } в теле ответа;
-// 2) GET /token с cookie сессии возвращает { token } — это и есть JWT;
-// 3) React Native позволяет задать заголовок Cookie вручную.
+// Подтверждено живым тестом 19.10.2026 (curl против прод-Neon Auth):
+// - POST /sign-in/email отдаёт { token } в теле, но это НЕ то значение, которое
+//   нужно для cookie — настоящая cookie сессии подписана отдельно и приходит
+//   только в заголовке Set-Cookie (сравнили оба значения: разная длина, разный
+//   формат). Подписать токен самим нельзя — нужен секрет сервера;
+// - поэтому вход идёт не напрямую в Neon, а через свой же сервер
+//   (POST /api/mobile/sign-in, см. app/api/mobile/sign-in/route.ts), который
+//   читает Set-Cookie на Node и просто отдаёт значение телефону;
+// - GET {AUTH_URL}/token с этой cookie в заголовке Cookie — подтверждено,
+//   отдаёт { token } (JWT), это уже проверено напрямую.
+// Непроверенное: сможет ли React Native реально переслать такой POST через
+// authorizedFetch / signIn на устройстве — тест через curl это не показывает,
+// нужна первая попытка входа в самом приложении.
 export async function signIn(email: string, password: string): Promise<void> {
-  const base = requireAuthUrl()
-  const res = await fetch(`${base}/sign-in/email`, {
+  const res = await fetch(`${API_URL}/api/mobile/sign-in`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   })
   const body = await res.json().catch(() => null)
-  if (!res.ok || !body?.token) {
-    throw new Error(body?.message ?? 'Неверный email или пароль')
+  if (!res.ok || !body?.sessionCookie) {
+    throw new Error(body?.error === 'sign_in_failed' || !body?.error ? 'Неверный email или пароль' : body.error)
   }
-  await setSessionToken(body.token)
+  await setSessionToken(body.sessionCookie)
   await refreshJwt()
 }
 
