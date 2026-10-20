@@ -1,51 +1,41 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useCallback, useState } from 'react'
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 
-import { authorizedFetch } from '@/lib/api'
-import { signOut } from '@/lib/auth'
-import { getSessionToken } from '@/lib/session'
+import { listChats, type Chat } from '@/lib/chats'
 
-type Me = { user: { id: string; name: string | null; email: string; role: string; companyId: string } }
+function formatTime(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const today = new Date()
+  const sameDay = d.toDateString() === today.toDateString()
+  return sameDay
+    ? d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })
+}
 
-// Первый рабочий экран мобильного приложения: не список чатов (ещё впереди),
-// а просто проверка, что вход и bearer-токен реально работают до конца —
-// от /login до ответа сервера. Когда появятся реальные экраны, этот станет
-// профилем или уйдёт совсем.
-export default function ProfileScreen() {
+export default function ChatsScreen() {
+  const [chats, setChats] = useState<Chat[]>([])
   const [loading, setLoading] = useState(true)
-  const [me, setMe] = useState<Me['user'] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const session = await getSessionToken()
-    if (!session) {
-      router.replace('/login')
-      return
-    }
-    setLoading(true)
     setError(null)
     try {
-      const data = await authorizedFetch<Me>('/api/mobile/me')
-      setMe(data.user)
+      const data = await listChats()
+      setChats(data.chats)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось получить данные')
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить чаты')
     } finally {
       setLoading(false)
     }
   }, [])
 
-  // Перепроверяем при каждом возврате на экран — например, после входа.
   useFocusEffect(
     useCallback(() => {
       load()
     }, [load])
   )
-
-  async function onSignOut() {
-    await signOut()
-    router.replace('/login')
-  }
 
   if (loading) {
     return (
@@ -55,38 +45,64 @@ export default function ProfileScreen() {
     )
   }
 
-  return (
-    <View style={styles.container}>
-      {error ? (
-        <>
-          <Text style={styles.error}>{error}</Text>
-          <Pressable style={styles.button} onPress={load}>
-            <Text style={styles.buttonText}>Повторить</Text>
-          </Pressable>
-        </>
-      ) : me ? (
-        <>
-          <Text style={styles.title}>Вы вошли</Text>
-          <Text style={styles.row}>Имя: {me.name ?? '—'}</Text>
-          <Text style={styles.row}>Email: {me.email}</Text>
-          <Text style={styles.row}>Роль: {me.role}</Text>
-        </>
-      ) : null}
+  if (error) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.error}>{error}</Text>
+        <Pressable style={styles.retry} onPress={load}>
+          <Text style={styles.retryText}>Повторить</Text>
+        </Pressable>
+      </View>
+    )
+  }
 
-      <Pressable style={[styles.button, styles.signOutButton]} onPress={onSignOut}>
-        <Text style={styles.buttonText}>Выйти</Text>
-      </Pressable>
-    </View>
+  return (
+    <FlatList
+      data={chats}
+      keyExtractor={(c) => c.contactId}
+      refreshing={loading}
+      onRefresh={load}
+      ListEmptyComponent={
+        <View style={styles.center}>
+          <Text style={styles.empty}>Чатов пока нет</Text>
+        </View>
+      }
+      renderItem={({ item }) => (
+        <Pressable
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+          onPress={() => router.push({ pathname: '/chat/[contactId]', params: { contactId: item.contactId } })}
+        >
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(item.name || item.waId).slice(0, 1).toUpperCase()}</Text>
+          </View>
+          <View style={styles.rowBody}>
+            <View style={styles.rowTop}>
+              <Text style={styles.name} numberOfLines={1}>{item.name || `+${item.waId}`}</Text>
+              <Text style={styles.time}>{formatTime(item.lastMessageAt)}</Text>
+            </View>
+            <Text style={styles.preview} numberOfLines={1}>
+              {item.lastDirection === 'OUTBOUND' ? 'Вы: ' : ''}{item.preview}
+            </Text>
+          </View>
+        </Pressable>
+      )}
+    />
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 12, justifyContent: 'center' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
-  row: { fontSize: 16, textAlign: 'center' },
-  error: { color: '#dc2626', textAlign: 'center' },
-  button: { backgroundColor: '#16a34a', borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 16 },
-  signOutButton: { backgroundColor: '#71717a' },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  error: { color: '#dc2626', textAlign: 'center', marginBottom: 12 },
+  retry: { backgroundColor: '#16a34a', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 20 },
+  retryText: { color: '#fff', fontWeight: '600' },
+  empty: { color: '#71717a' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  rowPressed: { backgroundColor: '#f4f4f5' },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#16a34a', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  rowBody: { flex: 1, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e4e4e7', paddingBottom: 12 },
+  rowTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  name: { fontSize: 16, fontWeight: '600', flexShrink: 1 },
+  time: { fontSize: 12, color: '#71717a' },
+  preview: { fontSize: 14, color: '#52525b', marginTop: 2 },
 })

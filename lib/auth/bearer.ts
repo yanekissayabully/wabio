@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { db } from '@/lib/db'
 
 // Вход для мобильного приложения: клиент получает JWT от Neon Auth (эндпоинт /token)
 // и шлёт его в заголовке Authorization: Bearer <token>. Здесь токен проверяется
@@ -28,4 +29,13 @@ export async function emailFromBearer(req: Request): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+// Общая проверка для всех мобильных роутов: достаёт email из токена и
+// находит пользователя компании тем же способом, что requireCompanyUser на
+// вебе (lib/auth/server.ts), только вход — bearer, а не cookie.
+export async function requireMobileUser(req: Request) {
+  const email = await emailFromBearer(req)
+  if (!email) return null
+  return db.user.findUnique({ where: { email } })
 }

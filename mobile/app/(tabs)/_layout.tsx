@@ -1,14 +1,33 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { getSessionToken } from '@/lib/session';
 
-// Пока один экран — проверка входа (см. app/(tabs)/index.tsx). Чаты, сделки и
-// остальное добавятся сюда отдельными вкладками.
+// Вход проверяется один раз здесь, на входе во все вкладки сразу — экраны
+// внутри (чаты, профиль) не должны каждый сам думать про авторизацию.
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    getSessionToken().then((session) => {
+      if (!session) router.replace('/login');
+      else setChecked(true);
+    });
+  }, []);
+
+  if (!checked) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
 
   return (
     <Tabs
@@ -19,13 +38,18 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          title: 'Чаты',
+          tabBarIcon: ({ color }) => (
+            <SymbolView name={{ ios: 'message', android: 'message', web: 'message' }} tintColor={color} size={26} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
           title: 'Профиль',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: 'person.circle', android: 'person', web: 'person' }}
-              tintColor={color}
-              size={28}
-            />
+            <SymbolView name={{ ios: 'person.circle', android: 'person', web: 'person' }} tintColor={color} size={28} />
           ),
         }}
       />
