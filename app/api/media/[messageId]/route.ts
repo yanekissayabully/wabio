@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { auth } from '@/lib/auth/server'
+import { requireAnyUser } from '@/lib/auth/bearer'
 import { decryptToken } from '@/lib/token-crypto'
 
 export const runtime = 'nodejs'
@@ -10,11 +10,10 @@ const GRAPH_VERSION = 'v21.0'
 // не храним. Ссылки на скачивание у Meta временные и требуют тот же access
 // token в заголовке, поэтому просто редиректнуть браузер нельзя, приходится
 // самим сходить за байтами и переслать их дальше.
-export async function GET(_req: Request, { params }: { params: Promise<{ messageId: string }> }) {
+// Вход: cookie (сайт) или Bearer-токен (мобильное приложение) — см. requireAnyUser.
+export async function GET(req: Request, { params }: { params: Promise<{ messageId: string }> }) {
   const { messageId } = await params
-  const { data: session } = await auth.getSession()
-  if (!session?.user?.email) return new Response('unauthorized', { status: 401 })
-  const dbUser = await db.user.findUnique({ where: { email: session.user.email } })
+  const dbUser = await requireAnyUser(req)
   if (!dbUser) return new Response('unauthorized', { status: 401 })
 
   const message = await db.message.findUnique({ where: { id: messageId }, include: { whatsappAccount: true } })

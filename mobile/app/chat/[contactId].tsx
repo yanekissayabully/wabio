@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,13 +13,17 @@ import {
 } from 'react-native'
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
 
+import { API_URL } from '@/lib/api'
 import { getChat, sendText, type ChatMessage } from '@/lib/chats'
+import { getJwt } from '@/lib/session'
 
-function bubbleText(m: ChatMessage): string {
-  if (m.type === 'text') return m.body ?? ''
-  const labels: Record<string, string> = { image: '📷 Фото', video: '🎥 Видео', audio: '🎤 Голосовое', document: '📄 Файл' }
-  // Вложения пока не показываем превью — только подпись. Сами картинки/видео
-  // в мобильном чате это отдельная задача на потом.
+// Фото показываем прямо в переписке — <Image> в React Native умеет слать
+// заголовок Authorization вместе с запросом (source.headers), поэтому можно
+// обращаться к тому же защищённому /api/media напрямую, без скачивания
+// файла заранее. Видео/голосовые/документы пока только подписью — отдельный
+// плеер и открытие файлов это следующий шаг.
+function bubbleLabel(m: ChatMessage): string {
+  const labels: Record<string, string> = { video: '🎥 Видео', audio: '🎤 Голосовое', document: '📄 Файл' }
   return (labels[m.type] ?? m.type) + (m.body ? `\n${m.body}` : '')
 }
 
@@ -30,15 +35,17 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  const [jwt, setJwt] = useState<string | null>(null)
   const listRef = useRef<FlatList>(null)
 
   const load = useCallback(async () => {
     if (!contactId) return
     setError(null)
     try {
-      const data = await getChat(contactId)
+      const [data, token] = await Promise.all([getChat(contactId), getJwt()])
       setTitle(data.contact.name || `+${data.contact.waId}`)
       setMessages(data.messages)
+      setJwt(token)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось загрузить переписку')
     } finally {
@@ -83,11 +90,28 @@ export default function ChatScreen() {
           data={messages}
           keyExtractor={(m) => m.id}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <View style={[styles.bubble, item.direction === 'OUTBOUND' ? styles.bubbleOut : styles.bubbleIn]}>
-              <Text style={item.direction === 'OUTBOUND' ? styles.bubbleTextOut : styles.bubbleTextIn}>{bubbleText(item)}</Text>
-            </View>
-          )}
+          renderItem={({ item }) =>
+            item.type === 'image' ? (
+              <View style={[styles.bubble, styles.imageBubble, item.direction === 'OUTBOUND' ? styles.bubbleOut : styles.bubbleIn]}>
+                {jwt && (
+                  <Image
+                    source={{ uri: `${API_URL}/api/media/${item.id}`, headers: { Authorization: `Bearer ${jwt}` } }}
+                    style={styles.image}
+                    resizeMode="cover"
+                  />
+                )}
+                {item.body ? (
+                  <Text style={[styles.caption, item.direction === 'OUTBOUND' ? styles.bubbleTextOut : styles.bubbleTextIn]}>{item.body}</Text>
+                ) : null}
+              </View>
+            ) : (
+              <View style={[styles.bubble, item.direction === 'OUTBOUND' ? styles.bubbleOut : styles.bubbleIn]}>
+                <Text style={item.direction === 'OUTBOUND' ? styles.bubbleTextOut : styles.bubbleTextIn}>
+                  {item.type === 'text' ? item.body ?? '' : bubbleLabel(item)}
+                </Text>
+              </View>
+            )
+          }
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         />
       )}
@@ -116,6 +140,9 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { padding: 12, gap: 6 },
   bubble: { maxWidth: '80%', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginVertical: 2 },
+  imageBubble: { padding: 4, overflow: 'hidden' },
+  image: { width: 220, height: 220, borderRadius: 10, backgroundColor: '#e4e4e7' },
+  caption: { marginTop: 4, marginHorizontal: 6, marginBottom: 2 },
   bubbleIn: { alignSelf: 'flex-start', backgroundColor: '#f4f4f5' },
   bubbleOut: { alignSelf: 'flex-end', backgroundColor: '#16a34a' },
   bubbleTextIn: { color: '#18181b', fontSize: 15 },

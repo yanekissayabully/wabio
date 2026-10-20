@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { db } from '@/lib/db'
+import { auth } from './server'
 
 // Вход для мобильного приложения: клиент получает JWT от Neon Auth (эндпоинт /token)
 // и шлёт его в заголовке Authorization: Bearer <token>. Здесь токен проверяется
@@ -38,4 +39,17 @@ export async function requireMobileUser(req: Request) {
   const email = await emailFromBearer(req)
   if (!email) return null
   return db.user.findUnique({ where: { email } })
+}
+
+// Для роутов, которые используются и вебом (cookie), и мобильным
+// приложением (bearer) — например, проксирование медиа из Meta. Сначала
+// пробуем обычную веб-сессию (ничего не меняется для сайта), и только если
+// её нет — bearer-токен.
+export async function requireAnyUser(req: Request) {
+  const { data: session } = await auth.getSession()
+  if (session?.user?.email) {
+    const user = await db.user.findUnique({ where: { email: session.user.email } })
+    if (user) return user
+  }
+  return requireMobileUser(req)
 }
