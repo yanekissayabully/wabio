@@ -22,9 +22,15 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'missing_fields' }, { status: 400 })
   }
 
+  // Neon Auth проверяет Origin (защита от CSRF) и у себя в доверенных —
+  // только наш сайт. Серверный fetch его сам не ставит (в отличие от
+  // браузера на сайте), поэтому передаём явно — без этого вход для
+  // мобильного приложения падал с 403 "Missing or null Origin"
+  // (обнаружено 20.10.2026).
+  const siteOrigin = new URL(req.url).origin
   const res = await fetch(`${base}/sign-in/email`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Origin: siteOrigin },
     body: JSON.stringify({ email, password }),
   })
   const upstream = await res.json().catch(() => null)
