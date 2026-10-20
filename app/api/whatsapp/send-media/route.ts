@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import sharp from 'sharp'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { sendWhatsAppMessage, uploadWhatsAppMedia, mediaKindFromMime } from '@/lib/whatsapp'
@@ -43,12 +44,36 @@ export async function POST(req: NextRequest) {
   const mimeType = file.type || 'application/octet-stream'
   const kind = mediaKindFromMime(mimeType)
 
-  if (file.size > MAX_BYTES[kind]) {
+  // Meta принимает картинки только JPEG или PNG/RGBA ≤8 бит на канал — а
+  // скриншоты и экспорты из Canva/Figma нередко оказываются 16-битным PNG
+  // или с нестандартным цветовым профилем, и Meta их тихо отклоняет с ошибкой
+  // "Image is invalid" (разобрали на живом случае 20.10.2026). Перекодируем
+  // КАЖДОЕ фото в обычный 8-битный JPEG перед отправкой — так у Meta не
+  // остаётся повода отклонить файл из-за формата. Прозрачность (если была)
+  // заменяется белой подложкой — приемлемо для чата, не для логотипов с
+  // дизайном под прозрачный фон, но для них это не основной сценарий.
+  let uploadBlob: Blob = file
+  let uploadFilename = filename
+  let uploadMime = mimeType
+  if (kind === 'image') {
+    try {
+      const original = Buffer.from(await file.arrayBuffer())
+      const normalized = await sharp(original).rotate().flatten({ background: '#ffffff' }).jpeg({ quality: 92 }).toBuffer()
+      uploadBlob = new Blob([normalized], { type: 'image/jpeg' })
+      uploadFilename = filename.replace(/\.[^.]+$/, '') + '.jpg'
+      uploadMime = 'image/jpeg'
+    } catch {
+      // Файл не похож на картинку, которую sharp умеет читать — пусть
+      // Meta сама скажет точнее, что с ним не так, отправляем как есть.
+    }
+  }
+
+  if (uploadBlob.size > MAX_BYTES[kind]) {
     const mb = Math.round(MAX_BYTES[kind] / 1024 / 1024)
     return Response.json({ error: 'file_too_large', message: `Файл больше ${mb} МБ — WhatsApp не примет такое вложение этого типа` }, { status: 400 })
   }
 
-  const uploaded = await uploadWhatsAppMedia(account, file, filename)
+  const uploaded = await uploadWhatsAppMedia(account, uploadBlob, uploadFilename)
   if (!uploaded.ok) {
     return Response.json({ error: 'upload_failed', details: uploaded.error }, { status: 400 })
   }
@@ -76,7 +101,7 @@ export async function POST(req: NextRequest) {
       body: caption ?? null,
       status: 'sent',
       mediaId: uploaded.mediaId,
-      mediaMimeType: mimeType,
+      mediaMimeType: uploadMime,
       mediaFilename: kind === 'document' ? filename : null,
       isVoiceNote: isVoiceNote && kind === 'audio',
       senderId: dbUser.id,
