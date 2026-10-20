@@ -45,6 +45,15 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="deals"
+        options={{
+          title: 'Сделки',
+          tabBarIcon: ({ color }) => (
+            <SymbolView name={{ ios: 'briefcase', android: 'business_center', web: 'business_center' }} tintColor={color} size={26} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Профиль',
