@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import sharp from 'sharp'
 import { db } from '@/lib/db'
-import { auth } from '@/lib/auth/server'
+import { requireAnyUser } from '@/lib/auth/bearer'
 import { sendWhatsAppMessage, uploadWhatsAppMedia, mediaKindFromMime } from '@/lib/whatsapp'
 import { markWaitingClient } from '@/lib/chat-status'
 
@@ -19,9 +19,8 @@ const MAX_BYTES: Record<string, number> = {
 // POST (multipart/form-data): whatsappAccountId, to, file, caption?, isVoiceNote? —
 // загружает вложение в Meta и отправляет его текущему контакту.
 export async function POST(req: NextRequest) {
-  const { data: session } = await auth.getSession()
-  if (!session?.user?.email) return Response.json({ error: 'unauthorized' }, { status: 401 })
-  const dbUser = await db.user.findUnique({ where: { email: session.user.email } })
+  // Вход: cookie (сайт) или Bearer-токен (мобильное приложение)
+  const dbUser = await requireAnyUser(req)
   if (!dbUser) return Response.json({ error: 'unauthorized' }, { status: 401 })
 
   const form = await req.formData().catch(() => null)

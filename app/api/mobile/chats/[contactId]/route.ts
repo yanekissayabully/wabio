@@ -14,6 +14,17 @@ async function loadContact(contactId: string, companyId: string) {
   return contact
 }
 
+// С какого номера слать в этот чат: тот же, что в последнем сообщении (клиент
+// уже общается именно с ним). Для совсем нового чата — единственный
+// подключённый номер компании; если их несколько, однозначно выбрать нельзя
+// (выбор номера на мобильном пока не сделан).
+async function resolveAccountId(contactId: string, companyId: string): Promise<string | null> {
+  const last = await db.message.findFirst({ where: { contactId }, orderBy: { createdAt: 'desc' }, select: { whatsappAccountId: true } })
+  if (last?.whatsappAccountId) return last.whatsappAccountId
+  const accounts = await db.whatsAppAccount.findMany({ where: { companyId }, select: { id: true } })
+  return accounts.length === 1 ? accounts[0].id : null
+}
+
 // GET: последние сообщения чата (без постраничной подгрузки вглубь — пока
 // хватает последних 50, добавим курсор, когда понадобится история дальше).
 export async function GET(req: NextRequest, { params }: { params: Promise<{ contactId: string }> }) {
@@ -37,6 +48,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ cont
 
   return Response.json({
     contact: { id: contact.id, name: contact.name, waId: contact.waId },
+    whatsappAccountId: await resolveAccountId(contactId, dbUser.companyId),
     messages: messages.reverse(),
   })
 }
@@ -58,14 +70,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ con
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
   if (!text) return Response.json({ error: 'missing_text' }, { status: 400 })
 
-  const lastMessage = await db.message.findFirst({ where: { contactId }, orderBy: { createdAt: 'desc' }, select: { whatsappAccountId: true } })
-  let accountId = lastMessage?.whatsappAccountId
+  const accountId = await resolveAccountId(contactId, dbUser.companyId)
   if (!accountId) {
-    const accounts = await db.whatsAppAccount.findMany({ where: { companyId: dbUser.companyId }, select: { id: true } })
-    if (accounts.length !== 1) {
-      return Response.json({ error: 'ambiguous_account', message: 'Выберите номер в веб-версии для первого сообщения в этом чате' }, { status: 409 })
-    }
-    accountId = accounts[0].id
+    return Response.json({ error: 'ambiguous_account', message: 'Выберите номер в веб-версии для первого сообщения в этом чате' }, { status: 409 })
   }
 
   const account = await db.whatsAppAccount.findUnique({ where: { id: accountId } })

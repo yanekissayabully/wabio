@@ -11,11 +11,23 @@ export class ApiError extends Error {
   }
 }
 
+// Человеческий текст ошибки для экрана: сервер обычно присылает message,
+// а при отказе Meta — подробности в details.message (например, "Image is invalid").
+export function errorText(e: unknown, fallback: string): string {
+  if (e instanceof ApiError) {
+    const b = e.body as { message?: string; details?: { message?: string } } | null
+    return b?.message ?? b?.details?.message ?? `${fallback} (код ${e.status})`
+  }
+  return e instanceof Error ? e.message : fallback
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      // Для загрузки файла (FormData) тип с границей ставит сам fetch — свой
+      // JSON-заголовок тут сломал бы разбор формы на сервере.
+      ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },

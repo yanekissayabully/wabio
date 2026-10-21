@@ -23,10 +23,24 @@ export type ChatMessage = {
 
 export const listChats = () => authorizedFetch<{ chats: Chat[] }>('/api/mobile/chats')
 
-export const getChat = (contactId: string) =>
-  authorizedFetch<{ contact: { id: string; name: string | null; waId: string }; messages: ChatMessage[] }>(
-    `/api/mobile/chats/${contactId}`
-  )
+export type ChatDetail = {
+  contact: { id: string; name: string | null; waId: string }
+  whatsappAccountId: string | null
+  messages: ChatMessage[]
+}
+
+export const getChat = (contactId: string) => authorizedFetch<ChatDetail>(`/api/mobile/chats/${contactId}`)
+
+// Фото уходит на тот же маршрут, что и с сайта (/api/whatsapp/send-media):
+// там же сервер приводит картинку к 8-битному JPEG, которого ждёт Meta.
+export function sendImage(whatsappAccountId: string, waId: string, uri: string) {
+  const form = new FormData()
+  form.append('whatsappAccountId', whatsappAccountId)
+  form.append('to', waId)
+  // React Native принимает { uri, name, type } вместо Blob — это штатный способ загрузки файла
+  form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob)
+  return authorizedFetch<{ ok: true; messageId: string }>('/api/whatsapp/send-media', { method: 'POST', body: form })
+}
 
 export const sendText = (contactId: string, text: string) =>
   authorizedFetch<{ ok: true; messageId: string }>(`/api/mobile/chats/${contactId}`, {

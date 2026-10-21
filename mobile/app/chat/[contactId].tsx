@@ -13,8 +13,10 @@ import {
 } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 
-import { API_URL } from '@/lib/api'
-import { getChat, sendText, type ChatMessage } from '@/lib/chats'
+import * as ImagePicker from 'expo-image-picker'
+
+import { API_URL, errorText } from '@/lib/api'
+import { getChat, sendImage, sendText, type ChatMessage } from '@/lib/chats'
 import { getJwt } from '@/lib/session'
 import { usePolling } from '@/lib/usePolling'
 
@@ -37,6 +39,8 @@ export default function ChatScreen() {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [jwt, setJwt] = useState<string | null>(null)
+  const [contactWaId, setContactWaId] = useState<string | null>(null)
+  const [accountId, setAccountId] = useState<string | null>(null)
   const listRef = useRef<FlatList>(null)
   // Прокручиваем вниз на новых сообщениях, только если человек и так внизу —
   // иначе обновление раз в 5 секунд выдёргивало бы его из истории, которую он читает.
@@ -56,8 +60,10 @@ export default function ChatScreen() {
         return same ? prev : data.messages
       })
       setJwt(token)
+      setContactWaId(data.contact.waId)
+      setAccountId(data.whatsappAccountId)
     } catch (e) {
-      if (!silent) setError(e instanceof Error ? e.message : 'Не удалось загрузить переписку')
+      if (!silent) setError(errorText(e, 'Не удалось загрузить переписку'))
     } finally {
       setLoading(false)
     }
@@ -76,8 +82,32 @@ export default function ChatScreen() {
       await load()
       listRef.current?.scrollToEnd({ animated: true })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось отправить')
+      setError(errorText(e, 'Не удалось отправить'))
       setText(value)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function onAttach() {
+    if (sending || !contactWaId) return
+    if (!accountId) {
+      setError('Не удалось определить номер WhatsApp для этого чата. Отправьте первое сообщение с сайта.')
+      return
+    }
+    // quality < 1 заодно сжимает фото на телефоне — быстрее грузится по мобильной сети
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 })
+    if (picked.canceled || !picked.assets[0]) return
+
+    setSending(true)
+    setError(null)
+    try {
+      await sendImage(accountId, contactWaId, picked.assets[0].uri)
+      stickToBottom.current = true
+      await load()
+      listRef.current?.scrollToEnd({ animated: true })
+    } catch (e) {
+      setError(errorText(e, 'Не удалось отправить фото'))
     } finally {
       setSending(false)
     }
@@ -133,6 +163,9 @@ export default function ChatScreen() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.inputRow}>
+        <Pressable style={[styles.attachButton, sending && styles.sendButtonDisabled]} onPress={onAttach} disabled={sending}>
+          <Text style={styles.attachButtonText}>＋</Text>
+        </Pressable>
         <TextInput
           style={styles.input}
           placeholder="Сообщение"
@@ -164,6 +197,8 @@ const styles = StyleSheet.create({
   error: { color: '#dc2626', textAlign: 'center', paddingVertical: 4 },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e4e4e7' },
   input: { flex: 1, borderWidth: 1, borderColor: '#d4d4d8', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, maxHeight: 120, fontSize: 15 },
+  attachButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e4e4e7', alignItems: 'center', justifyContent: 'center' },
+  attachButtonText: { fontSize: 20, color: '#3f3f46' },
   sendButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#16a34a', alignItems: 'center', justifyContent: 'center' },
   sendButtonDisabled: { opacity: 0.4 },
   sendButtonText: { color: '#fff', fontSize: 16 },
