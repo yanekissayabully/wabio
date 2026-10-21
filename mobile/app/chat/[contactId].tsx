@@ -11,11 +11,12 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
 
 import { API_URL } from '@/lib/api'
 import { getChat, sendText, type ChatMessage } from '@/lib/chats'
 import { getJwt } from '@/lib/session'
+import { usePolling } from '@/lib/usePolling'
 
 // Фото показываем прямо в переписке — <Image> в React Native умеет слать
 // заголовок Authorization вместе с запросом (source.headers), поэтому можно
@@ -37,27 +38,32 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false)
   const [jwt, setJwt] = useState<string | null>(null)
   const listRef = useRef<FlatList>(null)
+  // Прокручиваем вниз на новых сообщениях, только если человек и так внизу —
+  // иначе обновление раз в 5 секунд выдёргивало бы его из истории, которую он читает.
+  const stickToBottom = useRef(true)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!contactId) return
-    setError(null)
+    if (!silent) setError(null)
     try {
       const [data, token] = await Promise.all([getChat(contactId), getJwt()])
       setTitle(data.contact.name || `+${data.contact.waId}`)
-      setMessages(data.messages)
+      // Не трогаем состояние, если ничего не поменялось — меньше перерисовок
+      setMessages((prev) => {
+        const last = data.messages[data.messages.length - 1]
+        const prevLast = prev[prev.length - 1]
+        const same = prev.length === data.messages.length && prevLast?.id === last?.id && prevLast?.status === last?.status
+        return same ? prev : data.messages
+      })
       setJwt(token)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось загрузить переписку')
+      if (!silent) setError(e instanceof Error ? e.message : 'Не удалось загрузить переписку')
     } finally {
       setLoading(false)
     }
   }, [contactId])
 
-  useFocusEffect(
-    useCallback(() => {
-      load()
-    }, [load])
-  )
+  usePolling(load)
 
   async function onSend() {
     const value = text.trim()
@@ -66,6 +72,7 @@ export default function ChatScreen() {
     setText('')
     try {
       await sendText(contactId, value)
+      stickToBottom.current = true
       await load()
       listRef.current?.scrollToEnd({ animated: true })
     } catch (e) {
@@ -112,7 +119,14 @@ export default function ChatScreen() {
               </View>
             )
           }
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+          scrollEventThrottle={100}
+          onScroll={({ nativeEvent }) => {
+            const { contentOffset, contentSize, layoutMeasurement } = nativeEvent
+            stickToBottom.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 80
+          }}
+          onContentSizeChange={() => {
+            if (stickToBottom.current) listRef.current?.scrollToEnd({ animated: false })
+          }}
         />
       )}
 

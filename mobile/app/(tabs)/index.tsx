@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
-import { router, useFocusEffect } from 'expo-router'
+import { router } from 'expo-router'
 
 import { listChats, type Chat } from '@/lib/chats'
+import { usePolling } from '@/lib/usePolling'
 
 function formatTime(iso: string | null): string {
   if (!iso) return ''
@@ -19,23 +20,19 @@ export default function ChatsScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setError(null)
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setError(null)
     try {
       const data = await listChats()
       setChats(data.chats)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось загрузить чаты')
+      if (!silent) setError(e instanceof Error ? e.message : 'Не удалось загрузить чаты')
     } finally {
       setLoading(false)
     }
   }, [])
 
-  useFocusEffect(
-    useCallback(() => {
-      load()
-    }, [load])
-  )
+  usePolling(load)
 
   if (loading) {
     return (
@@ -49,7 +46,7 @@ export default function ChatsScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>{error}</Text>
-        <Pressable style={styles.retry} onPress={load}>
+        <Pressable style={styles.retry} onPress={() => load()}>
           <Text style={styles.retryText}>Повторить</Text>
         </Pressable>
       </View>
@@ -61,7 +58,7 @@ export default function ChatsScreen() {
       data={chats}
       keyExtractor={(c) => c.contactId}
       refreshing={loading}
-      onRefresh={load}
+      onRefresh={() => load()}
       ListEmptyComponent={
         <View style={styles.center}>
           <Text style={styles.empty}>Чатов пока нет</Text>

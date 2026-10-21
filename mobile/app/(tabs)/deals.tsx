@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
-import { useFocusEffect } from 'expo-router'
 
 import { listDeals, money, type Deal } from '@/lib/deals'
+import { usePolling } from '@/lib/usePolling'
 
 function stageColor(stage: Deal['stage']): string {
   if (!stage) return '#a1a1aa'
@@ -16,23 +16,19 @@ export default function DealsScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setError(null)
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setError(null)
     try {
       const data = await listDeals()
       setDeals(data.deals)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось загрузить сделки')
+      if (!silent) setError(e instanceof Error ? e.message : 'Не удалось загрузить сделки')
     } finally {
       setLoading(false)
     }
   }, [])
 
-  useFocusEffect(
-    useCallback(() => {
-      load()
-    }, [load])
-  )
+  usePolling(load)
 
   if (loading) {
     return (
@@ -46,7 +42,7 @@ export default function DealsScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>{error}</Text>
-        <Pressable style={styles.retry} onPress={load}>
+        <Pressable style={styles.retry} onPress={() => load()}>
           <Text style={styles.retryText}>Повторить</Text>
         </Pressable>
       </View>
@@ -58,7 +54,7 @@ export default function DealsScreen() {
       data={deals}
       keyExtractor={(d) => d.id}
       refreshing={loading}
-      onRefresh={load}
+      onRefresh={() => load()}
       contentContainerStyle={styles.list}
       ListEmptyComponent={
         <View style={styles.center}>
