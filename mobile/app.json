@@ -33,13 +33,6 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ],
-      "expo-secure-store",
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Wabio использует фотографии, чтобы отправлять их клиентам в чате."
-        }
       ]
     ],
     "experiments": {
