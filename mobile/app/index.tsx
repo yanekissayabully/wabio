@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
@@ -22,7 +22,7 @@ function pathFromNotification(response: Notifications.NotificationResponse | nul
 }
 
 export default function Index() {
-  const webRef = useRef<WebView>(null)
+  const webRef = useRef<ComponentRef<typeof WebView>>(null)
   const canGoBack = useRef(false)
   const currentUrl = useRef('')
   const pushToken = useRef<string | null>(null)

@@ -7,10 +7,10 @@
 ```bash
 cd mobile
 npm install
-npx expo start
+npm start
 ```
 
-Открой **Expo Go** на телефоне и отсканируй QR-код. Телефон и компьютер — в одной Wi-Fi сети. Нужен аккаунт Expo (`npx expo login` на компьютере и тот же аккаунт в Expo Go). Apple Developer и Google Play для разработки не нужны. `--tunnel` на этой машине не работает (ошибка ngrok).
+Открой **Expo Go** на телефоне и отсканируй QR-код. Телефон и компьютер — в одной Wi-Fi сети. Нужен аккаунт Expo (`npx expo login` на компьютере и тот же аккаунт в Expo Go). Apple Developer и Google Play для разработки не нужны. Версия Expo SDK должна совпадать с Expo Go на телефоне: в App Store доступна только последняя, поэтому при её обновлении проект нужно поднимать (сейчас SDK 58). `npm start` запускает сервер с увеличенной памятью — без этого на SDK 58 сборка падает с «out of memory». `--tunnel` на этой машине не работает (ошибка ngrok).
 
 ## Окружение (`mobile/.env.local`, в git не попадает)
 
