@@ -112,7 +112,8 @@ export async function POST(req: NextRequest) {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}` },
   })
-  if (!subRes.ok) {
+  const subscribed = subRes.ok
+  if (!subscribed) {
     console.error('Webhook subscribe failed:', await subRes.json().catch(() => null))
   }
 
@@ -164,7 +165,7 @@ export async function POST(req: NextRequest) {
   // 5) сохраняем за компанией текущего пользователя. Если регистрация номера
   // (шаг 3) не удалась — помечаем ERROR, а не ACTIVE, чтобы не показывать
   // клиенту "подключено", когда отправка сообщений на самом деле упадёт.
-  const status = registrationOk ? 'ACTIVE' : 'ERROR'
+  const status = registrationOk && subscribed ? 'ACTIVE' : 'ERROR'
   const isCoexistence = Boolean(coexistence)
   const account = await db.whatsAppAccount.upsert({
     where: { wabaId },
@@ -175,6 +176,13 @@ export async function POST(req: NextRequest) {
   if (!registrationOk) {
     return Response.json(
       { error: 'registration_failed', message: 'Номер сохранён, но регистрация на Cloud API не удалась — сообщения отправляться не будут. Попробуйте подключить ещё раз.', whatsappAccountId: account.id },
+      { status: 502 },
+    )
+  }
+
+  if (!subscribed) {
+    return Response.json(
+      { error: 'webhook_subscribe_failed', message: 'Номер сохранён, но подписать вебхук не удалось — сообщения приходить не будут. Попробуйте подключить ещё раз.', whatsappAccountId: account.id },
       { status: 502 },
     )
   }
