@@ -453,8 +453,24 @@ model User {
   dealNotes         DealNote[]
   schedule          WorkSchedule[]
   broadcastsCreated Broadcast[]
+  pushTokens        PushToken[]
 
   @@index([companyId])
+}
+
+// Устройство сотрудника, на которое можно слать push-уведомления мобильного
+// приложения (Expo push token). Один человек — несколько устройств; токен
+// уникален, а при входе другого человека на том же телефоне переходит к нему.
+model PushToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  String? // ios / android
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 // Одно подключение WABA/номера телефона клиента (через Embedded Signup).

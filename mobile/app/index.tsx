@@ -2,21 +2,71 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
-import { WebView, type WebViewNavigation } from 'react-native-webview'
+import * as Notifications from 'expo-notifications'
+import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview'
 
 import { APP_UA_TOKEN, SITE_URL, START_PATH } from '@/lib/config'
+import { getPushToken, registerScript } from '@/lib/push'
 
 // Приложение показывает сам сайт — поэтому оно всегда 1:1 с мобильной версией
 // и не требует отдельной доработки при каждой правке на сайте. Вход проходит
 // на самой странице /login сайта: сессия лежит в cookie WebView и переживает
 // перезапуск приложения (sharedCookiesEnabled).
-const START_URL = `${SITE_URL}${START_PATH}`
 const SITE_HOST = new URL(SITE_URL).host
+
+// Путь из данных уведомления (сервер кладёт туда /inbox?chat=<id>) — только
+// внутри нашего сайта, на всякий случай не доверяем чему-то другому.
+function pathFromNotification(response: Notifications.NotificationResponse | null): string | null {
+  const path = response?.notification.request.content.data?.path
+  return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') ? path : null
+}
 
 export default function Index() {
   const webRef = useRef<WebView>(null)
   const canGoBack = useRef(false)
+  const currentUrl = useRef('')
+  const pushToken = useRef<string | null>(null)
+  const pushRegistered = useRef(false)
+  const [startUrl, setStartUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+
+  // Токен регистрируем только когда человек уже вошёл (страница внутри /inbox):
+  // запрос идёт со страницы с её cookie сессии. Пока не вошёл — просто ждём.
+  const tryRegisterPush = useCallback(() => {
+    if (!pushToken.current || pushRegistered.current) return
+    const path = currentUrl.current.replace(SITE_URL, '')
+    if (!path.startsWith(START_PATH)) return
+    webRef.current?.injectJavaScript(registerScript(pushToken.current))
+  }, [])
+
+  // Холодный старт: если приложение открыли нажатием на уведомление — сразу в нужный чат
+  useEffect(() => {
+    let cancelled = false
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (!cancelled) setStartUrl(`${SITE_URL}${pathFromNotification(response) ?? START_PATH}`)
+      })
+      .catch(() => {
+        if (!cancelled) setStartUrl(`${SITE_URL}${START_PATH}`)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    getPushToken().then((token) => {
+      pushToken.current = token
+      tryRegisterPush()
+    })
+
+    // Приложение уже запущено, нажали на уведомление — переходим в чат внутри сайта
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const path = pathFromNotification(response)
+      if (path) webRef.current?.injectJavaScript(`window.location.href = ${JSON.stringify(`${SITE_URL}${path}`)}; true;`)
+    })
+    return () => sub.remove()
+  }, [tryRegisterPush])
 
   // Android: системная кнопка «Назад» ходит по истории сайта, а не закрывает приложение
   useEffect(() => {
@@ -31,8 +81,22 @@ export default function Index() {
     return () => sub.remove()
   }, [])
 
-  const onNavigationStateChange = useCallback((nav: WebViewNavigation) => {
-    canGoBack.current = nav.canGoBack
+  const onNavigationStateChange = useCallback(
+    (nav: WebViewNavigation) => {
+      canGoBack.current = nav.canGoBack
+      currentUrl.current = nav.url
+      tryRegisterPush()
+    },
+    [tryRegisterPush]
+  )
+
+  const onMessage = useCallback((event: WebViewMessageEvent) => {
+    try {
+      const msg = JSON.parse(event.nativeEvent.data)
+      if (msg?.type === 'push-register' && msg.ok) pushRegistered.current = true
+    } catch {
+      // чужие сообщения со страницы игнорируем
+    }
   }, [])
 
   // Свои страницы открываем внутри; всё остальное (tel:, mailto:, wa.me, чужие
@@ -67,12 +131,14 @@ export default function Index() {
     )
   }
 
+  if (!startUrl) return <View style={styles.flex} />
+
   return (
     <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
       <StatusBar style="auto" />
       <WebView
         ref={webRef}
-        source={{ uri: START_URL }}
+        source={{ uri: startUrl }}
         style={styles.flex}
         applicationNameForUserAgent={APP_UA_TOKEN}
         sharedCookiesEnabled
@@ -90,6 +156,7 @@ export default function Index() {
           </View>
         )}
         onNavigationStateChange={onNavigationStateChange}
+        onMessage={onMessage}
         onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
         onError={() => setFailed(true)}
         onHttpError={(e) => {

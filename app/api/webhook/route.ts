@@ -1,6 +1,7 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import crypto from 'crypto'
 import { db } from '@/lib/db'
+import { notifyInboundMessage } from '@/lib/push'
 import { pickAssignee } from '@/lib/distribution'
 import { evaluateMessageTriggers } from '@/lib/automations-engine'
 import { evaluateFlowMessage } from '@/lib/flows-engine'
@@ -120,6 +121,9 @@ async function processMessages(value: any) {
       create: { companyId: account.companyId, waId, name: profileName, lastMessageAt: new Date(Number(msg.timestamp) * 1000) },
     })
     const media = extractMedia(msg)
+    // Meta иногда присылает одно и то же сообщение повторно — уведомление
+    // нужно только о действительно новом.
+    const isNewMessage = !(await db.message.findUnique({ where: { waMessageId: msg.id }, select: { id: true } }))
     const message = await db.message.upsert({
       where: { waMessageId: msg.id },
       update: {},
@@ -137,6 +141,25 @@ async function processMessages(value: any) {
         isVoiceNote: media?.isVoiceNote ?? false,
       },
     })
+
+    // Push в мобильное приложение. Ошибка здесь не должна ломать приём
+    // вебхука, поэтому всё в try/catch и после ответа Meta (after).
+    if (isNewMessage) {
+      const push = () =>
+        notifyInboundMessage({
+          companyId: account.companyId,
+          contactId: contact.id,
+          contactName: contact.name,
+          waId,
+          type: message.type,
+          body: message.body,
+        }).catch((e) => console.error('push notify failed:', e))
+      try {
+        after(push)
+      } catch {
+        void push()
+      }
+    }
 
     // Автосоздание сделки на входящее обращение (ТЗ: "На этом этапе
     // автоматически создаются сделки по входящим обращениям клиентов") —
