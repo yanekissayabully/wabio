@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { countAwaitingReply } from '@/lib/awaiting-reply'
 
 // Push-уведомления мобильного приложения через сервис Expo
 // (https://docs.expo.dev/push-notifications/sending-notifications/).
@@ -9,16 +10,17 @@ const MAX_PER_REQUEST = 100 // лимит Expo на один запрос
 
 type Push = { title: string; body: string; data?: Record<string, unknown> }
 
-export async function sendPushToUsers(userIds: string[], push: Push) {
+// badgeByUser — число на иконке приложения для каждого получателя (у каждого своё).
+export async function sendPushToUsers(userIds: string[], push: Push, badgeByUser?: Map<string, number>) {
   if (userIds.length === 0) return
-  const tokens = await db.pushToken.findMany({ where: { userId: { in: userIds } }, select: { token: true } })
+  const tokens = await db.pushToken.findMany({ where: { userId: { in: userIds } }, select: { token: true, userId: true } })
 
   for (let i = 0; i < tokens.length; i += MAX_PER_REQUEST) {
     const chunk = tokens.slice(i, i + MAX_PER_REQUEST)
     const res = await fetch(EXPO_PUSH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(chunk.map((t) => ({ to: t.token, title: push.title, body: push.body, data: push.data, sound: 'default' }))),
+      body: JSON.stringify(chunk.map((t) => ({ to: t.token, title: push.title, body: push.body, data: push.data, sound: 'default', badge: badgeByUser?.get(t.userId) }))),
       signal: AbortSignal.timeout(8000),
     })
     const json = await res.json().catch(() => null)
@@ -64,9 +66,21 @@ export async function notifyInboundMessage(opts: {
     orderBy: { updatedAt: 'desc' },
     select: { assigneeId: true },
   })
-  const recipients = users
-    .filter((u) => u.role !== 'AGENT' || !openDeal?.assigneeId || openDeal.assigneeId === u.id)
-    .map((u) => u.id)
+  const recipientUsers = users.filter((u) => u.role !== 'AGENT' || !openDeal?.assigneeId || openDeal.assigneeId === u.id)
+  const recipients = recipientUsers.map((u) => u.id)
+
+  // Входящее уже записано в базу, так что счётчик включает и его. Ошибка
+  // подсчёта не должна отменять само уведомление — просто без значка.
+  const badgeByUser = new Map<string, number>()
+  await Promise.all(
+    recipientUsers.map(async (u) => {
+      try {
+        badgeByUser.set(u.id, await countAwaitingReply({ id: u.id, companyId: opts.companyId, role: u.role }))
+      } catch (e) {
+        console.error('badge count failed:', e)
+      }
+    }),
+  )
 
   const text = opts.type === 'text' ? (opts.body ?? '') : `${MEDIA_LABELS[opts.type] ?? 'Сообщение'}${opts.body ? ` ${opts.body}` : ''}`
   await sendPushToUsers(recipients, {
@@ -74,5 +88,5 @@ export async function notifyInboundMessage(opts: {
     body: text.length > 140 ? `${text.slice(0, 137)}…` : text,
     // Сайт открывает нужный чат по ?chat=<id контакта> (см. components/inbox-view.tsx)
     data: { contactId: opts.contactId, path: `/inbox?chat=${opts.contactId}` },
-  })
+  }, badgeByUser)
 }

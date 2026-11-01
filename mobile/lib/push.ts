@@ -51,3 +51,18 @@ export function registerScript(token: string): string {
     true;
   `
 }
+
+// Число чатов, ждущих ответа — для значка на иконке. Запрос идёт со страницы
+// сайта (cookie сессии); если человек не вошёл, сервер вернёт 401 и значок
+// остаётся как был.
+export const BADGE_SCRIPT = `
+  fetch('/api/push/badge')
+    .then(function (r) { return r.ok ? r.json() : null })
+    .then(function (j) { if (j && typeof j.count === 'number') window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'badge', count: j.count })) })
+    .catch(function () {});
+  true;
+`
+
+export function setAppBadge(count: number) {
+  Notifications.setBadgeCountAsync(count).catch(() => null)
+}

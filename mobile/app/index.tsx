@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
-import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import * as Notifications from 'expo-notifications'
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview'
 
 import { APP_UA_TOKEN, SITE_URL, START_PATH } from '@/lib/config'
-import { getPushToken, registerScript } from '@/lib/push'
+import { BADGE_SCRIPT, getPushToken, registerScript, setAppBadge } from '@/lib/push'
 
 // Приложение показывает сам сайт — поэтому оно всегда 1:1 с мобильной версией
 // и не требует отдельной доработки при каждой правке на сайте. Вход проходит
@@ -38,6 +38,27 @@ export default function Index() {
     if (!path.startsWith(START_PATH)) return
     webRef.current?.injectJavaScript(registerScript(pushToken.current))
   }, [])
+
+  // Значок на иконке: число чатов, ждущих ответа. Обновляем при возврате в
+  // приложение и раз в полминуты, пока оно открыто (в фоне число обновляет
+  // сам пуш — сервер присылает его вместе с уведомлением).
+  const refreshBadge = useCallback(() => {
+    const path = currentUrl.current.replace(SITE_URL, '')
+    if (path.startsWith(START_PATH)) webRef.current?.injectJavaScript(BADGE_SCRIPT)
+  }, [])
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') refreshBadge()
+    }, 30000)
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshBadge()
+    })
+    return () => {
+      clearInterval(timer)
+      sub.remove()
+    }
+  }, [refreshBadge])
 
   // Холодный старт: если приложение открыли нажатием на уведомление — сразу в нужный чат
   useEffect(() => {
@@ -86,14 +107,16 @@ export default function Index() {
       canGoBack.current = nav.canGoBack
       currentUrl.current = nav.url
       tryRegisterPush()
+      if (!nav.loading) refreshBadge()
     },
-    [tryRegisterPush]
+    [tryRegisterPush, refreshBadge]
   )
 
   const onMessage = useCallback((event: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(event.nativeEvent.data)
       if (msg?.type === 'push-register' && msg.ok) pushRegistered.current = true
+      if (msg?.type === 'badge' && typeof msg.count === 'number') setAppBadge(msg.count)
     } catch {
       // чужие сообщения со страницы игнорируем
     }
