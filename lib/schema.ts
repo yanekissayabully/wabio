@@ -28,7 +28,7 @@ export function organizationSchema() {
     url: SITE_URL,
     logo: { '@type': 'ImageObject', url: LOGO_URL, width: 256, height: 256 },
     description: 'Официальный WhatsApp Business API для команд, которые растут: общий чат, CRM, автоматизация и аналитика в одном рабочем пространстве.',
-    email: 'hello@wabio.ru',
+    email: 'crmbolat@outlook.com',
     address: { '@type': 'PostalAddress', addressLocality: 'Алматы', addressCountry: 'KZ' },
   }
 }
