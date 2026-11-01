@@ -12,6 +12,7 @@ import { TasksPanel } from '@/components/tasks-panel'
 import { SchedulePanel } from '@/components/schedule-panel'
 import { DistributionSettings } from '@/components/distribution-settings'
 import { DealAutoCreatePanel } from '@/components/deal-auto-create-panel'
+import { DeleteAccountPanel } from '@/components/delete-account-panel'
 import { WhatsAppAccountsPanel } from '@/components/whatsapp-accounts-panel'
 import { NotificationCenter } from '@/components/notification-center'
 import { SupportWidget } from '@/components/support-widget'
@@ -196,6 +197,7 @@ export function InboxTabs({
               {isAdmin && <FlowsPanel />}
               {isAdmin && <ImportExportPanel />}
               {isAdmin && <ActivityLogView scope="company" />}
+              <DeleteAccountPanel email={email} />
             </div>
           </div>
         )}

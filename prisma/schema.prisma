@@ -455,7 +455,17 @@ model User {
   broadcastsCreated Broadcast[]
   pushTokens        PushToken[]
 
+  // Удаление аккаунта: сотрудник сам запросил удаление — его переносят в
+  // скрытую компанию "__pending-deletion__" (пропадает из списков и
+  // распределения), email обезличивается. Через 14 дней cron стирает запись
+  // окончательно (lib/account-deletion.ts). Исходные значения — чтобы можно
+  // было вернуть аккаунт в течение этого срока.
+  deletionRequestedAt       DateTime?
+  deletionOriginalEmail     String?
+  deletionOriginalCompanyId String?
+
   @@index([companyId])
+  @@index([deletionRequestedAt])
 }
 
 // Устройство сотрудника, на которое можно слать push-уведомления мобильного

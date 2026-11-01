@@ -17,6 +17,7 @@ export async function GET() {
   if (!admin) return Response.json({ error: 'forbidden' }, { status: 403 })
 
   const companies = await db.company.findMany({
+    where: { slug: { not: '__pending-deletion__' } }, // скрытая компания для аккаунтов в сроке удаления
     orderBy: { createdAt: 'desc' },
     include: {
       _count: { select: { users: true, whatsappAccounts: true, deals: true } },
