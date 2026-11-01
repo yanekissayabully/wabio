@@ -48,3 +48,16 @@ EXPO_PUBLIC_API_URL=https://wabio.kz
 ## Серверные маршруты для приложения
 
 `app/api/mobile/*` в корне репозитория (вход по токену, чаты, сделки) сейчас приложением не используются, но проверены и остаются для пушей и будущих нативных экранов. Прежние нативные экраны лежат в истории git: коммит `55a452b`.
+
+## Сборка и выпуск (EAS)
+
+Конфигурация — `eas.json`. Все команды из папки `mobile`, нужен вход: `npx eas-cli login`.
+
+- **Тестовая сборка на Android (APK для установки на телефон, чтобы проверить пуши и значок):** `npx eas-cli build --profile preview --platform android`. Готовую ссылку на APK команда выведет в конце.
+- **Тестовая сборка на iPhone** требует аккаунт Apple Developer и регистрации устройства: `npx eas-cli build --profile preview --platform ios`.
+- **Выпуск в магазины:** `npx eas-cli build --profile production --platform all`, затем `npx eas-cli submit --platform ios` и `--platform android`. Номер сборки увеличивается сам.
+
+Перед первой сборкой:
+- **Android, пуши:** создать проект в Firebase (бесплатно), добавить Android-приложение `kz.wabio.app`, скачать `google-services.json`, положить в `mobile/` и прописать в `app.json` → `android.googleServicesFile: "./google-services.json"`. Затем загрузить ключ FCM: `npx eas-cli credentials` → Android → Google Service Account Key for Push Notifications.
+- **iOS:** при первой сборке EAS спросит Apple ID и сам создаст сертификаты и ключ уведомлений (APNs).
+- **Магазины:** тексты и чек-лист — в `STORE.md`.
