@@ -13,7 +13,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Камера нужна, чтобы снять фото и отправить его клиенту в чат.",
-        "NSPhotoLibraryUsageDescription": "Доступ к фото нужен, чтобы отправить изображение клиенту в чат."
+        "NSPhotoLibraryUsageDescription": "Доступ к фото нужен, чтобы отправить изображение клиенту в чат.",
+        "NSMicrophoneUsageDescription": "Микрофон нужен, чтобы записать голосовое сообщение и отправить его клиенту в чат."
       }
     },
     "android": {
@@ -24,7 +25,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "kz.wabio.app"
+      "package": "kz.wabio.app",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO"
+      ]
     },
     "web": {
       "bundler": "metro",

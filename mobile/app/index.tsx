@@ -171,6 +171,7 @@ export default function Index() {
         allowsBackForwardNavigationGestures
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
+        mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
         pullToRefreshEnabled
         startInLoadingState
         renderLoading={() => (
