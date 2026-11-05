@@ -1,7 +1,8 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { canDeleteDeals } from '@/lib/permissions'
+import { dispatchStageEvent } from '@/lib/capi'
 
 export const runtime = 'nodejs'
 
@@ -57,6 +58,8 @@ export async function PATCH(req: NextRequest) {
     // update, иначе история изменений в карточке сделки не увидит массовое
     // изменение вообще (updateMany не знает id затронутых строк).
     await Promise.all(ids.map((dealId) => db.deal.update({ where: { id: dealId }, data })))
+    // Сменился этап — события в Meta (lib/capi.ts); повтор по уже отправленному не уйдёт.
+    if (data.stageId) after(() => Promise.all(ids.map((dealId) => dispatchStageEvent(dealId))))
   }
 
   if (typeof body?.addTagId === 'string') {

@@ -13,6 +13,7 @@ import { SchedulePanel } from '@/components/schedule-panel'
 import { DistributionSettings } from '@/components/distribution-settings'
 import { DealAutoCreatePanel } from '@/components/deal-auto-create-panel'
 import { DeleteAccountPanel } from '@/components/delete-account-panel'
+import { CapiPanel } from '@/components/capi-panel'
 import { WhatsAppAccountsPanel } from '@/components/whatsapp-accounts-panel'
 import { NotificationCenter } from '@/components/notification-center'
 import { SupportWidget } from '@/components/support-widget'
@@ -193,6 +194,7 @@ export function InboxTabs({
               </div>
               {isAdmin && <WhatsAppAccountsPanel accounts={whatsappAccounts} />}
               {isAdmin && <DealAutoCreatePanel />}
+              {isAdmin && <CapiPanel />}
               {isAdmin && <AutomationsPanel />}
               {isAdmin && <FlowsPanel />}
               {isAdmin && <ImportExportPanel />}

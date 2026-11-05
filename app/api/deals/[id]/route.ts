@@ -1,7 +1,8 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { dealCode } from '@/lib/ids'
+import { dispatchStageEvent } from '@/lib/capi'
 
 export const runtime = 'nodejs'
 
@@ -98,6 +99,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const updated = await db.deal.update({ where: { id }, data })
+  // Этап сменился — отправляем привязанное событие в Meta (lib/capi.ts), уже после ответа.
+  if (data.stageId && data.stageId !== deal.stageId) after(() => dispatchStageEvent(id))
 
   if (enteringWon) {
     await db.contact.update({

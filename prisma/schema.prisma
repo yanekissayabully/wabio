@@ -233,6 +233,8 @@ model Company {
   automations           Automation[]
   flows                 Flow[]
   supportThread         SupportThread?
+  capiSettings          CapiSettings?
+  capiEvents            CapiEvent[]
   snippets              Snippet[]
   broadcasts            Broadcast[]
   timezoneOffsetMinutes Int                  @default(300) // UTC+5 (Алматы) по умолчанию — используется для графика распределения
@@ -520,6 +522,16 @@ model Contact {
   lastDealAt     DateTime?
   lastDealBudget Int?
   reengagementAt DateTime? // когда в последний раз ставили задачу "давно не было контакта" — Phase 2 автоматизация
+
+  // Реклама Click-to-WhatsApp: объект referral из вебхука входящего сообщения.
+  // ctwa_clid нужен, чтобы отправить в Meta Conversions API событие по этому клиенту
+  // (lib/capi.ts). Хранится последний клик — перезаписывается при новом обращении из рекламы.
+  ctwaClid     String?
+  adSourceId   String?
+  adSourceType String?
+  adHeadline   String?
+  adSourceUrl  String?
+  adClickAt    DateTime?
 
   messages            Message[]
   deals               Deal[]
@@ -985,4 +997,40 @@ model RateLimitHit {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// Настройки Meta Conversions API (Click-to-WhatsApp) компании: какие этапы
+// воронки какое событие отправляют в Meta. Токен и WABA берутся у подключённого
+// WhatsApp-номера, отдельно здесь не хранятся.
+model CapiSettings {
+  id            String   @id @default(cuid())
+  companyId     String   @unique
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enabled       Boolean  @default(false)
+  datasetId     String?
+  testEventCode String? // для вкладки "Test events" в Events Manager
+  currency      String   @default("KZT")
+  stageEvents   Json     @default("{}") // { "<stageId>": "Purchase" | "LeadSubmitted" | ... }
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// Журнал отправленных в Meta событий — и успешных, и нет (причина в error),
+// чтобы было видно, что ушло и что нет, и можно было повторить.
+model CapiEvent {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId     String?
+  contactId  String?
+  eventName  String
+  eventId    String   @unique
+  status     String // SENT / FAILED / SKIPPED
+  error      String?
+  httpStatus Int?
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([dealId, eventName])
 }

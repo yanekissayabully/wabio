@@ -1,7 +1,8 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { dealCode, rankByGroup } from '@/lib/ids'
+import { dispatchStageEvent } from '@/lib/capi'
 
 export const runtime = 'nodejs'
 
@@ -109,5 +110,7 @@ export async function POST(req: NextRequest) {
   const deal = await db.deal.create({
     data: { companyId: dbUser.companyId, contactId, title, assigneeId, stageId, budget, assignedAt: assigneeId ? new Date() : null },
   })
+  // Сделка создана сразу в этапе, привязанном к событию Meta (lib/capi.ts).
+  after(() => dispatchStageEvent(deal.id))
   return Response.json({ ok: true, deal })
 }

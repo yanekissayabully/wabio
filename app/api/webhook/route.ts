@@ -6,6 +6,7 @@ import { pickAssignee } from '@/lib/distribution'
 import { evaluateMessageTriggers } from '@/lib/automations-engine'
 import { evaluateFlowMessage } from '@/lib/flows-engine'
 import { markWaitingClient } from '@/lib/chat-status'
+import { dispatchStageEvent, referralData } from '@/lib/capi'
 
 export const runtime = 'nodejs'
 
@@ -120,6 +121,10 @@ async function processMessages(value: any) {
       update: { lastMessageAt: new Date(Number(msg.timestamp) * 1000), ...(profileName ? { name: profileName } : {}) },
       create: { companyId: account.companyId, waId, name: profileName, lastMessageAt: new Date(Number(msg.timestamp) * 1000) },
     })
+    // Клиент пришёл с рекламы Click-to-WhatsApp — запоминаем клик (ctwa_clid) и
+    // рекламу, чтобы потом отправить событие в Meta Conversions API (lib/capi.ts).
+    const ad = referralData(msg.referral, Number(msg.timestamp))
+    if (ad) await db.contact.update({ where: { id: contact.id }, data: ad })
     const media = extractMedia(msg)
     // Meta иногда присылает одно и то же сообщение повторно — уведомление
     // нужно только о действительно новом.
@@ -182,7 +187,7 @@ async function processMessages(value: any) {
       })
       if (firstStage) {
         const assigneeId = await pickAssignee(account.companyId)
-        await db.deal.create({
+        const createdDeal = await db.deal.create({
           data: {
             companyId: account.companyId,
             contactId: contact.id,
@@ -190,8 +195,16 @@ async function processMessages(value: any) {
             stageId: firstStage.id,
             assigneeId,
             assignedAt: assigneeId ? new Date() : null,
+            source: ad ? 'Meta Ads (Click-to-WhatsApp)' : undefined,
           },
         })
+        // Первый этап может быть привязан к событию (например LeadSubmitted).
+        const sendCapi = () => dispatchStageEvent(createdDeal.id)
+        try {
+          after(sendCapi)
+        } catch {
+          void sendCapi()
+        }
       }
     } else if (openDeal) {
       // Клиент написал сам — чат снова "в работе", даже если до этого стоял

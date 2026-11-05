@@ -19,7 +19,8 @@ export const WRITE_OPERATIONS = new Set([
 // ActivityLog исключаем, чтобы не логировать сам себя (бесконечная рекурсия).
 // PushToken — техническая запись устройства, обновляется при каждом запуске
 // приложения; это не действие пользователя, журнал она бы только засоряла.
-const NOT_LOGGED_MODELS = new Set(['ActivityLog', 'Message', 'PushToken'])
+// CapiEvent — технический журнал отправки событий в Meta (lib/capi.ts), у него есть свой интерфейс.
+const NOT_LOGGED_MODELS = new Set(['ActivityLog', 'Message', 'PushToken', 'CapiEvent'])
 
 // Поля вроде access-токенов WhatsApp или инвайт-токенов не должны осесть в
 // открытом виде в журнале действий, который смогут читать админы компаний.
