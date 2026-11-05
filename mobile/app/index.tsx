@@ -136,6 +136,16 @@ export default function Index() {
     return false
   }, [])
 
+  // Ссылки с target="_blank" (файлы и документы в чате, результат задачи) в WebView
+  // сами не открываются — переходим по ним в этом же окне. Чужие адреса — в системных приложениях.
+  const onOpenWindow = useCallback(
+    (event: { nativeEvent: { targetUrl: string } }) => {
+      const url = event.nativeEvent.targetUrl
+      if (onShouldStartLoadWithRequest({ url })) webRef.current?.injectJavaScript(`window.location.href = ${JSON.stringify(url)}; true;`)
+    },
+    [onShouldStartLoadWithRequest]
+  )
+
   if (failed) {
     return (
       <SafeAreaView style={styles.center}>
@@ -182,6 +192,7 @@ export default function Index() {
         onNavigationStateChange={onNavigationStateChange}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+        onOpenWindow={onOpenWindow}
         onError={() => setFailed(true)}
         onHttpError={(e) => {
           if (e.nativeEvent.statusCode >= 500) setFailed(true)
