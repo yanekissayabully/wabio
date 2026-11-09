@@ -69,13 +69,20 @@ export async function signUpWithEmail(_prevState: { error?: string } | null, for
   } else {
     // Мостик между Neon Auth (управляет самим логином) и нашей моделью данных
     // (Company/User) — привязываем по email. Первый пользователь компании — OWNER.
-    const slug =
+    const baseSlug =
       companyName
         .toLowerCase()
         .replace(/[^a-z0-9а-яё]+/gi, '-')
         .replace(/(^-|-$)/g, '') || `company-${Date.now()}`
 
-    const company = await db.company.upsert({ where: { slug }, update: {}, create: { name: companyName, slug } })
+    // Регистрация ВСЕГДА создаёт новую компанию. Раньше здесь был upsert по slug:
+    // если название давало уже занятый slug, человек молча попадал в чужую
+    // существующую компанию — и сразу владельцем (инцидент 09.11.2026).
+    // Теперь занятый slug просто получает суффикс -2, -3...
+    let slug = baseSlug
+    for (let n = 2; await db.company.findUnique({ where: { slug }, select: { id: true } }); n++) slug = `${baseSlug}-${n}`
+
+    const company = await db.company.create({ data: { name: companyName, slug } })
     await db.user.upsert({
       where: { email },
       update: { companyId: company.id, name },
