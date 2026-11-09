@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { X, UserPlus, Search } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { phoneLabel } from '@/lib/phone'
 
 type ContactOption = { id: string; name: string | null; waId: string }
 type Stage = { id: string; name: string }
@@ -41,7 +42,7 @@ export function CreateDealModal({
 
   function pickContact(c: ContactOption) {
     setSelectedContactId(c.id)
-    if (!title.trim()) setTitle(c.name || `+${c.waId}`)
+    if (!title.trim()) setTitle(c.name || phoneLabel(c.waId))
   }
 
   async function submit() {
@@ -123,7 +124,7 @@ export function CreateDealModal({
                       onClick={() => pickContact(c)}
                       className={`rounded-lg px-2.5 py-1.5 text-left text-xs transition ${selectedContactId === c.id ? 'bg-primary/15 font-semibold text-primary' : 'hover:bg-muted'}`}
                     >
-                      {c.name || `+${c.waId}`}
+                      {c.name || phoneLabel(c.waId)}
                     </button>
                   ))}
                 </div>

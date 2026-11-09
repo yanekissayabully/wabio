@@ -152,13 +152,14 @@ export async function runNoReplyFlows(companyId: string, now: Date = new Date())
     const cutoff = new Date(now.getTime() - afterMinutes * 60 * 1000)
 
     const candidates = await db.contact.findMany({
-      where: { companyId, lastMessageAt: { lte: cutoff } },
+      // Боты пишут через WhatsApp — Instagram-контакты сюда не берём.
+      where: { companyId, channel: 'WHATSAPP', lastMessageAt: { lte: cutoff } },
       include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
     })
 
     for (const contact of candidates) {
       const lastMsg = contact.messages[0]
-      if (!lastMsg || lastMsg.direction !== 'INBOUND' || lastMsg.createdAt > cutoff) continue
+      if (!lastMsg || !lastMsg.whatsappAccountId || lastMsg.direction !== 'INBOUND' || lastMsg.createdAt > cutoff) continue
 
       const existingRun = await db.flowRun.findFirst({ where: { contactId: contact.id, status: { in: ['ACTIVE', 'WAITING'] } } })
       if (existingRun) continue

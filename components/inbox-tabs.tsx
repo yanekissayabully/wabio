@@ -13,6 +13,7 @@ import { SchedulePanel } from '@/components/schedule-panel'
 import { DistributionSettings } from '@/components/distribution-settings'
 import { DealAutoCreatePanel } from '@/components/deal-auto-create-panel'
 import { DeleteAccountPanel } from '@/components/delete-account-panel'
+import { InstagramPanel } from '@/components/instagram-panel'
 import { CapiPanel } from '@/components/capi-panel'
 import { WhatsAppAccountsPanel } from '@/components/whatsapp-accounts-panel'
 import { NotificationCenter } from '@/components/notification-center'
@@ -31,15 +32,18 @@ import { useLocale } from '@/lib/i18n/context'
 type Tab = 'chats' | 'deals' | 'tasks' | 'templates' | 'settings'
 
 export function InboxTabs({
-  companyName, companyCode, email, companies, canInvite, whatsappAccounts, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
+  companyName, companyCode, email, companies, canInvite, whatsappAccounts, instagramAccounts, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
 }: {
   companyName: string; companyCode: string; email: string
   companies: any[]; canInvite: boolean; whatsappAccounts: { id: string; displayPhoneNumber: string; status: string; isCoexistence: boolean }[]
   userId: string; isAdmin: boolean; canManageTemplates: boolean; userRole: string
+  instagramAccounts: { id: string; username: string | null; status: string }[]
   teamMembers: { id: string; name: string | null; email: string }[]
   folders: { id: string; name: string; order: number; contactIds: string[] }[]
 }) {
-  const [tab, setTab] = useState<Tab>('chats')
+  // ?tab=settings — например, возврат из Instagram после подключения.
+  const initialTab = useSearchParams().get('tab') === 'settings' ? 'settings' : 'chats'
+  const [tab, setTab] = useState<Tab>(initialTab)
   const isOwner = userRole === 'OWNER'
   const { t } = useLocale()
   // Открытый чат живёт в ?chat=id (см. inbox-view.tsx) — читаем тот же
@@ -193,6 +197,7 @@ export function InboxTabs({
                 {isAdmin && <DistributionSettings />}
               </div>
               {isAdmin && <WhatsAppAccountsPanel accounts={whatsappAccounts} />}
+              {isAdmin && <InstagramPanel accounts={instagramAccounts} />}
               {isAdmin && <DealAutoCreatePanel />}
               {isAdmin && <CapiPanel />}
               {isAdmin && <AutomationsPanel />}

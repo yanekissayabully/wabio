@@ -108,13 +108,14 @@ export async function runNoReplyAutomations(companyId: string, now: Date = new D
     const cutoff = new Date(now.getTime() - afterMinutes * 60 * 1000)
 
     const candidates = await db.contact.findMany({
-      where: { companyId, lastMessageAt: { lte: cutoff } },
+      // Боты и автоответы отправляют через WhatsApp — Instagram-контакты (channel INSTAGRAM) сюда не берём.
+      where: { companyId, channel: 'WHATSAPP', lastMessageAt: { lte: cutoff } },
       include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
     })
 
     for (const contact of candidates) {
       const lastMsg = contact.messages[0]
-      if (!lastMsg || lastMsg.direction !== 'INBOUND' || lastMsg.createdAt > cutoff) continue
+      if (!lastMsg || !lastMsg.whatsappAccountId || lastMsg.direction !== 'INBOUND' || lastMsg.createdAt > cutoff) continue
       const didFire = await fire(automation, {
         companyId,
         contactId: contact.id,

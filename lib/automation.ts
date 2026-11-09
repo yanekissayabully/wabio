@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { phoneLabel } from '@/lib/phone'
 
 // Phase 2 автоматизация — вместо автоматических WhatsApp-рассылок (риск
 // нарушить окно 24ч / политику шаблонов Meta) генерируем ЗАДАЧИ менеджеру:
@@ -41,7 +42,7 @@ export async function runPaymentChecks() {
           companyId: deal.companyId,
           dealId: deal.id,
           assigneeId: deal.assigneeId,
-          title: `Проверить оплату: ${deal.contact.name || `+${deal.contact.waId}`}`,
+          title: `Проверить оплату: ${deal.contact.name || phoneLabel(deal.contact.waId)}`,
           description: `Сделка «${deal.title}» больше 24 часов в этапе «${deal.pipelineStage.name}» — уточните у клиента статус оплаты.`,
           dueAt: now,
         },
@@ -76,7 +77,7 @@ export async function runNpsRequests() {
         companyId: deal.companyId,
         dealId: deal.id,
         assigneeId: deal.assigneeId,
-        title: `Запросить отзыв: ${deal.contact.name || `+${deal.contact.waId}`}`,
+        title: `Запросить отзыв: ${deal.contact.name || phoneLabel(deal.contact.waId)}`,
         description: `Сделка «${deal.title}» закрыта успешно — спросите клиента, всё ли устроило (NPS), это помогает удерживать качество сервиса.`,
         dueAt: now,
       })),
@@ -121,7 +122,7 @@ export async function runReengagement() {
         data: {
           companyId: contact.companyId,
           assigneeId: lastWonDeal?.assigneeId ?? null,
-          title: `Напомнить о себе: ${contact.name || `+${contact.waId}`}`,
+          title: `Напомнить о себе: ${contact.name || phoneLabel(contact.waId)}`,
           description: '30+ дней с последней покупки и без переписки — хороший повод написать клиенту с новым предложением.',
           dueAt: now,
         },

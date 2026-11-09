@@ -43,9 +43,12 @@ export async function POST(req: NextRequest) {
 
   const signature = req.headers.get('x-hub-signature-256')
   const appSecret = process.env.META_APP_SECRET
-  if (appSecret && signature) {
+  if (appSecret) {
+    // Если секрет настроен, подпись обязательна: раньше запрос БЕЗ заголовка проходил
+    // непроверенным, и любой мог подсунуть выдуманную переписку любой компании.
     const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(raw).digest('hex')
     const valid =
+      !!signature &&
       expected.length === signature.length &&
       crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
     if (!valid) {

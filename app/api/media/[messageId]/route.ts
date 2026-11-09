@@ -17,9 +17,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ messageI
   if (!dbUser) return new Response('unauthorized', { status: 401 })
 
   const message = await db.message.findUnique({ where: { id: messageId }, include: { whatsappAccount: true } })
-  if (!message || message.companyId !== dbUser.companyId || !message.mediaId) {
+  if (!message || message.companyId !== dbUser.companyId || (!message.mediaId && !message.mediaUrl)) {
     return new Response('not_found', { status: 404 })
   }
+
+  // Instagram: вложение — прямая временная ссылка CDN (токен не нужен), просто проксируем.
+  if (message.mediaUrl) {
+    const igRes = await fetch(message.mediaUrl)
+    if (!igRes.ok || !igRes.body) return new Response('media_fetch_failed', { status: 502 })
+    return new Response(igRes.body, {
+      headers: {
+        'Content-Type': message.mediaMimeType || igRes.headers.get('content-type') || 'application/octet-stream',
+        'Cache-Control': 'private, max-age=300',
+      },
+    })
+  }
+
+  if (!message.whatsappAccount) return new Response('not_found', { status: 404 })
   const token = message.whatsappAccount.accessToken ? decryptToken(message.whatsappAccount.accessToken) : null
   if (!token) return new Response('no_access_token', { status: 500 })
 

@@ -31,6 +31,8 @@ type Message = {
 type Contact = {
   id: string
   waId: string
+  channel: 'WHATSAPP' | 'INSTAGRAM'
+  igUsername: string | null
   name: string | null
   code: string
   lastMessageAt: string | null
@@ -62,6 +64,14 @@ type TeamMember = { id: string; name: string | null; email: string }
 type Folder = { id: string; name: string; order: number; contactIds: string[] }
 
 const MEDIA_TYPES = new Set(['image', 'video', 'audio', 'document'])
+
+// Как подписать контакт: имя, иначе для WhatsApp — номер, для Instagram — @username
+// (waId у Instagram-контакта вида ig_..., в подписи его показывать нельзя).
+function contactLabel(c: { name: string | null; waId: string; channel: string; igUsername: string | null }) {
+  if (c.name) return c.name
+  if (c.channel === 'INSTAGRAM') return c.igUsername ? `@${c.igUsername}` : 'Instagram'
+  return `+${c.waId}`
+}
 
 // Время в компактной строке списка (мобильный вид) — как в мессенджерах:
 // сегодняшние сообщения — время, более старые — короткая дата.
@@ -301,11 +311,18 @@ export function InboxView({
     setSending(true)
     setError('')
     try {
-      const res = await fetch('/api/whatsapp/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ whatsappAccountId: selected.whatsappAccountId, to: selected.waId, text: draft }),
-      })
+      // Instagram — отдельный маршрут (другой API и правила окна ответа).
+      const res = selected.channel === 'INSTAGRAM'
+        ? await fetch('/api/instagram/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contactId: selected.id, text: draft }),
+          })
+        : await fetch('/api/whatsapp/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ whatsappAccountId: selected.whatsappAccountId, to: selected.waId, text: draft }),
+          })
       const json = await res.json()
       if (!res.ok || !json.ok) {
         setError(json.details?.error?.message || json.message || json.error || t('inbox.sendFailed'))
@@ -476,12 +493,12 @@ export function InboxView({
           className={`group relative flex w-full cursor-pointer items-center gap-3 border-b border-border px-3 py-2.5 text-left transition active:bg-muted ${selected?.id === c.id ? 'bg-primary/10' : ''}`}
         >
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/15 text-sm font-bold text-primary">
-            {(c.name || c.waId).trim().slice(0, 1).toUpperCase()}
+            {contactLabel(c).replace(/^[+@]/, '').trim().slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               {c.pinned && <Pin className="size-3 shrink-0 fill-primary text-primary" />}
-              <span className="min-w-0 flex-1 truncate font-semibold">{c.name || `+${c.waId}`}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{contactLabel(c)}</span>
               {c.lastMessageAt && <span className="shrink-0 text-[11px] text-muted-foreground">{formatListTime(c.lastMessageAt, locale)}</span>}
             </div>
             <div className="mt-0.5 flex items-center gap-1.5">
@@ -521,7 +538,7 @@ export function InboxView({
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1 font-semibold">
             {c.pinned && <Pin className="size-3 shrink-0 fill-primary text-primary" />}
-            <span className="truncate">{c.name || `+${c.waId}`}</span>
+            <span className="truncate">{contactLabel(c)}</span>
           </span>
           <span className="flex shrink-0 items-center gap-1">
             <span className="hidden text-[11px] text-muted-foreground group-hover:inline">{c.companyName}</span>
@@ -584,8 +601,8 @@ export function InboxView({
               <ArrowLeft className="size-4" />
             </button>
             <div className="min-w-0">
-              <p className="truncate font-semibold">{selected.name || `+${selected.waId}`}</p>
-              <p className="truncate text-xs text-muted-foreground">+{selected.waId} · {selected.companyName} · <span className="font-mono">{selected.code}</span></p>
+              <p className="truncate font-semibold">{contactLabel(selected)}</p>
+              <p className="truncate text-xs text-muted-foreground">{selected.channel === 'INSTAGRAM' ? `Instagram${selected.igUsername ? ` @${selected.igUsername}` : ''}` : `+${selected.waId}`} · {selected.companyName} · <span className="font-mono">{selected.code}</span></p>
             </div>
           </div>
           {/* Десктоп — как и раньше, три отдельные кнопки. На мобильном
@@ -756,6 +773,9 @@ export function InboxView({
             <div className="flex h-11 items-center gap-2 rounded-xl border border-border bg-muted px-4 text-sm text-muted-foreground">{t('inbox.encoding')}</div>
           ) : (
             <div className="flex gap-2">
+              {/* Файлы, голосовые и шаблоны — только для WhatsApp (в Instagram пока только текст) */}
+              {selected.channel !== 'INSTAGRAM' && (
+                <>
               <input ref={fileInputRef} type="file" className="hidden" onChange={(e) => e.target.files?.[0] && sendFile(e.target.files[0])} />
               <button onClick={() => fileInputRef.current?.click()} disabled={sending} title={t('inbox.attachFile')} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted disabled:opacity-50">
                 <Paperclip className="size-4" />
@@ -766,6 +786,8 @@ export function InboxView({
               <button onClick={() => setQuickOpen((v) => !v)} disabled={sending} title={t('quickReplies.button')} className={`grid size-11 shrink-0 place-items-center rounded-xl border transition disabled:opacity-50 ${quickOpen ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                 <SquareSlash className="size-4" />
               </button>
+                </>
+              )}
               <input
                 value={draft}
                 onChange={(e) => { setDraft(e.target.value); setQuickOpen(e.target.value.startsWith('/')) }}
@@ -781,7 +803,7 @@ export function InboxView({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p title={t('inbox.windowHint')} className="flex min-w-0 flex-1 items-center gap-1 text-[11px] text-muted-foreground">
               <Info className="size-3 shrink-0" />
-              <span className="truncate">{t('inbox.windowHintShort')}</span>
+              <span className="truncate">{selected.channel === 'INSTAGRAM' ? t('inbox.windowHintInstagram') : t('inbox.windowHintShort')}</span>
             </p>
             <button
               onClick={toggleWorkingChat}
@@ -1052,7 +1074,7 @@ function ForwardModal({ message, allContacts, onClose, onDone }: {
           {allContacts.map((c) => (
             <label key={c.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
               <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
-              {c.name || `+${c.waId}`}
+              {contactLabel(c)}
             </label>
           ))}
         </div>

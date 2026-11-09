@@ -59,7 +59,8 @@ export async function POST(req: NextRequest) {
   // Свежая сделка контакта — для полей сделки. Привязки "получатель = вот
   // эта конкретная сделка" в рассылке нет, берём последнюю созданную.
   const contacts = await db.contact.findMany({
-    where: { id: { in: contactIds }, companyId: dbUser.companyId },
+    // Рассылка идёт шаблонами WhatsApp — Instagram-контакты в неё не попадают.
+    where: { id: { in: contactIds }, companyId: dbUser.companyId, channel: 'WHATSAPP' },
     include: {
       customValues: true,
       deals: { orderBy: { createdAt: 'desc' }, take: 1, include: { customValues: true } },

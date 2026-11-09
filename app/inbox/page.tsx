@@ -24,6 +24,12 @@ export default async function InboxPage() {
   // без сортировки это было недетерминированно (источник путаницы "шлёт не
   // с того номера").
   const whatsappAccounts = await db.whatsAppAccount.findMany({ where: { companyId: dbUser.companyId }, orderBy: { createdAt: 'asc' } })
+  // Токен в выборку не берём — на страницу уходит только то, что нужно показать.
+  const instagramAccounts = await db.instagramAccount.findMany({
+    where: { companyId: dbUser.companyId },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, username: true, status: true },
+  })
   const contactsRaw = await db.contact.findMany({
     where: { companyId: dbUser.companyId },
     orderBy: { lastMessageAt: 'desc' },
@@ -82,6 +88,8 @@ export default async function InboxPage() {
       return {
         id: contact.id,
         waId: contact.waId,
+        channel: contact.channel,
+        igUsername: contact.igUsername,
         name: contact.name,
         code: contactCode(companySeq, contactSeqById.get(contact.id) ?? 0),
         lastMessageAt: contact.lastMessageAt?.toISOString() ?? null,
@@ -115,7 +123,7 @@ export default async function InboxPage() {
   // экран с отступами, его full-bleed раскладка не касается. Как только
   // номер подключён, всю навигацию и раскладку берёт на себя InboxTabs —
   // на десктопе это уже не центрированная колонка, а во весь экран.
-  if (whatsappAccounts.length === 0) {
+  if (whatsappAccounts.length === 0 && instagramAccounts.length === 0) {
     return (
       <div className="min-h-screen bg-background p-5 md:p-10">
         <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-[1440px]">
@@ -145,6 +153,7 @@ export default async function InboxPage() {
         userRole={dbUser.role}
         userId={dbUser.id}
         whatsappAccounts={whatsappAccounts.map((a) => ({ id: a.id, displayPhoneNumber: a.displayPhoneNumber ?? a.phoneNumberId, status: a.status, isCoexistence: a.isCoexistence }))}
+        instagramAccounts={instagramAccounts}
         teamMembers={teamMembers}
         folders={foldersData}
       />

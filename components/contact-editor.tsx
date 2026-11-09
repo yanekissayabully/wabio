@@ -6,6 +6,7 @@ import { money } from '@/lib/deal-constants'
 import { TagPicker, TagT } from '@/components/tag-picker'
 import { CustomFieldsSection } from '@/components/custom-fields-section'
 import { useLocale } from '@/lib/i18n/context'
+import { phoneLabel } from '@/lib/phone'
 
 type DealRow = {
   id: string
@@ -85,7 +86,7 @@ export function ContactEditor({ contactId, onClose }: { contactId: string; onClo
           </label>
           <div>
             <span className="text-xs font-medium text-muted-foreground">{t('contactEditor.phone')}</span>
-            <p className="mt-1 font-medium">+{contact.waId}</p>
+            <p className="mt-1 font-medium">{phoneLabel(contact.waId)}</p>
           </div>
 
           <div>

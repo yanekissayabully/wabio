@@ -20,13 +20,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const source = await db.message.findUnique({ where: { id }, include: { whatsappAccount: true } })
   if (!source || source.companyId !== dbUser.companyId) return Response.json({ error: 'forbidden' }, { status: 403 })
+  // Пересылка работает только для WhatsApp-сообщений (медиа переиспользуется по media_id Meta).
+  if (!source.whatsappAccount) return Response.json({ error: 'unsupported_channel', message: 'Пересылка Instagram-сообщений пока не поддерживается' }, { status: 400 })
   if (source.whatsappAccount.accessToken) source.whatsappAccount.accessToken = decryptToken(source.whatsappAccount.accessToken)
 
   const body = await req.json().catch(() => null)
   const contactIds: string[] = Array.isArray(body?.contactIds) ? body.contactIds : []
   if (contactIds.length === 0) return Response.json({ error: 'missing_contactIds' }, { status: 400 })
 
-  const contacts = await db.contact.findMany({ where: { id: { in: contactIds }, companyId: dbUser.companyId } })
+  // Только WhatsApp-контакты: на Instagram-контакт (id вида ig_...) отсюда ничего не отправляем.
+  const contacts = await db.contact.findMany({ where: { id: { in: contactIds }, companyId: dbUser.companyId, channel: 'WHATSAPP' } })
 
   const results: { contactId: string; ok: boolean }[] = []
   for (const contact of contacts) {

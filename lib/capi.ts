@@ -64,7 +64,7 @@ type Settings = { companyId: string; datasetId: string | null; testEventCode: st
 async function accountForContact(companyId: string, contactId: string | null): Promise<Account | null> {
   if (contactId) {
     const last = await db.message.findFirst({ where: { contactId }, orderBy: { createdAt: 'desc' }, select: { whatsappAccountId: true } })
-    if (last) {
+    if (last?.whatsappAccountId) {
       const acc = await db.whatsAppAccount.findUnique({ where: { id: last.whatsappAccountId } })
       if (acc?.accessToken) return acc
     }

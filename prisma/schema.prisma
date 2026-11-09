@@ -234,6 +234,7 @@ model Company {
   flows                 Flow[]
   supportThread         SupportThread?
   capiSettings          CapiSettings?
+  instagramAccounts     InstagramAccount[]
   capiEvents            CapiEvent[]
   snippets              Snippet[]
   broadcasts            Broadcast[]
@@ -533,6 +534,12 @@ model Contact {
   adSourceUrl  String?
   adClickAt    DateTime?
 
+  // Канал, из которого пришёл контакт. Для INSTAGRAM в waId лежит "ig_<IGSID>" (id
+  // собеседника в Instagram) — префикс нужен, чтобы такой id никогда не приняли за
+  // телефон и не отправили на него сообщение в WhatsApp (рассылка, боты).
+  channel    Channel @default(WHATSAPP)
+  igUsername String?
+
   messages            Message[]
   deals               Deal[]
   folderLinks         ChatFolderContact[]
@@ -622,8 +629,11 @@ model Message {
   id                String           @id @default(cuid())
   companyId         String
   company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  whatsappAccountId String
-  whatsappAccount   WhatsAppAccount  @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  // Ровно одно из двух заполнено: WhatsApp-номер или Instagram-аккаунт.
+  whatsappAccountId  String?
+  whatsappAccount    WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  instagramAccountId String?
+  instagramAccount   InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
   contactId         String
   contact           Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
   direction         MessageDirection
@@ -645,6 +655,9 @@ model Message {
   mediaMimeType String?
   mediaFilename String?
   isVoiceNote   Boolean @default(false)
+  // Instagram отдаёт вложение прямой временной ссылкой (не media_id, как WhatsApp) —
+  // храним её и отдаём файл через /api/media, как и у WhatsApp.
+  mediaUrl      String?
 
   // Пересылка — если сообщение переслано из другого чата, ссылка на оригинал.
   forwardedFromId String?
@@ -655,6 +668,7 @@ model Message {
 
   @@index([companyId, createdAt])
   @@index([whatsappAccountId])
+  @@index([instagramAccountId])
   @@index([contactId])
 }
 
@@ -1033,4 +1047,30 @@ model CapiEvent {
 
   @@index([companyId, createdAt])
   @@index([dealId, eventName])
+}
+
+enum Channel {
+  WHATSAPP
+  INSTAGRAM
+}
+
+// Подключённый Instagram-аккаунт компании (профессиональный аккаунт, вход через
+// Instagram Business Login). Токен живёт 60 дней и продлевается cron'ом
+// (lib/instagram.ts → refreshExpiringTokens). Хранится зашифрованным, как у WhatsApp.
+// Статус — тот же enum, что у WhatsApp-номеров (ACTIVE / ERROR / DISCONNECTED).
+model InstagramAccount {
+  id             String                @id @default(cuid())
+  companyId      String
+  company        Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  igUserId       String                @unique
+  username       String?
+  accessToken    String
+  tokenExpiresAt DateTime
+  status         WhatsAppAccountStatus @default(ACTIVE)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  messages Message[]
+
+  @@index([companyId])
 }

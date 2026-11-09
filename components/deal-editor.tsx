@@ -10,6 +10,7 @@ import { CustomFieldsSection } from '@/components/custom-fields-section'
 import { DealHistoryPanel } from '@/components/deal-history-panel'
 import { markSelfAction } from '@/lib/notify-bus'
 import { useLocale } from '@/lib/i18n/context'
+import { phoneLabel } from '@/lib/phone'
 
 type CustomValue = { fieldId: string; value: string | null }
 type Stage = { id: string; name: string; isWon: boolean; isLost: boolean }
@@ -92,7 +93,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h3 className="font-display text-lg font-semibold">{deal.title}</h3>
-            <p className="text-xs text-muted-foreground">+{deal.contact.waId} · <span className="font-mono">{deal.code}</span></p>
+            <p className="text-xs text-muted-foreground">{phoneLabel(deal.contact.waId)} · <span className="font-mono">{deal.code}</span></p>
           </div>
           <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>

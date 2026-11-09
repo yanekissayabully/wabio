@@ -8,6 +8,7 @@ import { CreateDealModal } from '@/components/create-deal-modal'
 import { TagT } from '@/components/tag-picker'
 import { useLocale } from '@/lib/i18n/context'
 import { LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
+import { phoneLabel } from '@/lib/phone'
 
 type Stage = { id: string; name: string; order: number; isWon: boolean; isLost: boolean; description: string | null }
 type Deal = {
@@ -351,7 +352,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                         </span>
                       )}
                       <p className="font-medium">{deal.title}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">+{deal.contact.waId}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{phoneLabel(deal.contact.waId)}</p>
                       <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">{deal.code}</p>
                       {deal.tags.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -438,7 +439,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                     )}
                     <td className="p-3">
                       <p className="font-medium">{deal.title}</p>
-                      <p className="text-xs text-muted-foreground">{deal.contact.name || `+${deal.contact.waId}`} · <span className="font-mono text-muted-foreground/70">{deal.code}</span></p>
+                      <p className="text-xs text-muted-foreground">{deal.contact.name || phoneLabel(deal.contact.waId)} · <span className="font-mono text-muted-foreground/70">{deal.code}</span></p>
                       {deal.tags.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
