@@ -90,3 +90,13 @@ export function guessSourceForLabel(label: string): 'contactName' | 'contactPhon
   if (PHONE_LABELS.has(l)) return 'contactPhone'
   return 'fixed'
 }
+
+// Текст шаблона с подставленными значениями ({{1}}, {{2}}… по порядку номеров) — то, что менеджер
+// увидит в поле ввода и что клиент получит. Сам шаблон при отправке уходит в Meta с параметрами.
+export function renderTemplateBody(body: string | null | undefined, variables: string[]): string {
+  let out = body ?? ''
+  extractTemplateVariables(body).forEach((n, i) => {
+    out = out.replace(new RegExp(`\\{\\{\\s*${n}\\s*\\}\\}`, 'g'), variables[i] ?? '')
+  })
+  return out
+}

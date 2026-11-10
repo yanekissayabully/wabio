@@ -14,7 +14,7 @@ type ContactHint = { name?: string | null; waId?: string | null; companyName?: s
 // понятные подписи ({{Имя}}, {{Номер}} при создании) — показываем их вместо
 // голых номеров, и для известных подписей сразу подставляем значение из
 // карточки контакта (менеджер может поправить руками перед отправкой).
-export function TemplateVariablesForm({ template, contact, sending, onSend, onCancel }: { template: TemplateT; contact: ContactHint; sending: boolean; onSend: (variables: string[]) => void; onCancel: () => void }) {
+export function TemplateVariablesForm({ template, contact, sending, submitLabel, onSend, onCancel }: { template: TemplateT; contact: ContactHint; sending: boolean; submitLabel?: string; onSend: (variables: string[]) => void; onCancel: () => void }) {
   const { t } = useLocale()
   const numbers = extractTemplateVariables(template.body)
   const labels = template.variableLabels ?? []
@@ -46,7 +46,7 @@ export function TemplateVariablesForm({ template, contact, sending, onSend, onCa
         disabled={sending || !allFilled}
         className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50"
       >
-        <Send className="size-3.5" />{sending ? t('quickReplies.sending') : t('quickReplies.send')}
+        <Send className="size-3.5" />{sending ? t('quickReplies.sending') : (submitLabel ?? t('quickReplies.send'))}
       </button>
     </div>
   )

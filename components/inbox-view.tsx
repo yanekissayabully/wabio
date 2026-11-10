@@ -11,7 +11,7 @@ import { useLocale } from '@/lib/i18n/context'
 import type { Locale } from '@/lib/i18n/translations'
 import { QuickRepliesPicker, type QuickReplyPick, type TemplateT } from '@/components/quick-replies-picker'
 import { TemplateVariablesForm } from '@/components/template-variables-form'
-import { extractTemplateVariables } from '@/lib/templates'
+import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
 
 type Message = {
   id: string
@@ -232,6 +232,14 @@ export function InboxView({
   // ждём значения перед отправкой.
   const [quickOpen, setQuickOpen] = useState(false)
   const [pendingTemplate, setPendingTemplate] = useState<TemplateT | null>(null)
+  // Шаблон WhatsApp, вставленный в поле ввода: пока текст не менялся, кнопка "отправить"
+  // шлёт его именно как шаблон (иначе Meta не пропустит вне 24-часового окна).
+  const [draftTemplate, setDraftTemplate] = useState<{ template: TemplateT; variables: string[]; rendered: string } | null>(null)
+  // Замок от повторной отправки: setSending асинхронный, и быстрые повторные Enter успевали
+  // запустить отправку ещё раз (по одной на каждое нажатие).
+  const sendLock = useRef(false)
+  // Переключились на другой чат — вставленный шаблон больше не привязан (его значения были для другого клиента).
+  useEffect(() => { setDraftTemplate(null) }, [selectedId])
   const [templateSending, setTemplateSending] = useState(false)
   const [cardOpen, setCardOpen] = useState(false)
   const [contactCardOpen, setContactCardOpen] = useState(false)
@@ -307,6 +315,17 @@ export function InboxView({
   }
 
   async function send() {
+    if (sendLock.current) return
+    sendLock.current = true
+    try {
+      if (draftTemplate && draft === draftTemplate.rendered) await sendTemplateNow(draftTemplate.template, draftTemplate.variables)
+      else await sendPlain()
+    } finally {
+      sendLock.current = false
+    }
+  }
+
+  async function sendPlain() {
     if (!selected || !draft.trim()) return
     setSending(true)
     setError('')
@@ -343,15 +362,22 @@ export function InboxView({
       setQuickOpen(false)
       return
     }
-    // Шаблон без переменных — отправляем сразу, не заставляя лишний раз
-    // подтверждать пустую форму. С переменными — открываем форму значений.
+    // Шаблон вставляется в поле ввода (как заготовка), а не отправляется сразу — менеджер
+    // сначала видит текст и сам нажимает "отправить". С переменными — сперва форма значений.
     if (extractTemplateVariables(pick.template.body).length === 0) {
-      setQuickOpen(false)
-      sendTemplateNow(pick.template, [])
+      fillDraftFromTemplate(pick.template, [])
     } else {
       setPendingTemplate(pick.template)
       setQuickOpen(false)
     }
+  }
+
+  function fillDraftFromTemplate(template: TemplateT, variables: string[]) {
+    const rendered = renderTemplateBody(template.body, variables)
+    setDraft(rendered)
+    setDraftTemplate({ template, variables, rendered })
+    setPendingTemplate(null)
+    setQuickOpen(false)
   }
 
   async function sendTemplateNow(template: TemplateT, variables: string[]) {
@@ -370,6 +396,7 @@ export function InboxView({
         return
       }
       setPendingTemplate(null)
+      setDraftTemplate(null)
       setDraft('')
       router.refresh()
     } catch {
@@ -706,7 +733,7 @@ export function InboxView({
                     <p className="mb-0.5 text-[10px] font-semibold text-primary">{m.senderName}</p>
                   )}
                   {MEDIA_TYPES.has(m.type) && <MediaBubble m={m} t={t} />}
-                  {m.body && <p className={`break-words ${MEDIA_TYPES.has(m.type) ? 'mt-1.5' : ''}`}>{m.body}</p>}
+                  {m.body && <p className={`whitespace-pre-wrap break-words ${MEDIA_TYPES.has(m.type) ? 'mt-1.5' : ''}`}>{m.body}</p>}
                   <p className="mt-1 text-[10px] text-muted-foreground">{new Date(m.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}{m.status ? ` · ${m.status}` : ''}</p>
                   {m.status === 'failed' && m.error && <p className="mt-1 break-words text-[11px] font-medium text-red-600">⚠ {m.error}</p>}
                 </div>
@@ -733,12 +760,19 @@ export function InboxView({
                 template={pendingTemplate}
                 contact={{ name: selected?.name, waId: selected?.waId, companyName: selected?.companyName }}
                 sending={templateSending}
-                onSend={(vars) => sendTemplateNow(pendingTemplate, vars)}
-                onCancel={() => { setPendingTemplate(null); setDraft('') }}
+                submitLabel={t('quickReplies.insert')}
+                onSend={(vars) => fillDraftFromTemplate(pendingTemplate, vars)}
+                onCancel={() => { setPendingTemplate(null); setDraftTemplate(null); setDraft('') }}
               />
             </div>
           )}
           {error && <p className="mb-2 text-xs text-red-600">{error}</p>}
+          {draftTemplate && (
+            <div className="mb-2 flex items-start justify-between gap-2 rounded-xl bg-primary/10 p-2.5 text-xs text-primary">
+              <span>{t('inbox.templateChip', { name: draftTemplate.template.displayName || draftTemplate.template.name })}</span>
+              <button onClick={() => setDraftTemplate(null)} className="shrink-0 font-semibold underline">{t('inbox.templateDetach')}</button>
+            </div>
+          )}
           {addingNote ? (
             <div className="flex items-end gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2">
               <StickyNote className="mb-2.5 ml-1 size-4 shrink-0 text-amber-600" />
@@ -788,14 +822,26 @@ export function InboxView({
               </button>
                 </>
               )}
-              <input
+              <textarea
                 value={draft}
-                onChange={(e) => { setDraft(e.target.value); setQuickOpen(e.target.value.startsWith('/')) }}
-                onKeyDown={(e) => e.key === 'Enter' && !quickOpen && send()}
+                rows={Math.min(6, Math.max(1, draft.split('\n').length))}
+                onChange={(e) => {
+                  setDraft(e.target.value)
+                  setQuickOpen(e.target.value.startsWith('/'))
+                  // Текст шаблона изменили — дальше это уже обычное сообщение, не шаблон.
+                  if (draftTemplate && e.target.value !== draftTemplate.rendered) setDraftTemplate(null)
+                }}
+                onKeyDown={(e) => {
+                  // Enter — отправить, Shift+Enter — новая строка. Не реагируем на ввод через IME
+                  // (композиция) и на удержание клавиши (иначе одно долгое нажатие слало бы много раз).
+                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  if (!e.repeat && !quickOpen) send()
+                }}
                 placeholder={t('inbox.writeMessage')}
-                className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
+                className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-border bg-background px-4 py-3 text-sm leading-5 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
               />
-              <button onClick={send} disabled={sending || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
+              <button onClick={send} disabled={sending || templateSending || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
                 <Send className="size-4" />
               </button>
             </div>
