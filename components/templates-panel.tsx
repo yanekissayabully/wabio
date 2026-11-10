@@ -81,6 +81,10 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
   }, [templates, search])
 
   async function create() {
+    if (!accountId) {
+      setMessage(t('templates.needNumber'))
+      return
+    }
     setSending(true)
     setMessage('')
     try {

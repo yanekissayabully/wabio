@@ -1,11 +1,7 @@
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
-import { WhatsAppConnect } from '@/components/whatsapp-connect'
-import { TeamPanel } from '@/components/team-panel'
 import { InboxTabs } from '@/components/inbox-tabs'
-import { InboxHeader } from '@/components/inbox-header'
-import { SupportWidget } from '@/components/support-widget'
 import { companyCode, contactCode, rankByGroup } from '@/lib/ids'
 import { canManageTemplates } from '@/lib/permissions'
 
@@ -119,26 +115,8 @@ export default async function InboxPage() {
     }),
   }]
 
-  // Онбординг (номер ещё не подключён) — отдельный, обычный центрированный
-  // экран с отступами, его full-bleed раскладка не касается. Как только
-  // номер подключён, всю навигацию и раскладку берёт на себя InboxTabs —
-  // на десктопе это уже не центрированная колонка, а во весь экран.
-  if (whatsappAccounts.length === 0 && instagramAccounts.length === 0) {
-    return (
-      <div className="min-h-screen bg-background p-5 md:p-10">
-        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-[1440px]">
-          <div className="flex items-start justify-between gap-3">
-            <InboxHeader companyName={dbUser.company.name} companyCode={myCompanyCode} email={session.user.email} />
-            <SupportWidget />
-          </div>
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start">
-            <WhatsAppConnect />
-            <TeamPanel canInvite={dbUser.role === 'OWNER' || dbUser.role === 'ADMIN'} isOwner={dbUser.role === 'OWNER'} currentUserId={dbUser.id} />
-          </div>
-        </div>
-      </div>
-    )
-  }
+  // Кабинет открывается и без подключённого номера WhatsApp/Instagram — можно спокойно
+  // посмотреть систему; подсказку "подключите номер" показывает сама панель (InboxTabs).
 
   return (
     <div className="min-h-screen bg-background">

@@ -107,6 +107,17 @@ export function InboxTabs({
       </header>
 
       <div className="flex-1 pb-16 lg:min-h-0 lg:overflow-y-auto lg:pb-0">
+        {/* Каналов ещё нет — систему можно смотреть, но сообщения не пойдут, пока не подключён номер. */}
+        {whatsappAccounts.length === 0 && instagramAccounts.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+            <span>{isAdmin ? t('inbox.noChannelsBanner') : t('inbox.noChannelsBannerAgent')}</span>
+            {isAdmin && tab !== 'settings' && (
+              <button onClick={() => setTab('settings')} className="shrink-0 rounded-full bg-amber-900 px-4 py-1.5 text-xs font-semibold text-amber-50">
+                {t('inbox.noChannelsConnect')}
+              </button>
+            )}
+          </div>
+        )}
         {/* grid-cols-1 в базе обязателен, даже до lg: без явной колонки грид
             использует content-based "auto" сайзинг, который может раздуть
             колонку по содержимому и вытолкнуть её за пределы контейнера —
