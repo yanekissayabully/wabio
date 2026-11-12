@@ -235,6 +235,7 @@ model Company {
   supportThread         SupportThread?
   capiSettings          CapiSettings?
   instagramAccounts     InstagramAccount[]
+  telegramAccounts      TelegramAccount[]
   capiEvents            CapiEvent[]
   snippets              Snippet[]
   broadcasts            Broadcast[]
@@ -534,11 +535,13 @@ model Contact {
   adSourceUrl  String?
   adClickAt    DateTime?
 
-  // Канал, из которого пришёл контакт. Для INSTAGRAM в waId лежит "ig_<IGSID>" (id
-  // собеседника в Instagram) — префикс нужен, чтобы такой id никогда не приняли за
+  // Канал, из которого пришёл контакт. Для INSTAGRAM в waId лежит "ig_<IGSID>", для
+  // TELEGRAM — "tg_<chat_id>": префикс нужен, чтобы такой id никогда не приняли за
   // телефон и не отправили на него сообщение в WhatsApp (рассылка, боты).
   channel    Channel @default(WHATSAPP)
-  igUsername String?
+  // ник собеседника: Instagram или Telegram @username. Колонка в базе исторически называется igUsername —
+  // не переименовываем (иначе деплой сломал бы работающий сайт), поле в коде называется username.
+  username   String? @map("igUsername")
 
   messages            Message[]
   deals               Deal[]
@@ -629,11 +632,13 @@ model Message {
   id                String           @id @default(cuid())
   companyId         String
   company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  // Ровно одно из двух заполнено: WhatsApp-номер или Instagram-аккаунт.
+  // Ровно одно из трёх заполнено: WhatsApp-номер, Instagram-аккаунт или Telegram-бот.
   whatsappAccountId  String?
   whatsappAccount    WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
   instagramAccountId String?
   instagramAccount   InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  telegramAccountId  String?
+  telegramAccount    TelegramAccount? @relation(fields: [telegramAccountId], references: [id], onDelete: Cascade)
   contactId         String
   contact           Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
   direction         MessageDirection
@@ -669,6 +674,7 @@ model Message {
   @@index([companyId, createdAt])
   @@index([whatsappAccountId])
   @@index([instagramAccountId])
+  @@index([telegramAccountId])
   @@index([contactId])
 }
 
@@ -1052,6 +1058,7 @@ model CapiEvent {
 enum Channel {
   WHATSAPP
   INSTAGRAM
+  TELEGRAM
 }
 
 // Подключённый Instagram-аккаунт компании (профессиональный аккаунт, вход через
@@ -1069,6 +1076,27 @@ model InstagramAccount {
   status         WhatsAppAccountStatus @default(ACTIVE)
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
+
+  messages Message[]
+
+  @@index([companyId])
+}
+
+// Telegram-бот компании (официальный Bot API): клиент создаёт бота в @BotFather и вставляет
+// токен в Настройках, а мы ставим вебхук на /api/webhook/telegram/<id>. accessToken — токен
+// бота (хранится зашифрованным, как у WhatsApp/Instagram), webhookSecret — секрет, который
+// Telegram присылает в заголовке каждого вебхука (по нему отличаем настоящие запросы).
+model TelegramAccount {
+  id            String                @id @default(cuid())
+  companyId     String
+  company       Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  botId         String                @unique
+  username      String?
+  accessToken   String
+  webhookSecret String
+  status        WhatsAppAccountStatus @default(ACTIVE)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
 
   messages Message[]
 

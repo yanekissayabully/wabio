@@ -26,6 +26,11 @@ export default async function InboxPage() {
     orderBy: { createdAt: 'asc' },
     select: { id: true, username: true, status: true },
   })
+  const telegramAccounts = await db.telegramAccount.findMany({
+    where: { companyId: dbUser.companyId },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, username: true, status: true },
+  })
   const contactsRaw = await db.contact.findMany({
     where: { companyId: dbUser.companyId },
     orderBy: { lastMessageAt: 'desc' },
@@ -85,7 +90,7 @@ export default async function InboxPage() {
         id: contact.id,
         waId: contact.waId,
         channel: contact.channel,
-        igUsername: contact.igUsername,
+        username: contact.username,
         name: contact.name,
         code: contactCode(companySeq, contactSeqById.get(contact.id) ?? 0),
         lastMessageAt: contact.lastMessageAt?.toISOString() ?? null,
@@ -132,6 +137,7 @@ export default async function InboxPage() {
         userId={dbUser.id}
         whatsappAccounts={whatsappAccounts.map((a) => ({ id: a.id, displayPhoneNumber: a.displayPhoneNumber ?? a.phoneNumberId, status: a.status, isCoexistence: a.isCoexistence }))}
         instagramAccounts={instagramAccounts}
+        telegramAccounts={telegramAccounts}
         teamMembers={teamMembers}
         folders={foldersData}
       />

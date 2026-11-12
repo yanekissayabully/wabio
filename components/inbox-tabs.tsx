@@ -4,40 +4,26 @@ import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ListTodo, Send as SendIcon, MessageCircle, IdCard, Settings as SettingsIcon } from 'lucide-react'
 import { InboxView } from '@/components/inbox-view'
+import { SettingsView } from '@/components/settings-view'
 import { DealsBoard } from '@/components/deals-board'
-import { TeamPanel } from '@/components/team-panel'
 import { TemplatesPanel } from '@/components/templates-panel'
 import { SnippetsPanel } from '@/components/snippets-panel'
 import { TasksPanel } from '@/components/tasks-panel'
-import { SchedulePanel } from '@/components/schedule-panel'
-import { DistributionSettings } from '@/components/distribution-settings'
-import { DealAutoCreatePanel } from '@/components/deal-auto-create-panel'
-import { DeleteAccountPanel } from '@/components/delete-account-panel'
-import { InstagramPanel } from '@/components/instagram-panel'
-import { CapiPanel } from '@/components/capi-panel'
-import { WhatsAppAccountsPanel } from '@/components/whatsapp-accounts-panel'
 import { NotificationCenter } from '@/components/notification-center'
 import { SupportWidget } from '@/components/support-widget'
-import { TeamProfiles } from '@/components/team-profiles'
-import { ImportExportPanel } from '@/components/import-export-panel'
-import { AutomationsPanel } from '@/components/automations-panel'
-import { FlowsPanel } from '@/components/flows-panel'
-import { AnalyticsPanel } from '@/components/analytics-panel'
-import { ActivityLogView } from '@/components/activity-log-view'
 import { InboxHeader } from '@/components/inbox-header'
-import { LanguageSwitcher } from '@/components/language-switcher'
-import { SignOutButton } from '@/components/sign-out-button'
 import { useLocale } from '@/lib/i18n/context'
 
 type Tab = 'chats' | 'deals' | 'tasks' | 'templates' | 'settings'
 
 export function InboxTabs({
-  companyName, companyCode, email, companies, canInvite, whatsappAccounts, instagramAccounts, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
+  companyName, companyCode, email, companies, canInvite, whatsappAccounts, instagramAccounts, telegramAccounts, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
 }: {
   companyName: string; companyCode: string; email: string
   companies: any[]; canInvite: boolean; whatsappAccounts: { id: string; displayPhoneNumber: string; status: string; isCoexistence: boolean }[]
   userId: string; isAdmin: boolean; canManageTemplates: boolean; userRole: string
   instagramAccounts: { id: string; username: string | null; status: string }[]
+  telegramAccounts: { id: string; username: string | null; status: string }[]
   teamMembers: { id: string; name: string | null; email: string }[]
   folders: { id: string; name: string; order: number; contactIds: string[] }[]
 }) {
@@ -182,42 +168,19 @@ export function InboxTabs({
         )}
 
         {tab === 'settings' && (
-          <div className="p-5 md:p-10">
-            <div className="mx-auto flex max-w-5xl flex-col gap-6 xl:max-w-6xl 2xl:max-w-[1440px]">
-              {/* Язык и выход переехали сюда с шапки — и на мобильном, и на
-                  десктопе (пользователь попросил не держать их в шапке). */}
-              <div className="rounded-[28px] border border-border bg-card p-6">
-                <h3 className="font-display text-lg font-semibold">{t('inboxTabs.account')}</h3>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium">{t('inboxTabs.interfaceLanguage')}</p>
-                    <p className="text-xs text-muted-foreground">{t('inboxTabs.savedInBrowser')}</p>
-                  </div>
-                  <LanguageSwitcher />
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4">
-                  <p className="text-sm font-medium">{companyName} · <span className="font-mono">{companyCode}</span> · {email}</p>
-                  <SignOutButton />
-                </div>
-              </div>
-              {isAdmin && <AnalyticsPanel />}
-              <TeamProfiles currentUserId={userId} />
-              <TeamPanel canInvite={canInvite} isOwner={isOwner} currentUserId={userId} />
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start">
-                {isAdmin && <SchedulePanel members={teamMembers} />}
-                {isAdmin && <DistributionSettings />}
-              </div>
-              {isAdmin && <WhatsAppAccountsPanel accounts={whatsappAccounts} />}
-              {isAdmin && <InstagramPanel accounts={instagramAccounts} />}
-              {isAdmin && <DealAutoCreatePanel />}
-              {isAdmin && <CapiPanel />}
-              {isAdmin && <AutomationsPanel />}
-              {isAdmin && <FlowsPanel />}
-              {isAdmin && <ImportExportPanel />}
-              {isAdmin && <ActivityLogView scope="company" />}
-              <DeleteAccountPanel email={email} />
-            </div>
-          </div>
+          <SettingsView
+            companyName={companyName}
+            companyCode={companyCode}
+            email={email}
+            isAdmin={isAdmin}
+            isOwner={isOwner}
+            canInvite={canInvite}
+            userId={userId}
+            teamMembers={teamMembers}
+            whatsappAccounts={whatsappAccounts}
+            instagramAccounts={instagramAccounts}
+            telegramAccounts={telegramAccounts}
+          />
         )}
       </div>
 

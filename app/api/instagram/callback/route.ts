@@ -9,7 +9,7 @@ export const runtime = 'nodejs'
 // в Настройки с кодом причины (панель Instagram показывает понятный текст).
 export async function GET(req: Request) {
   const url = new URL(req.url)
-  const back = (code: string) => Response.redirect(`${url.origin}/inbox?tab=settings&instagram=${code}`)
+  const back = (code: string) => Response.redirect(`${url.origin}/inbox?tab=settings&section=channels&instagram=${code}`)
 
   const cfg = instagramConfig()
   if (!cfg) return back('not_configured')

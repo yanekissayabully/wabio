@@ -141,7 +141,7 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
     const toTs = recipientDealTo ? new Date(recipientDealTo).getTime() + 24 * 60 * 60 * 1000 : null // включительно весь день "до"
     return contacts.filter((c) => {
       // Рассылка идёт шаблонами WhatsApp — Instagram-контакты в выбор не попадают.
-      if ((c as { channel?: string }).channel === 'INSTAGRAM') return false
+      if (((c as { channel?: string }).channel ?? 'WHATSAPP') !== 'WHATSAPP') return false
       if (recipientTagFilter && !c.tags.some((tag) => tag.id === recipientTagFilter)) return false
       if (recipientStageFilter && c.stageId !== recipientStageFilter) return false
       if (recipientAssigneeFilter && c.assigneeId !== (recipientAssigneeFilter === 'none' ? null : recipientAssigneeFilter)) return false

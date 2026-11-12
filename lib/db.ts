@@ -94,5 +94,31 @@ export const db = basePrisma.$extends({
         return Array.isArray(rows) ? rows.map((r: any) => decryptRow(r)) : rows
       },
     },
+    // Токены Telegram-ботов шифруются так же (поле accessToken).
+    telegramAccount: {
+      async create({ args, query }) {
+        if (typeof args.data.accessToken === 'string') args.data.accessToken = encryptToken(args.data.accessToken)
+        return decryptRow(await query(args))
+      },
+      async update({ args, query }) {
+        if (typeof args.data.accessToken === 'string') args.data.accessToken = encryptToken(args.data.accessToken)
+        return decryptRow(await query(args))
+      },
+      async upsert({ args, query }) {
+        if (typeof args.create.accessToken === 'string') args.create.accessToken = encryptToken(args.create.accessToken)
+        if (typeof args.update.accessToken === 'string') args.update.accessToken = encryptToken(args.update.accessToken)
+        return decryptRow(await query(args))
+      },
+      async findUnique({ args, query }) {
+        return decryptRow(await query(args))
+      },
+      async findFirst({ args, query }) {
+        return decryptRow(await query(args))
+      },
+      async findMany({ args, query }) {
+        const rows = await query(args)
+        return Array.isArray(rows) ? rows.map((r: any) => decryptRow(r)) : rows
+      },
+    },
   },
 })

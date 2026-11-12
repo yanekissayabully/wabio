@@ -12,10 +12,10 @@ export async function GET(req: Request) {
   if (!session?.user?.email) return Response.redirect(`${origin}/login`)
   const user = await db.user.findUnique({ where: { email: session.user.email } })
   if (!user || (user.role !== 'OWNER' && user.role !== 'ADMIN')) {
-    return Response.redirect(`${origin}/inbox?tab=settings&instagram=forbidden`)
+    return Response.redirect(`${origin}/inbox?tab=settings&section=channels&instagram=forbidden`)
   }
   const cfg = instagramConfig()
-  if (!cfg) return Response.redirect(`${origin}/inbox?tab=settings&instagram=not_configured`)
+  if (!cfg) return Response.redirect(`${origin}/inbox?tab=settings&section=channels&instagram=not_configured`)
   const state = signState({ userId: user.id, companyId: user.companyId }, cfg.appSecret)
   return Response.redirect(buildAuthorizeUrl(cfg, state))
 }

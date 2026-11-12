@@ -31,8 +31,8 @@ type Message = {
 type Contact = {
   id: string
   waId: string
-  channel: 'WHATSAPP' | 'INSTAGRAM'
-  igUsername: string | null
+  channel: 'WHATSAPP' | 'INSTAGRAM' | 'TELEGRAM'
+  username: string | null
   name: string | null
   code: string
   lastMessageAt: string | null
@@ -67,9 +67,10 @@ const MEDIA_TYPES = new Set(['image', 'video', 'audio', 'document'])
 
 // Как подписать контакт: имя, иначе для WhatsApp — номер, для Instagram — @username
 // (waId у Instagram-контакта вида ig_..., в подписи его показывать нельзя).
-function contactLabel(c: { name: string | null; waId: string; channel: string; igUsername: string | null }) {
+function contactLabel(c: { name: string | null; waId: string; channel: string; username: string | null }) {
   if (c.name) return c.name
-  if (c.channel === 'INSTAGRAM') return c.igUsername ? `@${c.igUsername}` : 'Instagram'
+  if (c.channel === 'INSTAGRAM') return c.username ? `@${c.username}` : 'Instagram'
+  if (c.channel === 'TELEGRAM') return c.username ? `@${c.username}` : 'Telegram'
   return `+${c.waId}`
 }
 
@@ -331,7 +332,13 @@ export function InboxView({
     setError('')
     try {
       // Instagram — отдельный маршрут (другой API и правила окна ответа).
-      const res = selected.channel === 'INSTAGRAM'
+      const res = selected.channel === 'TELEGRAM'
+        ? await fetch('/api/telegram/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contactId: selected.id, text: draft }),
+          })
+        : selected.channel === 'INSTAGRAM'
         ? await fetch('/api/instagram/send', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -629,7 +636,7 @@ export function InboxView({
             </button>
             <div className="min-w-0">
               <p className="truncate font-semibold">{contactLabel(selected)}</p>
-              <p className="truncate text-xs text-muted-foreground">{selected.channel === 'INSTAGRAM' ? `Instagram${selected.igUsername ? ` @${selected.igUsername}` : ''}` : `+${selected.waId}`} · {selected.companyName} · <span className="font-mono">{selected.code}</span></p>
+              <p className="truncate text-xs text-muted-foreground">{selected.channel === 'INSTAGRAM' ? `Instagram${selected.username ? ` @${selected.username}` : ''}` : selected.channel === 'TELEGRAM' ? `Telegram${selected.username ? ` @${selected.username}` : ''}` : `+${selected.waId}`} · {selected.companyName} · <span className="font-mono">{selected.code}</span></p>
             </div>
           </div>
           {/* Десктоп — как и раньше, три отдельные кнопки. На мобильном
@@ -808,7 +815,7 @@ export function InboxView({
           ) : (
             <div className="flex gap-2">
               {/* Файлы, голосовые и шаблоны — только для WhatsApp (в Instagram пока только текст) */}
-              {selected.channel !== 'INSTAGRAM' && (
+              {selected.channel === 'WHATSAPP' && (
                 <>
               <input ref={fileInputRef} type="file" className="hidden" onChange={(e) => e.target.files?.[0] && sendFile(e.target.files[0])} />
               <button onClick={() => fileInputRef.current?.click()} disabled={sending} title={t('inbox.attachFile')} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted disabled:opacity-50">
@@ -849,7 +856,7 @@ export function InboxView({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p title={t('inbox.windowHint')} className="flex min-w-0 flex-1 items-center gap-1 text-[11px] text-muted-foreground">
               <Info className="size-3 shrink-0" />
-              <span className="truncate">{selected.channel === 'INSTAGRAM' ? t('inbox.windowHintInstagram') : t('inbox.windowHintShort')}</span>
+              <span className="truncate">{selected.channel === 'INSTAGRAM' ? t('inbox.windowHintInstagram') : selected.channel === 'TELEGRAM' ? t('inbox.windowHintTelegram') : t('inbox.windowHintShort')}</span>
             </p>
             <button
               onClick={toggleWorkingChat}

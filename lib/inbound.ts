@@ -1,0 +1,68 @@
+import { after } from 'next/server'
+import { db } from '@/lib/db'
+import { notifyInboundMessage } from '@/lib/push'
+import { pickAssignee } from '@/lib/distribution'
+
+// Общая часть обработки входящего сообщения из каналов без телефона (Instagram, Telegram):
+// пуш сотрудникам и автосоздание сделки по правилу компании (Company.dealAutoCreateMode),
+// то же, что делает WhatsApp-вебхук. Вызывается после того, как контакт и сообщение сохранены.
+export async function afterInboundMessage(opts: {
+  companyId: string
+  contact: { id: string; name: string | null; username: string | null }
+  message: { type: string; body: string | null }
+  peerId: string // id собеседника в канале (для подписи, когда нет имени)
+  source: 'Instagram' | 'Telegram'
+}) {
+  const { companyId, contact, source } = opts
+  const label = contact.name || (contact.username ? `@${contact.username}` : source)
+
+  // Пуш в мобильное приложение. Ошибка не должна ломать приём вебхука.
+  const push = () =>
+    notifyInboundMessage({
+      companyId,
+      contactId: contact.id,
+      contactName: label,
+      waId: opts.peerId,
+      type: opts.message.type,
+      body: opts.message.body,
+    }).catch((e) => console.error('push notify failed:', e))
+  try {
+    after(push)
+  } catch {
+    void push()
+  }
+
+  const company = await db.company.findUnique({ where: { id: companyId }, select: { dealAutoCreateMode: true } })
+  const mode = company?.dealAutoCreateMode ?? 'ONLY_IF_NO_OPEN'
+  const openDeal =
+    mode !== 'ALWAYS'
+      ? await db.deal.findFirst({ where: { contactId: contact.id, pipelineStage: { isWon: false, isLost: false } } })
+      : null
+  const shouldCreate =
+    mode === 'ALWAYS' ? true : mode === 'NEVER_IF_ANY' ? (await db.deal.count({ where: { contactId: contact.id } })) === 0 : !openDeal
+
+  if (shouldCreate) {
+    const firstStage = await db.pipelineStage.findFirst({
+      where: { companyId, isWon: false, isLost: false },
+      orderBy: { order: 'asc' },
+    })
+    if (firstStage) {
+      const assigneeId = await pickAssignee(companyId)
+      await db.deal.create({
+        data: {
+          companyId,
+          contactId: contact.id,
+          title: contact.name || (contact.username ? `@${contact.username}` : `${source} ${opts.peerId.slice(-4)}`),
+          stageId: firstStage.id,
+          assigneeId,
+          assignedAt: assigneeId ? new Date() : null,
+          source,
+          channel: source,
+        },
+      })
+    }
+  } else if (openDeal) {
+    // Клиент написал сам — чат снова "в работе".
+    await db.deal.update({ where: { id: openDeal.id }, data: { chatStatus: 'IN_PROGRESS' } })
+  }
+}

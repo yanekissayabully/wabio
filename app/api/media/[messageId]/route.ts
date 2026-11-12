@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { requireAnyUser } from '@/lib/auth/bearer'
 import { decryptToken } from '@/lib/token-crypto'
+import { fileUrl, getFilePath } from '@/lib/telegram'
 
 export const runtime = 'nodejs'
 
@@ -29,6 +30,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ messageI
       headers: {
         'Content-Type': message.mediaMimeType || igRes.headers.get('content-type') || 'application/octet-stream',
         'Cache-Control': 'private, max-age=300',
+      },
+    })
+  }
+
+  // Telegram: mediaId — это file_id; узнаём путь файла у Telegram и проксируем.
+  if (message.telegramAccountId && message.mediaId) {
+    const tg = await db.telegramAccount.findUnique({ where: { id: message.telegramAccountId } })
+    if (!tg) return new Response('not_found', { status: 404 })
+    const f = await getFilePath(tg.accessToken, message.mediaId)
+    if (!f.ok) return new Response('media_lookup_failed', { status: 502 })
+    const tgRes = await fetch(fileUrl(tg.accessToken, f.path))
+    if (!tgRes.ok || !tgRes.body) return new Response('media_fetch_failed', { status: 502 })
+    return new Response(tgRes.body, {
+      headers: {
+        'Content-Type': message.mediaMimeType || tgRes.headers.get('content-type') || 'application/octet-stream',
+        'Cache-Control': 'private, max-age=300',
+        ...(message.mediaFilename ? { 'Content-Disposition': `inline; filename="${encodeURIComponent(message.mediaFilename)}"` } : {}),
       },
     })
   }

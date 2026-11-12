@@ -22,7 +22,7 @@ export async function GET() {
     where: { companyId: dbUser.companyId },
     orderBy: { lastMessageAt: 'desc' },
     select: {
-      id: true, name: true, waId: true, channel: true, igUsername: true,
+      id: true, name: true, waId: true, channel: true, username: true,
       tagLinks: { select: { tag: { select: { id: true, name: true, color: true } } } },
       deals: { orderBy: { createdAt: 'desc' }, take: 1, select: { stageId: true, assigneeId: true, createdAt: true } },
     },
@@ -33,7 +33,7 @@ export async function GET() {
       name: c.name,
       waId: c.waId,
       channel: c.channel,
-      igUsername: c.igUsername,
+      username: c.username,
       tags: c.tagLinks.map((l) => l.tag),
       stageId: c.deals[0]?.stageId ?? null,
       assigneeId: c.deals[0]?.assigneeId ?? null,

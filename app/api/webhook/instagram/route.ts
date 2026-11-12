@@ -1,8 +1,7 @@
-import { NextRequest, after } from 'next/server'
+import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { notifyInboundMessage } from '@/lib/push'
-import { pickAssignee } from '@/lib/distribution'
 import { markWaitingClient } from '@/lib/chat-status'
+import { afterInboundMessage } from '@/lib/inbound'
 import { fetchProfile, igWaId, parseWebhook, verifyWebhookSignature, type IgInbound } from '@/lib/instagram'
 
 export const runtime = 'nodejs'
@@ -64,7 +63,7 @@ async function processEvent(ev: IgInbound) {
   if (!contact) {
     const profile = ev.echo ? { name: null, username: null } : await fetchProfile(account.accessToken, ev.peerId)
     contact = await db.contact.create({
-      data: { companyId: account.companyId, waId, channel: 'INSTAGRAM', name: profile.name ?? profile.username, igUsername: profile.username, lastMessageAt: at },
+      data: { companyId: account.companyId, waId, channel: 'INSTAGRAM', name: profile.name ?? profile.username, username: profile.username, lastMessageAt: at },
     })
   } else {
     contact = await db.contact.update({ where: { id: contact.id }, data: { lastMessageAt: at } })
@@ -93,51 +92,11 @@ async function processEvent(ev: IgInbound) {
     return
   }
 
-  const push = () =>
-    notifyInboundMessage({
-      companyId: account.companyId,
-      contactId: contact!.id,
-      contactName: contact!.name || contact!.igUsername || 'Instagram',
-      waId: ev.peerId,
-      type: message.type,
-      body: message.body,
-    }).catch((e) => console.error('push notify failed:', e))
-  try {
-    after(push)
-  } catch {
-    void push()
-  }
-
-  // Автосоздание сделки — то же правило, что для WhatsApp (Company.dealAutoCreateMode).
-  const company = await db.company.findUnique({ where: { id: account.companyId }, select: { dealAutoCreateMode: true } })
-  const mode = company?.dealAutoCreateMode ?? 'ONLY_IF_NO_OPEN'
-  const openDeal = mode !== 'ALWAYS'
-    ? await db.deal.findFirst({ where: { contactId: contact.id, pipelineStage: { isWon: false, isLost: false } } })
-    : null
-  const shouldCreate =
-    mode === 'ALWAYS' ? true : mode === 'NEVER_IF_ANY' ? (await db.deal.count({ where: { contactId: contact.id } })) === 0 : !openDeal
-
-  if (shouldCreate) {
-    const firstStage = await db.pipelineStage.findFirst({
-      where: { companyId: account.companyId, isWon: false, isLost: false },
-      orderBy: { order: 'asc' },
-    })
-    if (firstStage) {
-      const assigneeId = await pickAssignee(account.companyId)
-      await db.deal.create({
-        data: {
-          companyId: account.companyId,
-          contactId: contact.id,
-          title: contact.name || contact.igUsername || `Instagram ${ev.peerId.slice(-4)}`,
-          stageId: firstStage.id,
-          assigneeId,
-          assignedAt: assigneeId ? new Date() : null,
-          source: 'Instagram',
-          channel: 'Instagram',
-        },
-      })
-    }
-  } else if (openDeal) {
-    await db.deal.update({ where: { id: openDeal.id }, data: { chatStatus: 'IN_PROGRESS' } })
-  }
+  await afterInboundMessage({
+    companyId: account.companyId,
+    contact: { id: contact.id, name: contact.name, username: contact.username },
+    message: { type: message.type, body: message.body },
+    peerId: ev.peerId,
+    source: 'Instagram',
+  })
 }

@@ -15,7 +15,9 @@ export function normalizeWaId(raw: string): string {
   return digits
 }
 
-// Подпись контакта по waId: телефон с плюсом, для Instagram-контакта (waId вида ig_...) — просто "Instagram".
+// Подпись контакта по waId: телефон с плюсом, для Instagram/Telegram-контакта (waId вида ig_.../tg_...) — название канала.
 export function phoneLabel(waId: string): string {
-  return waId.startsWith('ig_') ? 'Instagram' : `+${waId}`
+  if (waId.startsWith('ig_')) return 'Instagram'
+  if (waId.startsWith('tg_')) return 'Telegram'
+  return `+${waId}`
 }
