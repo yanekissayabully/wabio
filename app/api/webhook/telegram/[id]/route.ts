@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { afterInboundMessage } from '@/lib/inbound'
-import { parseUpdate, tgMessageKey, tgWaId, verifySecret } from '@/lib/telegram'
+import { markWaitingClient } from '@/lib/chat-status'
+import { parseBusinessConnection, parseUpdate, tgMessageKey, tgWaId, verifySecret } from '@/lib/telegram'
 
 export const runtime = 'nodejs'
 
@@ -25,6 +26,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Сырое событие — в общий журнал, как у WhatsApp и Instagram.
   const logged = await db.webhookEvent.create({ data: { wabaId: account.botId, field: 'telegram_messages', payload: update } })
   try {
+    const conn = parseBusinessConnection(update)
+    if (conn) {
+      // Владелец подключил/отключил бота в Telegram Business — запоминаем, чтобы показать в Настройках.
+      await db.telegramBusinessConnection.upsert({
+        where: { id: conn.id },
+        update: { ownerName: conn.ownerName, ownerUsername: conn.ownerUsername, canReply: conn.canReply, isEnabled: conn.isEnabled },
+        create: { id: conn.id, accountId: account.id, ownerId: conn.ownerId, ownerName: conn.ownerName, ownerUsername: conn.ownerUsername, canReply: conn.canReply, isEnabled: conn.isEnabled },
+      })
+    }
     const m = parseUpdate(update)
     if (m) await processMessage(account, m)
     await db.webhookEvent.update({ where: { id: logged.id }, data: { processedAt: new Date() } })
@@ -59,8 +69,10 @@ async function processMessage(account: { id: string; companyId: string; botId: s
       companyId: account.companyId,
       telegramAccountId: account.id,
       contactId: contact.id,
-      direction: 'INBOUND',
+      direction: m.outbound ? 'OUTBOUND' : 'INBOUND',
       waMessageId: key,
+      telegramConnectionId: m.businessConnectionId,
+      ...(m.outbound ? { status: 'sent' } : {}),
       type: m.type,
       body: m.text,
       mediaId: m.fileId,
@@ -70,6 +82,12 @@ async function processMessage(account: { id: string; companyId: string; botId: s
       createdAt: at,
     },
   })
+
+  // Владелец сам написал клиенту из приложения Telegram — чат снова "ждёт клиента", сделку не создаём.
+  if (m.outbound) {
+    await markWaitingClient(contact.id)
+    return
+  }
 
   await afterInboundMessage({
     companyId: account.companyId,

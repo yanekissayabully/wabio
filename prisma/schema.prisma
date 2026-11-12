@@ -639,6 +639,8 @@ model Message {
   instagramAccount   InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
   telegramAccountId  String?
   telegramAccount    TelegramAccount? @relation(fields: [telegramAccountId], references: [id], onDelete: Cascade)
+  // Если переписка идёт через основной аккаунт Telegram (Business) — id подключения; ответ уходит от имени аккаунта.
+  telegramConnectionId String?
   contactId         String
   contact           Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
   direction         MessageDirection
@@ -1098,7 +1100,26 @@ model TelegramAccount {
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
 
-  messages Message[]
+  messages    Message[]
+  connections TelegramBusinessConnection[]
 
   @@index([companyId])
+}
+
+// Подключение основного аккаунта Telegram к боту через Telegram Business (Настройки → Telegram для бизнеса →
+// Чат-боты). Бот получает личные переписки этого аккаунта и отвечает от его имени. Запись создаётся и
+// обновляется вебхуком (событие business_connection). Один бизнес-бот на аккаунт.
+model TelegramBusinessConnection {
+  id            String          @id // id подключения, который присылает Telegram
+  accountId     String
+  account       TelegramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ownerId       String // id пользователя, чей это аккаунт
+  ownerName     String?
+  ownerUsername String?
+  canReply      Boolean         @default(false)
+  isEnabled     Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([accountId])
 }

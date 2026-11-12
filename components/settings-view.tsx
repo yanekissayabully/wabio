@@ -36,6 +36,7 @@ type Props = {
   whatsappAccounts: { id: string; displayPhoneNumber: string; status: string; isCoexistence: boolean }[]
   instagramAccounts: { id: string; username: string | null; status: string }[]
   telegramAccounts: { id: string; username: string | null; status: string }[]
+  telegramConnections: { id: string; ownerName: string | null; ownerUsername: string | null; canReply: boolean; isEnabled: boolean; botUsername: string | null }[]
 }
 
 // Настройки разбиты на разделы с боковым меню (на телефоне — полоса вкладок сверху),
@@ -97,7 +98,7 @@ export function SettingsView(p: Props) {
         <>
           <WhatsAppAccountsPanel accounts={p.whatsappAccounts} />
           <InstagramPanel accounts={p.instagramAccounts} />
-          <TelegramPanel accounts={p.telegramAccounts} />
+          <TelegramPanel accounts={p.telegramAccounts} connections={p.telegramConnections} />
         </>
       ),
     },

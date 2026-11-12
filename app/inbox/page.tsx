@@ -31,6 +31,11 @@ export default async function InboxPage() {
     orderBy: { createdAt: 'asc' },
     select: { id: true, username: true, status: true },
   })
+  const telegramConnections = await db.telegramBusinessConnection.findMany({
+    where: { account: { companyId: dbUser.companyId } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, ownerName: true, ownerUsername: true, canReply: true, isEnabled: true, account: { select: { username: true } } },
+  })
   const contactsRaw = await db.contact.findMany({
     where: { companyId: dbUser.companyId },
     orderBy: { lastMessageAt: 'desc' },
@@ -138,6 +143,7 @@ export default async function InboxPage() {
         whatsappAccounts={whatsappAccounts.map((a) => ({ id: a.id, displayPhoneNumber: a.displayPhoneNumber ?? a.phoneNumberId, status: a.status, isCoexistence: a.isCoexistence }))}
         instagramAccounts={instagramAccounts}
         telegramAccounts={telegramAccounts}
+        telegramConnections={telegramConnections.map((c) => ({ id: c.id, ownerName: c.ownerName, ownerUsername: c.ownerUsername, canReply: c.canReply, isEnabled: c.isEnabled, botUsername: c.account.username }))}
         teamMembers={teamMembers}
         folders={foldersData}
       />

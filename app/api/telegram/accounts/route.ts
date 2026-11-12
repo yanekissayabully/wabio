@@ -43,5 +43,5 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'webhook_failed', message: `Не удалось включить приём сообщений: ${hook.error}` }, { status: 502 })
   }
 
-  return Response.json({ ok: true, account: { id: account.id, username: account.username, status: account.status } })
+  return Response.json({ ok: true, businessReady: me.canConnectToBusiness, account: { id: account.id, username: account.username, status: account.status } })
 }

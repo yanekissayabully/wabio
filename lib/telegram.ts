@@ -38,14 +38,21 @@ async function call(token: string, method: string, body?: Record<string, unknown
 }
 
 // Проверка токена и данные бота.
-export async function getMe(token: string): Promise<Result<{ botId: string; username: string | null }>> {
+export async function getMe(token: string): Promise<Result<{ botId: string; username: string | null; canConnectToBusiness: boolean }>> {
   const r = await call(token, 'getMe')
   if (!r.ok) return r
-  return { ok: true, botId: String(r.result.id), username: r.result.username ? String(r.result.username) : null }
+  return {
+    ok: true,
+    botId: String(r.result.id),
+    username: r.result.username ? String(r.result.username) : null,
+    // true, если в @BotFather включён Business Mode — только тогда бота можно подключить к основному аккаунту
+    canConnectToBusiness: r.result.can_connect_to_business === true,
+  }
 }
 
 export async function setWebhook(token: string, url: string, secret: string): Promise<Result<{}>> {
-  const r = await call(token, 'setWebhook', { url, secret_token: secret, allowed_updates: ['message'] })
+  // business_*: переписки основного аккаунта, подключённого к боту через Telegram Business
+  const r = await call(token, 'setWebhook', { url, secret_token: secret, allowed_updates: ['message', 'business_connection', 'business_message'] })
   return r.ok ? { ok: true } : r
 }
 
@@ -54,8 +61,10 @@ export async function deleteWebhook(token: string): Promise<Result<{}>> {
   return r.ok ? { ok: true } : r
 }
 
-export async function sendMessage(token: string, chatId: string, text: string): Promise<Result<{ messageId: string }>> {
-  const r = await call(token, 'sendMessage', { chat_id: chatId, text })
+// businessConnectionId — ответ от имени основного аккаунта (Telegram Business); Telegram разрешает такие
+// ответы только в чатах, где клиент писал за последние 24 часа, иначе вернёт ошибку.
+export async function sendMessage(token: string, chatId: string, text: string, businessConnectionId?: string | null): Promise<Result<{ messageId: string }>> {
+  const r = await call(token, 'sendMessage', { chat_id: chatId, text, ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}) })
   if (!r.ok) return r
   return { ok: true, messageId: String(r.result.message_id) }
 }
@@ -91,19 +100,34 @@ export type TgInbound = {
   mime: string | null
   filename: string | null
   isVoice: boolean
+  businessConnectionId: string | null // сообщение пришло через основной аккаунт (Telegram Business)
+  outbound: boolean // true — написал сам владелец аккаунта (из приложения Telegram), а не клиент
 }
 
 // Из update достаём обычное сообщение из личного чата с ботом. Группы, каналы и сообщения
 // от ботов пропускаем — нужны только клиенты, которые пишут боту напрямую.
 export function parseUpdate(update: any): TgInbound | null {
-  const m = update?.message
-  if (!m || m.chat?.type !== 'private' || m.from?.is_bot) return null
+  const biz = !!update?.business_message
+  const m = update?.message ?? update?.business_message
+  if (!m || m.chat?.type !== 'private') return null
+  if (!biz && m.from?.is_bot) return null
+  // Отправлено нашим же ботом от имени аккаунта — мы это сообщение уже записали при отправке.
+  if (biz && m.sender_business_bot) return null
+  const chatId = String(m.chat.id)
+  // В бизнес-переписке в чате двое: владелец аккаунта и клиент. Если отправитель не равен собеседнику
+  // (chat.id) — писал владелец. (Документация Telegram это прямо не описывает — проверено логикой личного чата.)
+  const outbound = biz && m.from?.id !== undefined && String(m.from.id) !== chatId
+  // Имя клиента берём из чата (там всегда собеседник); у обычного бота чат совпадает с отправителем.
+  const person = (src: any) => ({ name: [src?.first_name, src?.last_name].filter(Boolean).join(' ') || null, username: src?.username ? String(src.username) : null })
+  const who = person(m.chat).name || person(m.chat).username ? person(m.chat) : outbound ? { name: null, username: null } : person(m.from)
   const base = {
-    chatId: String(m.chat.id),
+    chatId,
     messageId: Number(m.message_id),
     timestampMs: (Number(m.date) || Math.floor(Date.now() / 1000)) * 1000,
-    name: [m.from?.first_name, m.from?.last_name].filter(Boolean).join(' ') || null,
-    username: m.from?.username ? String(m.from.username) : null,
+    name: who.name,
+    username: who.username,
+    businessConnectionId: biz && m.business_connection_id ? String(m.business_connection_id) : null,
+    outbound,
     text: typeof m.text === 'string' ? m.text : typeof m.caption === 'string' ? m.caption : null,
     fileId: null as string | null,
     mime: null as string | null,
@@ -123,4 +147,21 @@ export function parseUpdate(update: any): TgInbound | null {
   if (m.sticker?.file_id && !m.sticker.is_animated && !m.sticker.is_video) return { ...base, type: 'image', fileId: m.sticker.file_id, mime: 'image/webp' }
   if (base.text !== null) return { ...base, type: 'text' }
   return { ...base, type: 'text', text: '[сообщение этого типа не поддерживается]' }
+}
+
+export type TgConnection = { id: string; ownerId: string; ownerName: string | null; ownerUsername: string | null; canReply: boolean; isEnabled: boolean }
+
+// Событие business_connection: владелец подключил (или отключил/изменил) бота в Telegram Business.
+export function parseBusinessConnection(update: any): TgConnection | null {
+  const c = update?.business_connection
+  if (!c?.id) return null
+  return {
+    id: String(c.id),
+    ownerId: String(c.user?.id ?? ''),
+    ownerName: [c.user?.first_name, c.user?.last_name].filter(Boolean).join(' ') || null,
+    ownerUsername: c.user?.username ? String(c.user.username) : null,
+    // can_reply лежит в rights (в старых версиях API был полем самого подключения)
+    canReply: c.rights?.can_reply === true || c.can_reply === true,
+    isEnabled: c.is_enabled !== false,
+  }
 }

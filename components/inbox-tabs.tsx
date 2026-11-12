@@ -17,13 +17,14 @@ import { useLocale } from '@/lib/i18n/context'
 type Tab = 'chats' | 'deals' | 'tasks' | 'templates' | 'settings'
 
 export function InboxTabs({
-  companyName, companyCode, email, companies, canInvite, whatsappAccounts, instagramAccounts, telegramAccounts, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
+  companyName, companyCode, email, companies, canInvite, whatsappAccounts, instagramAccounts, telegramAccounts, telegramConnections, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
 }: {
   companyName: string; companyCode: string; email: string
   companies: any[]; canInvite: boolean; whatsappAccounts: { id: string; displayPhoneNumber: string; status: string; isCoexistence: boolean }[]
   userId: string; isAdmin: boolean; canManageTemplates: boolean; userRole: string
   instagramAccounts: { id: string; username: string | null; status: string }[]
   telegramAccounts: { id: string; username: string | null; status: string }[]
+  telegramConnections: { id: string; ownerName: string | null; ownerUsername: string | null; canReply: boolean; isEnabled: boolean; botUsername: string | null }[]
   teamMembers: { id: string; name: string | null; email: string }[]
   folders: { id: string; name: string; order: number; contactIds: string[] }[]
 }) {
@@ -180,6 +181,7 @@ export function InboxTabs({
             whatsappAccounts={whatsappAccounts}
             instagramAccounts={instagramAccounts}
             telegramAccounts={telegramAccounts}
+            telegramConnections={telegramConnections}
           />
         )}
       </div>
