@@ -4,6 +4,7 @@ import { runAllNoReplyAutomations } from '@/lib/automations-engine'
 import { runAllNoReplyFlows } from '@/lib/flows-engine'
 import { purgeDueAccounts } from '@/lib/account-deletion'
 import { refreshExpiringTokens } from '@/lib/instagram'
+import { refreshWhatsAppTokens } from '@/lib/whatsapp-tokens'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const [paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens] = await Promise.all([
+  const [paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens] = await Promise.all([
     runPaymentChecks(),
     runNpsRequests(),
     runReengagement(),
@@ -28,7 +29,12 @@ export async function GET(req: NextRequest) {
       return { error: String(e) }
     }),
     refreshExpiringTokens(), // продлевает токены Instagram, которым осталось меньше 10 дней
+    // токены WhatsApp с истекающим сроком (меньше 20 дней) обмениваем на бессрочные
+    refreshWhatsAppTokens().catch((e) => {
+      console.error('refreshWhatsAppTokens failed:', e)
+      return { error: String(e) }
+    }),
   ])
 
-  return Response.json({ ok: true, paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, ranAt: new Date().toISOString() })
+  return Response.json({ ok: true, paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, ranAt: new Date().toISOString() })
 }
