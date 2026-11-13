@@ -27,7 +27,7 @@ async function get(url: string, token?: string) {
 // наше приложение на вебхуки этого WABA, статус номера. Плюс уровень приложения: какие поля
 // вебхука WhatsApp подписаны (нужны history, smb_message_echoes, smb_app_state_sync для coexistence).
 // Токены в ответ НЕ попадают.
-export async function GET() {
+export async function GET(req: Request) {
   const admin = await requirePlatformAdmin()
   if (!admin) return Response.json({ error: 'forbidden' }, { status: 403 })
 
@@ -35,6 +35,11 @@ export async function GET() {
   const appSecret = process.env.META_APP_SECRET
   if (!appId || !appSecret) return Response.json({ error: 'META_APP_ID / META_APP_SECRET не заданы' }, { status: 500 })
   const appToken = `${appId}|${appSecret}`
+  // ?probeRefresh=<название компании> — для токена ЭТОЙ компании с истекающим сроком пробуем продлить его у Meta
+  // (fb_exchange_token) и показываем, получилось ли и до какой даты. Ничего НЕ сохраняем и не меняем: новый токен
+  // только проверяется и отбрасывается. Только по одной названной компании (используйте тестовую), чтобы не
+  // рисковать клиентскими номерами, если Meta при этом заменит токен.
+  const probeRefresh = new URL(req.url).searchParams.get('probeRefresh')
 
   const subscriptions = await get(`${GRAPH}/${appId}/subscriptions?access_token=${encodeURIComponent(appToken)}`)
   const appInfo = await get(`${GRAPH}/${appId}?fields=name,link&access_token=${encodeURIComponent(appToken)}`)
@@ -61,8 +66,20 @@ export async function GET() {
         get(`${GRAPH}/${a.phoneNumberId}?fields=display_phone_number,status,platform_type,quality_rating,throughput`, a.accessToken),
       ])
       const d = debug.body?.data
+      let refreshProbe: unknown = undefined
+      if (probeRefresh && a.company.name === probeRefresh && d?.expires_at) {
+        const ex = await get(`${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${encodeURIComponent(appId)}&client_secret=${encodeURIComponent(appSecret)}&fb_exchange_token=${encodeURIComponent(a.accessToken)}`)
+        const newToken: string | undefined = ex.body?.access_token
+        if (newToken) {
+          const again = await get(`${GRAPH}/debug_token?input_token=${encodeURIComponent(newToken)}&access_token=${encodeURIComponent(appToken)}`)
+          refreshProbe = { ok: true, sameTokenReturned: newToken === a.accessToken, newExpiresAt: again.body?.data?.expires_at ? new Date(again.body.data.expires_at * 1000) : 'never', newIsValid: again.body?.data?.is_valid, expiresInSeconds: ex.body?.expires_in }
+        } else {
+          refreshProbe = { ok: false, httpStatus: ex.httpStatus, error: ex.body?.error?.message }
+        }
+      }
       return {
         ...base,
+        ...(refreshProbe !== undefined ? { refreshProbe } : {}),
         token: d
           ? {
               isValid: d.is_valid,
