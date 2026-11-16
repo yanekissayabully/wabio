@@ -267,3 +267,22 @@ export async function refreshExpiringTokens() {
   }
   return { refreshed, failed }
 }
+
+// Подписанный запрос Meta (signed_request) — приходит при деавторизации приложения и при запросе на удаление данных:
+// «подпись.данные», оба в base64url, подпись — HMAC-SHA256 данных секретом приложения. Возвращает данные (в них user_id)
+// или null, если подпись не сошлась.
+export function parseSignedRequest(signed: string): { user_id?: string } | null {
+  const [sig, payload] = signed.split('.')
+  if (!sig || !payload) return null
+  const secrets = [process.env.INSTAGRAM_APP_SECRET, process.env.META_APP_SECRET].filter((x): x is string => !!x)
+  const valid = secrets.some((secret) => {
+    const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url')
+    return expected.length === sig.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig))
+  })
+  if (!valid) return null
+  try {
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+  } catch {
+    return null
+  }
+}
