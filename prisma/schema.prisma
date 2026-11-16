@@ -674,6 +674,7 @@ model Message {
   broadcastRecipient BroadcastRecipient?
 
   @@index([companyId, createdAt])
+  @@index([contactId, createdAt]) // последнее сообщение чата и постраничная подгрузка переписки
   @@index([whatsappAccountId])
   @@index([instagramAccountId])
   @@index([telegramAccountId])

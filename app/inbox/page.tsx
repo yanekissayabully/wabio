@@ -4,10 +4,11 @@ import { auth } from '@/lib/auth/server'
 import { InboxTabs } from '@/components/inbox-tabs'
 import { companyCode, contactCode, rankByGroup } from '@/lib/ids'
 import { canManageTemplates } from '@/lib/permissions'
+import { INITIAL_MESSAGES, lastMessagesByContact, messagePage, serializeMessage } from '@/lib/chat-messages'
 
 export const dynamic = 'force-dynamic'
 
-export default async function InboxPage() {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
   const { data: session } = await auth.getSession()
   if (!session?.user?.email) redirect('/login')
   if (!session.user.emailVerified) redirect(`/verify-email?email=${encodeURIComponent(session.user.email)}`)
@@ -40,10 +41,12 @@ export default async function InboxPage() {
     where: { companyId: dbUser.companyId },
     orderBy: { lastMessageAt: 'desc' },
     include: {
-      messages: { orderBy: { createdAt: 'asc' }, include: { sender: { select: { id: true, name: true, email: true } } } },
       tagLinks: { include: { tag: true } },
     },
   })
+  // Список чатов показывает только последнее сообщение каждого контакта; полная переписка — у открытого чата
+  // (ниже). Раньше сюда грузились ВСЕ сообщения всех контактов при каждом обновлении страницы.
+  const lastByContact = await lastMessagesByContact(dbUser.companyId)
 
   // Открытая (не в won/lost этапе) сделка на контакт — нужна, чтобы пометить
   // диалог "рабочим чатом" прямо из переписки (флаг isWorkingChat на сделке).
@@ -77,6 +80,12 @@ export default async function InboxPage() {
         })
       : contactsRaw
 
+  const chatParam = (await searchParams).chat
+  const selectedId = typeof chatParam === 'string' ? chatParam : null
+  // Открытый чат должен быть среди видимых этому сотруднику (агент не видит чужие диалоги).
+  const selectedVisible = selectedId ? contacts.some((c) => c.id === selectedId) : false
+  const selectedPage = selectedVisible && selectedId ? await messagePage(selectedId, INITIAL_MESSAGES) : null
+
   // Сквозные номера (W-0007-C-0012) — считаются на лету по порядку создания,
   // см. lib/ids.ts. companySeq — ранг компании среди вообще всех компаний
   // на платформе (для этого одна лёгкая COUNT-выборка, не гонять весь список).
@@ -89,7 +98,7 @@ export default async function InboxPage() {
     name: dbUser.company.name,
     code: myCompanyCode,
     contacts: contacts.map((contact) => {
-      const lastMsg = contact.messages.at(-1)
+      const lastMsg = lastByContact.get(contact.id)
       const deal = dealByContact.get(contact.id)
       return {
         id: contact.id,
@@ -107,20 +116,10 @@ export default async function InboxPage() {
         assigneeName: deal?.assignee?.name || deal?.assignee?.email || null,
         pinned: pinnedIds.has(contact.id),
         tags: contact.tagLinks.map((l) => l.tag),
-        messages: contact.messages.map((m) => ({
-          id: m.id,
-          direction: m.direction,
-          body: m.body,
-          type: m.type,
-          status: m.status,
-          error: m.error,
-          mediaId: m.mediaId,
-          mediaMimeType: m.mediaMimeType,
-          mediaFilename: m.mediaFilename,
-          isVoiceNote: m.isVoiceNote,
-          createdAt: m.createdAt.toISOString(),
-          senderName: m.sender?.name || m.sender?.email || null,
-        })),
+        // У открытого чата — его история (последние INITIAL_MESSAGES), у остальных — только последнее сообщение.
+        messages: contact.id === selectedId && selectedPage ? selectedPage.messages : lastMsg ? [serializeMessage(lastMsg)] : [],
+        messagesLoaded: contact.id === selectedId && !!selectedPage,
+        hasOlderMessages: contact.id === selectedId && selectedPage ? selectedPage.hasMore : false,
       }
     }),
   }]

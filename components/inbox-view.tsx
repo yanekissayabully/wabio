@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash } from 'lucide-react'
 import { DealEditor } from '@/components/deal-editor'
@@ -38,6 +38,8 @@ type Contact = {
   lastMessageAt: string | null
   messages: Message[]
   whatsappAccountId: string
+  messagesLoaded?: boolean // сервер прислал историю этого чата (последние ~150); у остальных — только последнее сообщение
+  hasOlderMessages?: boolean
   dealId: string | null
   dealIsWorkingChat: boolean
   chatStatus: string | null
@@ -122,6 +124,16 @@ export function InboxView({
   // Телеграме, где обычные папки и "Все чаты" в одном ряду.
   const [view, setView] = useState<'all' | 'clients' | 'working' | string>('all')
   const [search, setSearch] = useState('')
+  // Поиск по тексту сообщений выполняет сервер (в браузере истории всех чатов больше нет).
+  const [searchHits, setSearchHits] = useState<Set<string> | null>(null)
+  useEffect(() => {
+    const q = search.trim()
+    if (q.length < 2) { setSearchHits(null); return }
+    const timer = setTimeout(() => {
+      fetch(`/api/chats/search?q=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : null)).then((d) => setSearchHits(d ? new Set<string>(d.contactIds) : null)).catch(() => null)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
   const [sortBy, setSortBy] = useState<'recent' | 'name'>('recent')
   const [statusFilter, setStatusFilter] = useState('')
   const [assigneeFilter, setAssigneeFilter] = useState('')
@@ -193,6 +205,7 @@ export function InboxView({
     if (q) {
       list = list.filter((c) => {
         if ((c.name ?? '').toLowerCase().includes(q) || c.waId.includes(q)) return true
+        if (searchHits?.has(c.id)) return true
         return c.messages.some((m) => m.body?.toLowerCase().includes(q))
       })
     }
@@ -204,7 +217,7 @@ export function InboxView({
     // Закреплённые — всегда сверху, вне зависимости от выбранной сортировки.
     list = [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned))
     return list
-  }, [allContacts, view, search, sortBy, statusFilter, assigneeFilter, folders])
+  }, [allContacts, view, search, searchHits, sortBy, statusFilter, assigneeFilter, folders])
 
   // Открытый чат живёт в URL (?chat=id), а не в чистом useState — пользователь
   // явно попросил "нормальную навигацию", не имитацию через перерисовку:
@@ -273,6 +286,66 @@ export function InboxView({
   }, [])
 
   const selected = visibleContacts.find((c) => c.id === selectedId) ?? visibleContacts[0]
+
+  // История чата. Сервер присылает полную переписку (последние ~150 сообщений) только у чата из ?chat=...,
+  // у остальных — последнее сообщение. Если показан чат без истории (например, десктоп открывает первый чат
+  // по умолчанию) или нужны более ранние сообщения — подгружаем отдельным запросом.
+  const [extra, setExtra] = useState<Record<string, { messages: Message[]; hasMore: boolean }>>({})
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const requestedLatest = useRef<Set<string>>(new Set())
+  const listRef = useRef<HTMLDivElement>(null)
+  const stickToBottom = useRef(true)
+  const pendingScroll = useRef<{ prevHeight: number } | null>(null)
+
+  useEffect(() => {
+    if (!selected || selected.messagesLoaded || requestedLatest.current.has(selected.id)) return
+    requestedLatest.current.add(selected.id)
+    const id = selected.id
+    fetch(`/api/chats/${id}/messages`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (d) setExtra((prev) => ({ ...prev, [id]: { messages: d.messages, hasMore: d.hasMore } }))
+    }).catch(() => null)
+  }, [selected?.id, selected?.messagesLoaded])
+
+  const selectedMessages = useMemo<Message[]>(() => {
+    if (!selected) return []
+    const byId = new Map<string, Message>()
+    for (const m of [...(extra[selected.id]?.messages ?? []), ...selected.messages]) byId.set(m.id, m)
+    return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+  }, [selected, extra])
+  const hasOlder = selected ? (extra[selected.id] ? extra[selected.id].hasMore : selected.hasOlderMessages ?? false) : false
+
+  async function loadOlder() {
+    if (!selected || loadingOlder || selectedMessages.length === 0) return
+    const id = selected.id
+    setLoadingOlder(true)
+    const prevHeight = listRef.current?.scrollHeight ?? 0
+    try {
+      const res = await fetch(`/api/chats/${id}/messages?before=${encodeURIComponent(selectedMessages[0].createdAt)}`)
+      if (!res.ok) return
+      const d = await res.json()
+      pendingScroll.current = { prevHeight } // после добавления сообщений сверху сохраняем положение прокрутки
+      setExtra((prev) => ({ ...prev, [id]: { messages: [...d.messages, ...(prev[id]?.messages ?? [])], hasMore: d.hasMore } }))
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
+
+  // Прокрутка: при открытии чата — к последнему сообщению; новые сообщения прокручивают вниз, только если
+  // человек и так внизу (не сбиваем его, если он читает историю); подгрузка сверху не сдвигает экран.
+  useEffect(() => {
+    stickToBottom.current = true
+    requestAnimationFrame(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight })
+  }, [selected?.id])
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    if (pendingScroll.current) {
+      el.scrollTop += el.scrollHeight - pendingScroll.current.prevHeight
+      pendingScroll.current = null
+    } else if (stickToBottom.current) {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [selectedMessages.length])
   const workingCount = allContacts.filter((c) => c.dealIsWorkingChat).length
 
   useEffect(() => {
@@ -284,10 +357,10 @@ export function InboxView({
   // amoCRM, чтобы примечание не терялось где-то отдельно от переписки.
   const timeline = useMemo(() => {
     if (!selected) return []
-    const msgItems = selected.messages.map((m) => ({ kind: 'message' as const, at: m.createdAt, message: m }))
+    const msgItems = selectedMessages.map((m) => ({ kind: 'message' as const, at: m.createdAt, message: m }))
     const noteItems = notes.map((n) => ({ kind: 'note' as const, at: n.createdAt, note: n }))
     return [...msgItems, ...noteItems].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
-  }, [selected, notes])
+  }, [selected, selectedMessages, notes])
 
   async function addNote() {
     if (!selected?.dealId || !noteText.trim()) return
@@ -704,7 +777,16 @@ export function InboxView({
             )}
           </div>
         </div>
-        <div className="flex-1 space-y-3 overflow-y-auto p-5">
+        <div
+          ref={listRef}
+          onScroll={(e) => { const el = e.currentTarget; stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 200 }}
+          className="flex-1 space-y-3 overflow-y-auto p-5"
+        >
+          {hasOlder && (
+            <button onClick={loadOlder} disabled={loadingOlder} className="mx-auto block rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted disabled:opacity-60">
+              {loadingOlder ? t('inbox.loadingOlder') : t('inbox.loadOlder')}
+            </button>
+          )}
           {timeline.length === 0 && <p className="text-sm text-muted-foreground">{t('inbox.noMessages')}</p>}
           {timeline.map((item) => {
             if (item.kind === 'note') {
