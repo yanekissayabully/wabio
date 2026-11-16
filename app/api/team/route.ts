@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import crypto from 'crypto'
 import { db } from '@/lib/db'
+import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { resend, MAIL_FROM } from '@/lib/resend'
 import { CACHE_SHORT_HEADERS } from '@/lib/cache'
@@ -48,6 +49,8 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'forbidden', message: 'Приглашать с ролью «Владелец» может только владелец компании' }, { status: 403 })
   }
   const role = requestedRole
+  const seatsBlocked = await gateLimit(dbUser.companyId, 'seats')
+  if (seatsBlocked) return seatsBlocked
 
   const alreadyMember = await db.user.findUnique({ where: { email } })
   if (alreadyMember) {

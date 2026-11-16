@@ -251,6 +251,19 @@ model Company {
   // меняет его администратор платформы через /admin.
   plan          Plan      @default(TRIAL)
   planUpdatedAt DateTime?
+
+  // Корзина (lib/billing.ts): LEGACY — прежний режим без лимитов (все существующие клиенты), BASKET — пробный период,
+  // затем оплаченные места и подключаемые опции. Лимиты и опции действуют, только пока оплата активна (paidUntil).
+  billingMode BillingMode @default(LEGACY)
+  trialEndsAt DateTime?
+  paidUntil   DateTime?
+  paidSeats   Int         @default(1)
+  addons      String[]    @default([])
+}
+
+enum BillingMode {
+  LEGACY
+  BASKET
 }
 
 // ALWAYS — новая сделка на каждое входящее сообщение, даже если по контакту

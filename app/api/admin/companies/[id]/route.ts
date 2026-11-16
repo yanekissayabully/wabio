@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
+import { isAddonKey } from '@/lib/billing-catalog'
 
 export const runtime = 'nodejs'
 
@@ -15,6 +16,35 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!admin) return Response.json({ error: 'forbidden' }, { status: 403 })
 
   const body = await req.json().catch(() => null)
+  // Корзина (lib/billing.ts): режим, сроки, места и опции — любое из полей можно прислать отдельно.
+  if (body && ('billingMode' in body || 'trialEndsAt' in body || 'paidUntil' in body || 'paidSeats' in body || 'addons' in body)) {
+    const data: Record<string, unknown> = {}
+    if ('billingMode' in body) {
+      if (body.billingMode !== 'LEGACY' && body.billingMode !== 'BASKET') return Response.json({ error: 'invalid_mode' }, { status: 400 })
+      data.billingMode = body.billingMode
+    }
+    for (const key of ['trialEndsAt', 'paidUntil'] as const) {
+      if (!(key in body)) continue
+      if (body[key] === null || body[key] === '') data[key] = null
+      else {
+        const d = new Date(body[key])
+        if (Number.isNaN(d.getTime())) return Response.json({ error: `invalid_${key}` }, { status: 400 })
+        data[key] = d
+      }
+    }
+    if ('paidSeats' in body) {
+      const n = Number(body.paidSeats)
+      if (!Number.isInteger(n) || n < 1 || n > 1000) return Response.json({ error: 'invalid_seats' }, { status: 400 })
+      data.paidSeats = n
+    }
+    if ('addons' in body) {
+      if (!Array.isArray(body.addons) || !body.addons.every(isAddonKey)) return Response.json({ error: 'invalid_addons' }, { status: 400 })
+      data.addons = Array.from(new Set(body.addons))
+    }
+    const updated = await db.company.update({ where: { id }, data })
+    return Response.json({ ok: true, company: updated })
+  }
+
   const plan = String(body?.plan ?? '')
   if (!PLANS.includes(plan)) return Response.json({ error: 'invalid_plan' }, { status: 400 })
 

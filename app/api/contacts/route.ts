@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { normalizeWaId } from '@/lib/phone'
 
@@ -60,6 +61,9 @@ export async function POST(req: NextRequest) {
   if (existing) {
     return Response.json({ ok: true, contact: existing, existed: true })
   }
+
+  const limitBlocked = await gateLimit(dbUser.companyId, 'contacts')
+  if (limitBlocked) return limitBlocked
 
   const contact = await db.contact.create({ data: { companyId: dbUser.companyId, waId, name } })
   return Response.json({ ok: true, contact, existed: false })

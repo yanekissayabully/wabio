@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { colorForIndex, MAX_TAGS_PER_ENTITY } from '@/lib/tags'
 import { normalizeWaId } from '@/lib/phone'
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest) {
   const tagName: string = String(body?.tagName ?? '').trim()
   const updateExisting = !!body?.updateExisting
   if (rows.length === 0) return Response.json({ error: 'no_rows' }, { status: 400 })
+  const limitBlocked = await gateLimit(companyId, 'contacts', rows.length)
+  if (limitBlocked) return limitBlocked
 
   const waIdCol = Object.entries(mapping).find(([, v]) => v === 'waId')?.[0]
   if (waIdCol === undefined) return Response.json({ error: 'no_phone_column', message: 'Сопоставьте хотя бы одну колонку с полем "Телефон"' }, { status: 400 })

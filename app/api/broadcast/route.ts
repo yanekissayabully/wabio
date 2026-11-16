@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateAddon } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { markWaitingClient } from '@/lib/chat-status'
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.email) return Response.json({ error: 'unauthorized' }, { status: 401 })
   const dbUser = await db.user.findUnique({ where: { email: session.user.email } })
   if (!dbUser) return Response.json({ error: 'unauthorized' }, { status: 401 })
+  const addonBlocked = await gateAddon(dbUser.companyId, 'broadcasts')
+  if (addonBlocked) return addonBlocked
 
   const body = await req.json().catch(() => null)
   const templateId = String(body?.templateId ?? '')

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateAddon } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 
 export const runtime = 'nodejs'
@@ -17,6 +18,8 @@ export async function GET(req: NextRequest) {
   const dbUser = await db.user.findUnique({ where: { email: session.user.email } })
   if (!dbUser) return Response.json({ error: 'unauthorized' }, { status: 401 })
   if (dbUser.role !== 'OWNER' && dbUser.role !== 'ADMIN') return Response.json({ error: 'forbidden' }, { status: 403 })
+  const addonBlocked = await gateAddon(dbUser.companyId, 'activityLog')
+  if (addonBlocked) return addonBlocked
 
   const cursor = req.nextUrl.searchParams.get('cursor')
   const model = req.nextUrl.searchParams.get('model')

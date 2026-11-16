@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateAddon } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import type { AutomationTriggerType } from '@prisma/client'
 import { validateFlowNodes } from '@/lib/flow-validation'
@@ -35,6 +36,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const dbUser = await requireAdmin()
   if (!dbUser) return Response.json({ error: 'forbidden', message: 'Только владелец или админ может создавать ботов' }, { status: 403 })
+  const addonBlocked = await gateAddon(dbUser.companyId, 'bots')
+  if (addonBlocked) return addonBlocked
 
   const body = await req.json().catch(() => null)
   const name = String(body?.name ?? '').trim()

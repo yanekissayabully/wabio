@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateAddon } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 
 export const runtime = 'nodejs'
@@ -30,6 +31,8 @@ export async function PATCH(req: NextRequest) {
   if (dbUser.role !== 'OWNER' && dbUser.role !== 'ADMIN') {
     return Response.json({ error: 'forbidden', message: 'Настраивать распределение могут только владелец или администратор' }, { status: 403 })
   }
+  const addonBlocked = await gateAddon(dbUser.companyId, 'distribution')
+  if (addonBlocked) return addonBlocked
 
   const body = await req.json().catch(() => null)
   const fields = ['enabled', 'useSchedule', 'useWorkload', 'useEfficiency', 'workloadWeight', 'efficiencyWeight'] as const

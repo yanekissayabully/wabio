@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateAddon } from '@/lib/billing'
 import { requireCompanyAdmin } from '@/lib/capi-admin'
 import { CAPI_EVENTS, isCapiEvent } from '@/lib/capi'
 
@@ -50,6 +51,8 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const user = await requireCompanyAdmin()
   if (!user) return Response.json({ error: 'forbidden' }, { status: 403 })
+  const addonBlocked = await gateAddon(user.companyId, 'ads')
+  if (addonBlocked) return addonBlocked
   const body = await req.json().catch(() => null)
   if (!body) return Response.json({ error: 'invalid_body' }, { status: 400 })
 

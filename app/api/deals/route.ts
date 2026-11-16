@@ -1,5 +1,6 @@
 import { NextRequest, after } from 'next/server'
 import { db } from '@/lib/db'
+import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { dealCode, rankByGroup } from '@/lib/ids'
 import { dispatchStageEvent } from '@/lib/capi'
@@ -77,6 +78,9 @@ export async function POST(req: NextRequest) {
   if (!contact || contact.companyId !== dbUser.companyId) {
     return Response.json({ error: 'forbidden' }, { status: 403 })
   }
+
+  const limitBlocked = await gateLimit(dbUser.companyId, 'openDeals')
+  if (limitBlocked) return limitBlocked
 
   // Этап — можно указать явно (например, сразу завести в "Предзаказ"), по
   // умолчанию — первый этап воронки.

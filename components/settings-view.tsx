@@ -2,7 +2,7 @@
 
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { User, Users, Plug, Zap, Megaphone, BarChart3, Database } from 'lucide-react'
+import { User, Users, Plug, Zap, Megaphone, BarChart3, Database, CreditCard } from 'lucide-react'
 import { TeamPanel } from '@/components/team-panel'
 import { SchedulePanel } from '@/components/schedule-panel'
 import { DistributionSettings } from '@/components/distribution-settings'
@@ -18,11 +18,12 @@ import { AutomationsPanel } from '@/components/automations-panel'
 import { FlowsPanel } from '@/components/flows-panel'
 import { AnalyticsPanel } from '@/components/analytics-panel'
 import { ActivityLogView } from '@/components/activity-log-view'
+import { AddonGate, BillingPanel } from '@/components/billing-panel'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { SignOutButton } from '@/components/sign-out-button'
 import { useLocale } from '@/lib/i18n/context'
 
-type SectionKey = 'account' | 'team' | 'channels' | 'automation' | 'ads' | 'analytics' | 'data'
+type SectionKey = 'account' | 'team' | 'channels' | 'automation' | 'ads' | 'analytics' | 'billing' | 'data'
 
 type Props = {
   companyName: string
@@ -110,13 +111,14 @@ export function SettingsView(p: Props) {
       content: (
         <>
           <DealAutoCreatePanel />
-          <AutomationsPanel />
-          <FlowsPanel />
+          <AddonGate addon="automation"><AutomationsPanel /></AddonGate>
+          <AddonGate addon="bots"><FlowsPanel /></AddonGate>
         </>
       ),
     },
-    { key: 'ads', label: t('settings.section.ads'), Icon: Megaphone, adminOnly: true, content: <CapiPanel /> },
-    { key: 'analytics', label: t('settings.section.analytics'), Icon: BarChart3, adminOnly: true, content: <AnalyticsPanel /> },
+    { key: 'ads', label: t('settings.section.ads'), Icon: Megaphone, adminOnly: true, content: <AddonGate addon="ads"><CapiPanel /></AddonGate> },
+    { key: 'analytics', label: t('settings.section.analytics'), Icon: BarChart3, adminOnly: true, content: <AddonGate addon="analytics"><AnalyticsPanel /></AddonGate> },
+    { key: 'billing', label: t('settings.section.billing'), Icon: CreditCard, adminOnly: true, content: <BillingPanel /> },
     {
       key: 'data',
       label: t('settings.section.data'),
@@ -125,7 +127,7 @@ export function SettingsView(p: Props) {
       content: (
         <>
           <ImportExportPanel />
-          <ActivityLogView scope="company" />
+          <AddonGate addon="activityLog"><ActivityLogView scope="company" /></AddonGate>
         </>
       ),
     },

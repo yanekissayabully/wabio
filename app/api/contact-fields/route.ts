@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { CACHE_SHORT_HEADERS } from '@/lib/cache'
 
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest) {
   const options = Array.isArray(body?.options) ? body.options.filter((o: unknown) => typeof o === 'string' && o.trim()) : []
   const description = typeof body?.description === 'string' ? body.description.trim() || null : null
   if (!name) return Response.json({ error: 'invalid_name' }, { status: 400 })
+  const limitBlocked = await gateLimit(dbUser.companyId, 'customFields')
+  if (limitBlocked) return limitBlocked
 
   let groupId: string | null = null
   if (typeof body?.groupId === 'string' && body.groupId) {
