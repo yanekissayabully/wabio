@@ -12,6 +12,7 @@ import type { Locale } from '@/lib/i18n/translations'
 import { QuickRepliesPicker, type QuickReplyPick, type TemplateT } from '@/components/quick-replies-picker'
 import { TemplateVariablesForm } from '@/components/template-variables-form'
 import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
+import { MAX_UPLOAD_BYTES, compressImage } from '@/lib/client-image'
 
 type Message = {
   id: string
@@ -486,17 +487,31 @@ export function InboxView({
     }
   }
 
-  async function sendFile(file: File | Blob, isVoiceNote = false) {
+  async function sendFile(rawFile: File | Blob, isVoiceNote = false) {
     if (!selected) return
     setSending(true)
     setError('')
     try {
+      // Фото сжимаем в браузере: тело запроса к серверу ограничено, а телефонные снимки тяжелее.
+      const file = !isVoiceNote && rawFile instanceof File ? await compressImage(rawFile) : rawFile
+      if (file.size > MAX_UPLOAD_BYTES) {
+        setError(t('inbox.fileTooBig'))
+        return
+      }
       const form = new FormData()
-      form.append('whatsappAccountId', selected.whatsappAccountId)
-      form.append('to', selected.waId)
-      form.append('file', file, isVoiceNote ? `voice-message.${extFromMime(file.type)}` : (file as File).name)
+      const filename = isVoiceNote ? `voice-message.${extFromMime(file.type)}` : (file as File).name
+      let endpoint = '/api/whatsapp/send-media'
+      if (selected.channel === 'WHATSAPP') {
+        form.append('whatsappAccountId', selected.whatsappAccountId)
+        form.append('to', selected.waId)
+      } else {
+        // Telegram и Instagram — свои маршруты (другие API); контакт указываем по id.
+        endpoint = selected.channel === 'TELEGRAM' ? '/api/telegram/send-media' : '/api/instagram/send-media'
+        form.append('contactId', selected.id)
+      }
+      form.append('file', file, filename)
       if (isVoiceNote) form.append('isVoiceNote', '1')
-      const res = await fetch('/api/whatsapp/send-media', { method: 'POST', body: form })
+      const res = await fetch(endpoint, { method: 'POST', body: form })
       const json = await res.json()
       if (!res.ok || !json.ok) {
         setError(json.details?.error?.message || json.message || json.error || t('inbox.sendFileFailed'))
@@ -896,20 +911,20 @@ export function InboxView({
             <div className="flex h-11 items-center gap-2 rounded-xl border border-border bg-muted px-4 text-sm text-muted-foreground">{t('inbox.encoding')}</div>
           ) : (
             <div className="flex gap-2">
-              {/* Файлы, голосовые и шаблоны — только для WhatsApp (в Instagram пока только текст) */}
-              {selected.channel === 'WHATSAPP' && (
-                <>
-              <input ref={fileInputRef} type="file" className="hidden" onChange={(e) => e.target.files?.[0] && sendFile(e.target.files[0])} />
+              {/* Файлы — во всех каналах; голосовые — WhatsApp и Telegram (Instagram не принимает mp3); шаблоны — только WhatsApp */}
+              <input ref={fileInputRef} type="file" accept={selected.channel === 'INSTAGRAM' ? 'image/jpeg,image/png,image/heic,video/mp4,video/quicktime,video/webm,audio/aac,audio/mp4,audio/x-m4a,audio/wav,application/pdf' : undefined} className="hidden" onChange={(e) => e.target.files?.[0] && sendFile(e.target.files[0])} />
               <button onClick={() => fileInputRef.current?.click()} disabled={sending} title={t('inbox.attachFile')} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted disabled:opacity-50">
                 <Paperclip className="size-4" />
               </button>
+              {(selected.channel === 'WHATSAPP' || selected.channel === 'TELEGRAM') && (
               <button onClick={startRecording} disabled={sending} title={t('inbox.recordVoice')} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted disabled:opacity-50">
                 <Mic className="size-4" />
               </button>
+              )}
+              {selected.channel === 'WHATSAPP' && (
               <button onClick={() => setQuickOpen((v) => !v)} disabled={sending} title={t('quickReplies.button')} className={`grid size-11 shrink-0 place-items-center rounded-xl border transition disabled:opacity-50 ${quickOpen ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                 <SquareSlash className="size-4" />
               </button>
-                </>
               )}
               <textarea
                 value={draft}

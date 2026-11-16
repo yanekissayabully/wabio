@@ -165,3 +165,40 @@ export function parseBusinessConnection(update: any): TgConnection | null {
     isEnabled: c.is_enabled !== false,
   }
 }
+
+export type TgMediaKind = 'image' | 'video' | 'audio' | 'voice' | 'document'
+const MEDIA_METHOD: Record<TgMediaKind, { method: string; field: string }> = {
+  image: { method: 'sendPhoto', field: 'photo' },
+  video: { method: 'sendVideo', field: 'video' },
+  audio: { method: 'sendAudio', field: 'audio' },
+  voice: { method: 'sendVoice', field: 'voice' },
+  document: { method: 'sendDocument', field: 'document' },
+}
+
+// Отправка файла: Telegram принимает загрузку формой (multipart). file_id из ответа сохраняем, чтобы
+// показывать это вложение в чате (через getFile), как и входящие.
+export async function sendMedia(
+  token: string,
+  chatId: string,
+  kind: TgMediaKind,
+  file: Blob,
+  filename: string,
+  opts: { caption?: string; businessConnectionId?: string | null } = {},
+): Promise<Result<{ messageId: string; fileId: string | null }>> {
+  const { method, field } = MEDIA_METHOD[kind]
+  const form = new FormData()
+  form.append('chat_id', chatId)
+  form.append(field, file, filename)
+  if (opts.caption) form.append('caption', opts.caption.slice(0, 1024))
+  if (opts.businessConnectionId) form.append('business_connection_id', opts.businessConnectionId)
+  try {
+    const res = await fetch(`${API}/bot${token}/${method}`, { method: 'POST', body: form, signal: AbortSignal.timeout(60000) })
+    const j = await res.json().catch(() => null)
+    if (!j?.ok) return { ok: false, error: j?.description || `HTTP ${res.status}` }
+    const r = j.result
+    const fileId = (Array.isArray(r.photo) ? r.photo[r.photo.length - 1]?.file_id : null) ?? r.video?.file_id ?? r.voice?.file_id ?? r.audio?.file_id ?? r.document?.file_id ?? null
+    return { ok: true, messageId: String(r.message_id), fileId }
+  } catch (e) {
+    return { ok: false, error: `Нет ответа от Telegram: ${String(e)}` }
+  }
+}

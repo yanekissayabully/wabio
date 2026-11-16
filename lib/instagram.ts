@@ -152,6 +152,31 @@ export async function sendInstagramText(account: SendAccount, igsid: string, tex
   return { ok: true, mid: j?.message_id ? String(j.message_id) : undefined }
 }
 
+// Что Instagram принимает во вложениях (по документации Meta) и лимиты по размеру.
+export const IG_MEDIA_RULES = {
+  image: { mimes: ['image/jpeg', 'image/png'], maxBytes: 8 * 1024 * 1024 },
+  video: { mimes: ['video/mp4', 'video/ogg', 'video/x-msvideo', 'video/quicktime', 'video/webm'], maxBytes: 25 * 1024 * 1024 },
+  audio: { mimes: ['audio/aac', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/wav', 'audio/x-wav', 'audio/vnd.wave'], maxBytes: 25 * 1024 * 1024 },
+  file: { mimes: ['application/pdf'], maxBytes: 25 * 1024 * 1024 },
+} as const
+export type IgMediaKind = keyof typeof IG_MEDIA_RULES
+
+// Instagram берёт файл по публичной ссылке (загрузки байтами в этом API нет), поэтому файл перед
+// отправкой кладётся в хранилище (Vercel Blob) — см. /api/instagram/send-media.
+export async function sendInstagramMedia(account: SendAccount, igsid: string, kind: IgMediaKind, url: string): Promise<Result<{ mid: string | undefined }>> {
+  // Для картинок в документации массив attachments, для остальных — одиночный attachment.
+  const message = kind === 'image' ? { attachments: [{ type: 'image', payload: { url } }] } : { attachment: { type: kind, payload: { url } } }
+  const res = await fetch(`${GRAPH_HOST}/${VERSION}/${account.igUserId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${account.accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ recipient: { id: igsid }, message }),
+    signal: AbortSignal.timeout(30000),
+  })
+  const j = await json(res)
+  if (!res.ok) return { ok: false, error: errText(j, res) }
+  return { ok: true, mid: j?.message_id ? String(j.message_id) : undefined }
+}
+
 // Имя и username собеседника. В документации этого запроса для Instagram Login
 // не нашли — пробуем, и при любой неудаче работаем без имени (покажем "Instagram").
 export async function fetchProfile(token: string, igsid: string): Promise<{ name: string | null; username: string | null }> {
