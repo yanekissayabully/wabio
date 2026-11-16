@@ -7,7 +7,7 @@ import { MessageCircle } from 'lucide-react'
 import { Shell } from '@/components/site'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useLocale } from '@/lib/i18n/context'
-import { signInWithEmail } from './actions'
+import { signInDemo, signInWithEmail } from './actions'
 
 export default function LoginPage() {
   return <Suspense><LoginForm /></Suspense>
@@ -15,6 +15,7 @@ export default function LoginPage() {
 
 function LoginForm() {
   const [state, formAction, isPending] = useActionState(signInWithEmail, null)
+  const [demoState, demoAction, demoPending] = useActionState(signInDemo, null)
   const { t } = useLocale()
   // ?accountReady=1 — редирект из /signup, когда email уже был подтверждён
   // Neon Auth раньше (см. app/signup/actions.ts): подтверждать нечего, код
@@ -43,6 +44,12 @@ function LoginForm() {
           <div className="mt-5 text-center text-sm text-muted-foreground">
             {t('auth.login.noAccount')} <Link className="font-semibold text-primary" href="/signup">{t('auth.login.signupLink')}</Link>
           </div>
+          <form action={demoAction} className="mt-5 border-t border-border pt-5 text-center">
+            <button type="submit" disabled={demoPending} className="h-11 w-full rounded-xl border border-border text-sm font-semibold transition hover:bg-muted active:scale-[0.98] disabled:opacity-50">
+              {demoPending ? t('auth.login.submitting') : t('auth.login.demo')}
+            </button>
+            <p className="mt-2 text-xs text-muted-foreground">{demoState?.error ? (demoState.error === 'RATE_LIMITED' ? t('auth.rateLimited') : t('auth.login.demoUnavailable')) : t('auth.login.demoHint')}</p>
+          </form>
         </div>
       </main>
     </Shell>

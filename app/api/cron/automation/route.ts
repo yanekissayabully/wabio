@@ -5,6 +5,7 @@ import { runAllNoReplyFlows } from '@/lib/flows-engine'
 import { purgeDueAccounts } from '@/lib/account-deletion'
 import { refreshExpiringTokens } from '@/lib/instagram'
 import { refreshWhatsAppTokens } from '@/lib/whatsapp-tokens'
+import { demoCredentials, resetDemo } from '@/lib/demo'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const [paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens] = await Promise.all([
+  const [paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, demo] = await Promise.all([
     runPaymentChecks(),
     runNpsRequests(),
     runReengagement(),
@@ -34,7 +35,14 @@ export async function GET(req: NextRequest) {
       console.error('refreshWhatsAppTokens failed:', e)
       return { error: String(e) }
     }),
+    // публичное демо раз в сутки возвращается к исходным данным
+    demoCredentials()
+      ? resetDemo().catch((e) => {
+          console.error('resetDemo failed:', e)
+          return { error: String(e) }
+        })
+      : Promise.resolve(null),
   ])
 
-  return Response.json({ ok: true, paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, ranAt: new Date().toISOString() })
+  return Response.json({ ok: true, paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, demo, ranAt: new Date().toISOString() })
 }

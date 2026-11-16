@@ -3,6 +3,7 @@
 import { auth } from '@/lib/auth/server'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { redirect } from 'next/navigation'
+import { demoCredentials } from '@/lib/demo'
 
 export async function signInWithEmail(_prevState: { error?: string } | null, formData: FormData) {
   const ip = await getClientIp()
@@ -20,5 +21,17 @@ export async function signInWithEmail(_prevState: { error?: string } | null, for
     return { error: error.message || 'GENERIC_LOGIN_ERROR' }
   }
 
+  redirect('/inbox')
+}
+
+// «Посмотреть демо»: вход в публичную демо-компанию без регистрации (lib/demo.ts).
+export async function signInDemo(_prevState: { error?: string } | null) {
+  const ip = await getClientIp()
+  const allowed = await checkRateLimit(`demo:${ip}`, 20, 15 * 60 * 1000)
+  if (!allowed) return { error: 'RATE_LIMITED' }
+  const creds = demoCredentials()
+  if (!creds) return { error: 'DEMO_UNAVAILABLE' }
+  const { error } = await auth.signIn.email(creds)
+  if (error) return { error: 'DEMO_UNAVAILABLE' }
   redirect('/inbox')
 }
