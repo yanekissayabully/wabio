@@ -12,7 +12,7 @@ export const runtime = 'nodejs'
 // GET: проверка владения адресом при настройке вебхука в кабинете Meta.
 export async function GET(req: NextRequest) {
   const q = new URL(req.url).searchParams
-  if (q.get('hub.mode') === 'subscribe' && q.get('hub.verify_token') === process.env.WABIO_VERIFY_TOKEN) {
+  if (q.get('hub.mode') === 'subscribe' && [process.env.INSTAGRAM_VERIFY_TOKEN, process.env.WABIO_VERIFY_TOKEN].some((t) => !!t && q.get('hub.verify_token') === t)) {
     return new Response(q.get('hub.challenge') ?? '', { status: 200 })
   }
   return new Response('Forbidden', { status: 403 })
