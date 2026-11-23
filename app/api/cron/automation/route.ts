@@ -6,6 +6,7 @@ import { purgeDueAccounts } from '@/lib/account-deletion'
 import { refreshExpiringTokens } from '@/lib/instagram'
 import { refreshWhatsAppTokens } from '@/lib/whatsapp-tokens'
 import { demoCredentials, resetDemo } from '@/lib/demo'
+import { db } from '@/lib/db'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const [paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, demo] = await Promise.all([
+  const [paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, demo, purgedWebhookEvents] = await Promise.all([
     runPaymentChecks(),
     runNpsRequests(),
     runReengagement(),
@@ -42,7 +43,15 @@ export async function GET(req: NextRequest) {
           return { error: String(e) }
         })
       : Promise.resolve(null),
+    // сырой журнал вебхуков Meta хранится 30 дней: дальше он только занимает место в базе
+    db.webhookEvent
+      .deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 30 * 86_400_000) } } })
+      .then((r) => r.count)
+      .catch((e) => {
+        console.error('purge webhook events failed:', e)
+        return { error: String(e) }
+      }),
   ])
 
-  return Response.json({ ok: true, paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, demo, ranAt: new Date().toISOString() })
+  return Response.json({ ok: true, paymentChecks, npsRequests, reengagement, autoClosed, noReplyAutomations, noReplyFlows, purgedAccounts, instagramTokens, whatsappTokens, demo, purgedWebhookEvents, ranAt: new Date().toISOString() })
 }
