@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash } from 'lucide-react'
+import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature } from 'lucide-react'
 import { DealEditor } from '@/components/deal-editor'
 import { ContactEditor } from '@/components/contact-editor'
 import { TagT } from '@/components/tag-picker'
@@ -14,6 +14,7 @@ import { TemplateVariablesForm } from '@/components/template-variables-form'
 import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
 import { MAX_UPLOAD_BYTES, compressImage } from '@/lib/client-image'
 import { AiDraftButton, AiSummaryBar, VoiceTranscript } from '@/components/ai-chat-tools'
+import { DocumentsModal } from '@/components/documents-modal'
 
 type Message = {
   id: string
@@ -242,6 +243,7 @@ export function InboxView({
   }
 
   const [draft, setDraft] = useState('')
+  const [docsOpen, setDocsOpen] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   // Пикер "/шаблон" — открывается кнопкой или набором "/" в начале поля
@@ -757,6 +759,13 @@ export function InboxView({
               <StickyNote className="size-3.5" />
               {t('inbox.note')}
             </button>
+            <button
+              onClick={() => setDocsOpen(true)}
+              className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-muted"
+            >
+              <FileSignature className="size-3.5" />
+              Документ
+            </button>
           </div>
           <div className="relative shrink-0 lg:hidden">
             <button onClick={() => setMoreMenuOpen((v) => !v)} className="grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted">
@@ -788,6 +797,13 @@ export function InboxView({
                   >
                     <StickyNote className="size-4 text-muted-foreground" />
                     {t('inbox.note')}
+                  </button>
+                  <button
+                    onClick={() => { setDocsOpen(true); setMoreMenuOpen(false) }}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium transition hover:bg-muted"
+                  >
+                    <FileSignature className="size-4 text-muted-foreground" />
+                    Документ
                   </button>
                 </div>
               </>
@@ -1151,6 +1167,9 @@ export function InboxView({
         </div>
       </div>
 
+      {docsOpen && selected && (
+        <DocumentsModal contactId={selected.id} contactName={selected.name ?? ''} onClose={() => setDocsOpen(false)} onInsert={(text) => setDraft(text)} />
+      )}
       {cardOpen && selected?.dealId && (
         <DealEditor dealId={selected.dealId} canDelete={isAdmin} onClose={() => setCardOpen(false)} onChanged={() => router.refresh()} />
       )}

@@ -7,6 +7,7 @@ import { evaluateMessageTriggers } from '@/lib/automations-engine'
 import { evaluateFlowMessage } from '@/lib/flows-engine'
 import { markWaitingClient } from '@/lib/chat-status'
 import { dispatchStageEvent, referralData } from '@/lib/capi'
+import { signByMessage } from '@/lib/documents'
 
 export const runtime = 'nodejs'
 
@@ -219,6 +220,11 @@ async function processMessages(value: any) {
     // сообщение от контакта / вне рабочих часов. Считаем контакт новым, если
     // это его первое входящее сообщение вообще — надёжнее, чем сверяться с
     // upsert (contact мог быть создан секунду назад тем же запросом).
+    // Подпись документа фразой с кодом (lib/documents.ts) — до автоматизаций; ошибка не ломает приём сообщения.
+    await signByMessage({ companyId: account.companyId, contactId: contact.id, body: message.body, messageId: message.id, channel: 'WhatsApp', peer: `+${waId}` }).catch((e) =>
+      console.error('signByMessage failed:', e),
+    )
+
     const inboundCount = await db.message.count({ where: { contactId: contact.id, direction: 'INBOUND' } })
     const triggerCtx = {
       companyId: account.companyId,

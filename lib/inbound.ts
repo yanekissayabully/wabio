@@ -1,4 +1,5 @@
 import { after } from 'next/server'
+import { signByMessage } from '@/lib/documents'
 import { db } from '@/lib/db'
 import { notifyInboundMessage } from '@/lib/push'
 import { pickAssignee } from '@/lib/distribution'
@@ -9,11 +10,16 @@ import { pickAssignee } from '@/lib/distribution'
 export async function afterInboundMessage(opts: {
   companyId: string
   contact: { id: string; name: string | null; username: string | null }
-  message: { type: string; body: string | null }
+  message: { id: string; type: string; body: string | null }
   peerId: string // id собеседника в канале (для подписи, когда нет имени)
   source: 'Instagram' | 'Telegram'
 }) {
   const { companyId, contact, source } = opts
+
+  // Подпись документа фразой с кодом из чата клиента (lib/documents.ts). Ошибка не должна ломать приём вебхука.
+  await signByMessage({ companyId, contactId: contact.id, body: opts.message.body, messageId: opts.message.id, channel: source, peer: contact.username ? `@${contact.username}` : opts.peerId }).catch((e) =>
+    console.error('signByMessage failed:', e),
+  )
   const label = contact.name || (contact.username ? `@${contact.username}` : source)
 
   // Пуш в мобильное приложение. Ошибка не должна ломать приём вебхука.

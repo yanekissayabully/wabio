@@ -95,7 +95,7 @@ async function processEvent(ev: IgInbound) {
   await afterInboundMessage({
     companyId: account.companyId,
     contact: { id: contact.id, name: contact.name, username: contact.username },
-    message: { type: message.type, body: message.body },
+    message: { id: message.id, type: message.type, body: message.body },
     peerId: ev.peerId,
     source: 'Instagram',
   })

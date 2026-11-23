@@ -239,6 +239,8 @@ model Company {
   aiSettings            AiSettings?
   aiUsage               AiUsage[]
   conversationScores    ConversationScore[]
+  requisites            CompanyRequisites?
+  documents             Document[]
   capiEvents            CapiEvent[]
   snippets              Snippet[]
   broadcasts            Broadcast[]
@@ -621,6 +623,7 @@ model Deal {
   tasks        Task[]
   tagLinks     DealTag[]
   notes        DealNote[]
+  documents    Document[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1187,4 +1190,74 @@ model ConversationScore {
 
   @@unique([contactId, day])
   @@index([companyId, day])
+}
+
+// Документы для клиентов (lib/documents.ts): КП, счёт, договор, акт. Реквизиты компании — для шапки и подписей.
+model CompanyRequisites {
+  companyId     String   @id
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  legalName     String   @default("") // ТОО «...» / ИП ...
+  bin           String   @default("") // БИН / ИИН
+  address       String   @default("")
+  bankName      String   @default("")
+  iik           String   @default("") // ИИК (IBAN KZ…)
+  bik           String   @default("")
+  kbe           String   @default("17")
+  director      String   @default("") // ФИО подписанта
+  directorTitle String   @default("Директор")
+  phone         String   @default("")
+  email         String   @default("")
+  vatPayer      Boolean  @default(false)
+  vatRate       Int      @default(16)
+  contractTerms String   @default("") // условия договора; пусто — стандартный каркас
+  updatedAt     DateTime @updatedAt
+}
+
+enum DocumentType {
+  QUOTE // коммерческое предложение
+  INVOICE // счёт на оплату
+  CONTRACT // договор
+  ACT // акт выполненных работ
+}
+
+enum DocumentStatus {
+  DRAFT
+  SENT
+  SIGNED
+  CANCELLED
+}
+
+// Документ клиенту. Реквизиты и условия сохраняются снимком на момент создания — правки в настройках не меняют
+// уже выданные документы. Подпись: клиент присылает в свой чат фразу с signCode, вебхук отмечает SIGNED и
+// сохраняет доказательство (канал, собеседник, ID сообщения, время) в signProof.
+model Document {
+  id            String         @id @default(cuid())
+  companyId     String
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId        String?
+  deal          Deal?          @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  contactId     String?
+  type          DocumentType
+  number        Int
+  clientName    String         @default("")
+  clientBin     String         @default("")
+  clientAddress String         @default("")
+  items         Json // [{ name, qty, unit, price }]
+  total         Int // тенге
+  vatAmount     Int            @default(0) // в т.ч. НДС
+  note          String         @default("") // для КП: что сделаем, сроки, условия
+  requisites    Json // снимок CompanyRequisites
+  terms         String         @default("") // снимок условий договора
+  status        DocumentStatus @default(DRAFT)
+  token         String         @unique // публичная ссылка /d/<token>
+  signCode      String?        @unique
+  signedAt      DateTime?
+  signProof     Json?
+  createdById   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([companyId, type, number])
+  @@index([dealId])
+  @@index([contactId])
 }

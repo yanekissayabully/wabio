@@ -92,7 +92,7 @@ async function processMessage(account: { id: string; companyId: string; botId: s
   await afterInboundMessage({
     companyId: account.companyId,
     contact: { id: contact.id, name: contact.name, username: contact.username },
-    message: { type: message.type, body: message.body },
+    message: { id: message.id, type: message.type, body: message.body },
     peerId: m.chatId,
     source: 'Telegram',
   })
