@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ListTodo, Send as SendIcon, MessageCircle, IdCard, Settings as SettingsIcon } from 'lucide-react'
 import { InboxView } from '@/components/inbox-view'
 import { SettingsView } from '@/components/settings-view'
@@ -9,12 +9,13 @@ import { DealsBoard } from '@/components/deals-board'
 import { TemplatesPanel } from '@/components/templates-panel'
 import { SnippetsPanel } from '@/components/snippets-panel'
 import { TasksPanel } from '@/components/tasks-panel'
+import { TodayView } from '@/components/today-view'
 import { NotificationCenter } from '@/components/notification-center'
 import { SupportWidget } from '@/components/support-widget'
 import { InboxHeader } from '@/components/inbox-header'
 import { useLocale } from '@/lib/i18n/context'
 
-type Tab = 'chats' | 'deals' | 'tasks' | 'templates' | 'settings'
+type Tab = 'today' | 'chats' | 'deals' | 'tasks' | 'templates' | 'settings'
 
 export function InboxTabs({
   companyName, companyCode, email, companies, canInvite, whatsappAccounts, instagramAccounts, telegramAccounts, telegramConnections, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
@@ -29,8 +30,15 @@ export function InboxTabs({
   folders: { id: string; name: string; order: number; contactIds: string[] }[]
 }) {
   // ?tab=settings — например, возврат из Instagram после подключения.
-  const initialTab = useSearchParams().get('tab') === 'settings' ? 'settings' : 'chats'
+  const tabParam = useSearchParams().get('tab')
+  const initialTab: Tab = tabParam === 'settings' ? 'settings' : tabParam === 'today' ? 'today' : 'chats'
   const [tab, setTab] = useState<Tab>(initialTab)
+  const router = useRouter()
+  // Из «Сегодня» — сразу в нужный чат (открытый чат живёт в ?chat=id, см. inbox-view.tsx).
+  const openChat = (contactId: string) => {
+    setTab('chats')
+    router.push(`/inbox?chat=${contactId}`, { scroll: false })
+  }
   const isOwner = userRole === 'OWNER'
   const { t } = useLocale()
   // Открытый чат живёт в ?chat=id (см. inbox-view.tsx) — читаем тот же
@@ -44,6 +52,7 @@ export function InboxTabs({
   // Десктопный хедер переключает только эти три — Задачи/Шаблоны там живут
   // в сворачиваемой полоске у переписки (см. ниже), не как отдельные вкладки.
   const DESKTOP_TABS = [
+    ['today', t('app.tabs.today')],
     ['chats', t('app.tabs.chats')],
     ['deals', t('app.tabs.deals')],
     ['settings', t('app.tabs.settings')],
@@ -147,8 +156,16 @@ export function InboxTabs({
         {/* Задачи и Шаблоны как отдельные полноэкранные вкладки — только
             на мобильном (в нижней панели). На десктопе до них не добраться
             через tab — там своя сворачиваемая полоска у переписки. */}
+        {/* «Сегодня»: на десктопе — своя вкладка; на телефоне — вверху вкладки «Задачи» (нижняя панель и так полна). */}
+        {tab === 'today' && (
+          <div className="p-5 md:p-10">
+            <TodayView onOpenChat={openChat} />
+          </div>
+        )}
+
         {tab === 'tasks' && (
-          <div className="p-5 md:p-10 lg:hidden">
+          <div className="flex flex-col gap-5 p-5 md:p-10 lg:hidden">
+            <TodayView onOpenChat={openChat} />
             <TasksPanel mineOnly currentUserId={userId} canDelete={isAdmin} />
           </div>
         )}
