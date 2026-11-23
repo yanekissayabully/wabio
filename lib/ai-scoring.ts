@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import type { Prisma } from '@prisma/client'
 import { AiError, TEXT_MODEL, guard, record, textCost } from '@/lib/ai'
 
 // Ежедневная AI-оценка диалогов: ночью (cron) берём вчерашние переписки, где менеджер отвечал клиенту, и оцениваем
@@ -76,8 +77,9 @@ async function scoreConversation(companyId: string, contactId: string, day: stri
   })
 }
 
-// Оценить вчерашние диалоги одной компании. Уже оценённые за этот день пропускаются (повторный запуск безопасен).
-export async function scoreCompanyDay(companyId: string, day: string) {
+// Оценить диалоги одной компании за день. Уже оценённые пропускаются (повторный запуск безопасен);
+// с rescoreStale — переоцениваются те, где после оценки менеджер ещё писал (для сегодняшнего дня по кнопке).
+export async function scoreCompanyDay(companyId: string, day: string, opts: { rescoreStale?: boolean } = {}) {
   let ctx
   try {
     ctx = await guard(companyId)
@@ -91,11 +93,18 @@ export async function scoreCompanyDay(companyId: string, day: string) {
     by: ['contactId'],
     where: { companyId, direction: 'OUTBOUND', senderId: { not: null }, createdAt: { gte: from, lt: to } },
     _count: { _all: true },
+    _max: { createdAt: true },
     orderBy: { _count: { contactId: 'desc' } },
     take: MAX_PER_COMPANY,
   })
-  const done = new Set((await db.conversationScore.findMany({ where: { companyId, day }, select: { contactId: true } })).map((s) => s.contactId))
-  const queue = active.map((a) => a.contactId).filter((id) => !done.has(id))
+  const done = new Map((await db.conversationScore.findMany({ where: { companyId, day }, select: { contactId: true, updatedAt: true } })).map((s) => [s.contactId, s.updatedAt]))
+  const queue = active
+    .filter((a) => {
+      const scoredAt = done.get(a.contactId)
+      if (!scoredAt) return true
+      return !!opts.rescoreStale && !!a._max.createdAt && a._max.createdAt > scoredAt
+    })
+    .map((a) => a.contactId)
 
   let scored = 0
   let failed = 0
@@ -164,4 +173,81 @@ export async function scoringReport(companyId: string, days: number) {
       .slice(0, 10)
       .map((s) => ({ contactId: s.contactId, contactName: contactName.get(s.contactId) ?? '—', day: s.day, score: s.score, comment: s.comment, manager: s.user?.name || s.user?.email || '—' })),
   }
+}
+
+const INSIGHT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['summary', 'strengths', 'problems', 'managers', 'actions'],
+  properties: {
+    summary: { type: 'string', description: 'Главный вывод о работе отдела продаж, 2–3 предложения' },
+    strengths: { type: 'array', items: { type: 'string' }, description: 'Что получается хорошо, 2–4 пункта' },
+    problems: { type: 'array', items: { type: 'string' }, description: 'Повторяющиеся ошибки, от самой дорогой, 2–5 пунктов' },
+    managers: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: false, required: ['name', 'advice'], properties: { name: { type: 'string' }, advice: { type: 'string', description: 'Один конкретный совет этому менеджеру' } } },
+    },
+    actions: { type: 'array', items: { type: 'string' }, description: 'Что руководителю сделать на этой неделе, 2–4 пункта' },
+  },
+} as const
+
+export type ScoringInsightReport = { summary: string; strengths: string[]; problems: string[]; managers: { name: string; advice: string }[]; actions: string[] }
+
+// По кнопке «Получить AI-анализ»: сначала оцениваем то, что ещё не оценено (вчера — если ночной запуск не успел;
+// сегодня — свежие переписки и диалоги, где после оценки менеджер ещё писал), затем AI читает все оценки
+// и комментарии за период и пишет выводы для руководителя. Результат сохраняется (ScoringInsight).
+export async function analyzeNow(companyId: string, userId: string, days: number, now = new Date()) {
+  const { client } = await guard(companyId) // ошибки AI (выключен, лимит, нет ключа) — сразу наружу
+  const today = dayKey(now)
+  const yesterday = dayKey(new Date(now.getTime() - 86_400_000))
+  const runs = await Promise.all([scoreCompanyDay(companyId, yesterday), scoreCompanyDay(companyId, today, { rescoreStale: true })])
+  const scored = runs.reduce((sum, r) => sum + ('scored' in r ? r.scored ?? 0 : 0), 0)
+
+  const since = dayKey(new Date(now.getTime() - days * 86_400_000))
+  const scores = await db.conversationScore.findMany({
+    where: { companyId, day: { gte: since } },
+    orderBy: { day: 'desc' },
+    take: 150,
+    include: { user: { select: { name: true, email: true } } },
+  })
+  if (scores.length === 0) return { scored, insight: null }
+
+  const report = await scoringReport(companyId, days)
+  const managersBlock = report.managers
+    .map((m) => `${m.name}: диалогов ${m.count}, средняя ${m.average}; ${CRITERIA.map((c) => `${c} ${m.criteria[c]}`).join(', ')}`)
+    .join('\n')
+  const comments = scores.map((s) => `${s.day} · ${s.user?.name || s.user?.email || '—'} · ${s.score}/10 · ${s.comment}`).join('\n')
+
+  const res = await client.responses.create({
+    model: TEXT_MODEL,
+    instructions: [
+      'Ты опытный руководитель отдела продаж и тренер менеджеров. Тебе дают оценки переписок менеджеров с клиентами',
+      `за последние ${days} дней: средние по критериям (1–10) и комментарии к каждому диалогу.`,
+      'Критерии: greeting — приветствие, speed — скорость ответа, need — выявление потребности, price — работа с ценой и возражениями,',
+      'nextStep — следующий шаг, politeness — вежливость и грамотность.',
+      'Найди закономерности: что повторяется, что сильнее всего мешает продажам, кому что подтянуть. Пиши по-русски, конкретно,',
+      'без воды и общих фраз, опирайся только на данные. В managers — по одному пункту на каждого менеджера из списка.',
+    ].join('\n'),
+    input: `Средние по менеджерам:\n${managersBlock}\n\nКомментарии к диалогам:\n${comments}`,
+    reasoning: { effort: 'low' },
+    max_output_tokens: 4000,
+    store: false,
+    text: { format: { type: 'json_schema', name: 'scoring_insight', schema: INSIGHT_SCHEMA as unknown as Record<string, unknown>, strict: true } },
+  })
+  await record(companyId, textCost(TEXT_MODEL, res.usage?.input_tokens ?? 0, res.usage?.output_tokens ?? 0))
+  let parsed: ScoringInsightReport
+  try {
+    parsed = JSON.parse(res.output_text) as ScoringInsightReport
+  } catch {
+    throw new AiError('failed', 'AI не смог подготовить выводы, попробуйте ещё раз')
+  }
+  const insight = await db.scoringInsight.create({
+    data: { companyId, days, createdById: userId, report: parsed as unknown as Prisma.InputJsonValue },
+  })
+  return { scored, insight: { createdAt: insight.createdAt, days, report: parsed } }
+}
+
+export async function latestInsight(companyId: string) {
+  const i = await db.scoringInsight.findFirst({ where: { companyId }, orderBy: { createdAt: 'desc' } })
+  return i ? { createdAt: i.createdAt, days: i.days, report: i.report as unknown as ScoringInsightReport } : null
 }

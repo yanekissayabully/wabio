@@ -56,6 +56,12 @@ export async function guard(companyId: string) {
   return { settings, client: platformOpenai(), ownKey: false }
 }
 
+// Клиент без проверки лимита — чтобы забрать результат уже запущенного фонового запроса (его стоимость учтём по факту).
+export async function aiClient(companyId: string) {
+  const settings = await getAiSettings(companyId)
+  return settings.apiKey ? new OpenAI({ apiKey: decryptToken(settings.apiKey) }) : platformOpenai()
+}
+
 // Сохранить или удалить ключ OpenAI компании. Ключ проверяется запросом списка моделей (бесплатно) до сохранения.
 export async function setCompanyApiKey(companyId: string, apiKey: string | null) {
   if (!apiKey) {

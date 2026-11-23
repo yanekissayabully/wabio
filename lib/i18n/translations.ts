@@ -67,6 +67,7 @@ export const translations: Record<Locale, Dict> = {
     'app.tabs.settings': 'Настройки',
     'app.tabs.tasks': 'Задачи',
     'app.tabs.templates': 'Шаблоны',
+    'app.tabs.apps': 'Приложения',
 
     'inboxTabs.myTasks': 'Мои задачи',
     'inboxTabs.messageTemplates': 'Шаблоны сообщений',
@@ -843,6 +844,7 @@ export const translations: Record<Locale, Dict> = {
     'app.tabs.settings': 'Баптаулар',
     'app.tabs.tasks': 'Тапсырмалар',
     'app.tabs.templates': 'Үлгілер',
+    'app.tabs.apps': 'Қосымшалар',
 
     'inboxTabs.myTasks': 'Менің тапсырмаларым',
     'inboxTabs.messageTemplates': 'Хабарлама үлгілері',

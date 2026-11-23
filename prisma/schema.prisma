@@ -239,6 +239,8 @@ model Company {
   aiSettings            AiSettings?
   aiUsage               AiUsage[]
   conversationScores    ConversationScore[]
+  scoringInsights       ScoringInsight[]
+  miniApps              MiniApp[]
   requisites            CompanyRequisites?
   documents             Document[]
   payments              Payment[]
@@ -453,30 +455,30 @@ model SupportMessage {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  companyId String
-  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  email     String   @unique
-  name      String?
-  role      Role     @default(AGENT)
-  isTeamLead Boolean @default(false) // РОП — доп. права поверх роли (например, создание шаблонов), не отдельная роль в Role
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email      String   @unique
+  name       String?
+  role       Role     @default(AGENT)
+  isTeamLead Boolean  @default(false) // РОП — доп. права поверх роли (например, создание шаблонов), не отдельная роль в Role
+  createdAt  DateTime @default(now())
 
   // Метод распределения PERCENTAGE: ручная квота (%) + внутренний счётчик
   // для smooth weighted round-robin (не трогать руками, ведётся алгоритмом).
   distributionWeight  Int   @default(0)
   distributionCounter Float @default(0)
 
-  deals             Deal[]
-  tasks             Task[]         @relation("TaskAssignee")
-  tasksCreated      Task[]         @relation("TaskCreatedBy")
-  sentMessages      Message[]
-  chatFolders       ChatFolder[]
-  chatPins          ChatPin[]
-  dealNotes         DealNote[]
-  schedule          WorkSchedule[]
-  broadcastsCreated Broadcast[]
-  pushTokens        PushToken[]
+  deals              Deal[]
+  tasks              Task[]              @relation("TaskAssignee")
+  tasksCreated       Task[]              @relation("TaskCreatedBy")
+  sentMessages       Message[]
+  chatFolders        ChatFolder[]
+  chatPins           ChatPin[]
+  dealNotes          DealNote[]
+  schedule           WorkSchedule[]
+  broadcastsCreated  Broadcast[]
+  pushTokens         PushToken[]
   conversationScores ConversationScore[]
 
   // Удаление аккаунта: сотрудник сам запросил удаление — его переносят в
@@ -558,10 +560,10 @@ model Contact {
   // Канал, из которого пришёл контакт. Для INSTAGRAM в waId лежит "ig_<IGSID>", для
   // TELEGRAM — "tg_<chat_id>": префикс нужен, чтобы такой id никогда не приняли за
   // телефон и не отправили на него сообщение в WhatsApp (рассылка, боты).
-  channel    Channel @default(WHATSAPP)
+  channel  Channel @default(WHATSAPP)
   // ник собеседника: Instagram или Telegram @username. Колонка в базе исторически называется igUsername —
   // не переименовываем (иначе деплой сломал бы работающий сайт), поле в коде называется username.
-  username   String? @map("igUsername")
+  username String? @map("igUsername")
 
   messages            Message[]
   deals               Deal[]
@@ -651,27 +653,27 @@ model DealNote {
 }
 
 model Message {
-  id                String           @id @default(cuid())
-  companyId         String
-  company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  id                   String            @id @default(cuid())
+  companyId            String
+  company              Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   // Ровно одно из трёх заполнено: WhatsApp-номер, Instagram-аккаунт или Telegram-бот.
-  whatsappAccountId  String?
-  whatsappAccount    WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
-  instagramAccountId String?
-  instagramAccount   InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
-  telegramAccountId  String?
-  telegramAccount    TelegramAccount? @relation(fields: [telegramAccountId], references: [id], onDelete: Cascade)
+  whatsappAccountId    String?
+  whatsappAccount      WhatsAppAccount?  @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  instagramAccountId   String?
+  instagramAccount     InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  telegramAccountId    String?
+  telegramAccount      TelegramAccount?  @relation(fields: [telegramAccountId], references: [id], onDelete: Cascade)
   // Если переписка идёт через основной аккаунт Telegram (Business) — id подключения; ответ уходит от имени аккаунта.
   telegramConnectionId String?
-  contactId         String
-  contact           Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  direction         MessageDirection
-  waMessageId       String?          @unique
-  type              String // text / template / image / ...
-  body              String?
-  status            String? // sent / delivered / read / failed (для исходящих)
-  error             String? // текст ошибки от Meta, если status = failed
-  createdAt         DateTime         @default(now())
+  contactId            String
+  contact              Contact           @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  direction            MessageDirection
+  waMessageId          String?           @unique
+  type                 String // text / template / image / ...
+  body                 String?
+  status               String? // sent / delivered / read / failed (для исходящих)
+  error                String? // текст ошибки от Meta, если status = failed
+  createdAt            DateTime          @default(now())
 
   // Какой сотрудник отправил исходящее сообщение (видно в чате, кто отвечает
   // клиенту). У входящих всегда null — их пишет клиент, не мы.
@@ -683,7 +685,7 @@ model Message {
   mediaId       String?
   mediaMimeType String?
   mediaFilename String?
-  transcript      String? // расшифровка голосового (AI, lib/ai.ts)
+  transcript    String? // расшифровка голосового (AI, lib/ai.ts)
   isVoiceNote   Boolean @default(false)
   // Instagram отдаёт вложение прямой временной ссылкой (не media_id, как WhatsApp) —
   // храним её и отдаём файл через /api/media, как и у WhatsApp.
@@ -771,13 +773,13 @@ enum BroadcastRecipientStatus {
 }
 
 model BroadcastRecipient {
-  id          String                    @id @default(cuid())
+  id          String                   @id @default(cuid())
   broadcastId String
-  broadcast   Broadcast                 @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  broadcast   Broadcast                @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
   contactId   String
-  contact     Contact                   @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  messageId   String?                   @unique
-  message     Message?                  @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  contact     Contact                  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  messageId   String?                  @unique
+  message     Message?                 @relation(fields: [messageId], references: [id], onDelete: SetNull)
   status      BroadcastRecipientStatus
   error       String? // причина SKIPPED/FAILED — для отчёта "вот кто именно и почему"
 
@@ -1176,7 +1178,7 @@ model AiUsage {
 
   @@unique([companyId, month])
 }
-
+
 // Ежедневная AI-оценка диалогов (lib/ai-scoring.ts): за каждый день, когда менеджер отвечал клиенту, — оценка
 // переписки этого дня по критериям и короткий комментарий. Один диалог — одна оценка в день.
 model ConversationScore {
@@ -1191,6 +1193,7 @@ model ConversationScore {
   criteria  Json // { greeting, speed, need, price, nextStep, politeness } — каждый 1–10
   comment   String
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt // сегодняшний диалог переоценивается, если после оценки были новые сообщения
 
   @@unique([contactId, day])
   @@index([companyId, day])
@@ -1313,4 +1316,83 @@ model Payment {
   @@unique([companyId, receiptNo])
   @@index([dealId])
   @@index([companyId, status])
+}
+
+// AI-выводы по оценкам диалогов, полученные по кнопке «Получить AI-анализ» (lib/ai-scoring.ts → analyzeNow).
+model ScoringInsight {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  days        Int
+  report      Json // { summary, strengths[], problems[], managers[{ name, advice }], actions[] }
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
+
+// Приложения компании, собранные AI или из готового шаблона (lib/mini-apps.ts): одна HTML-страница, которая работает
+// в песочнице (iframe с CSP sandbox, без доступа к сайту и сети). Данные — только через мост window.wabio:
+// свои записи приложения (MiniAppRecord) и заявка в CRM. Публичная страница — /a/<slug>.
+model MiniApp {
+  id          String           @id @default(cuid())
+  companyId   String
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  slug        String           @unique
+  name        String
+  icon        String           @default("")
+  description String           @default("")
+  html        String
+  manifest    Json // { publicRead: { collection: fields[] }, publicWrite: string[], leads: boolean }
+  isPublic    Boolean          @default(false)
+  templateKey String?
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  versions    MiniAppVersion[]
+  records     MiniAppRecord[]
+
+  @@index([companyId])
+}
+
+model MiniAppVersion {
+  id        String   @id @default(cuid())
+  appId     String
+  app       MiniApp  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  html      String
+  manifest  Json
+  prompt    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([appId, createdAt])
+}
+
+model MiniAppRecord {
+  id         String   @id @default(cuid())
+  appId      String
+  app        MiniApp  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  companyId  String
+  collection String
+  data       Json
+  source     String   @default("internal") // internal | public
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([appId, collection, createdAt])
+}
+
+// Генерация приложения AI идёт в фоне у OpenAI (background mode): экран опрашивает задание, пока ответ не готов.
+model MiniAppJob {
+  id          String   @id @default(cuid())
+  companyId   String
+  appId       String? // null — новое приложение
+  responseId  String
+  prompt      String
+  status      String   @default("pending") // pending | done | failed
+  error       String   @default("")
+  resultAppId String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, createdAt])
 }

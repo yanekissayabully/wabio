@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ListTodo, Send as SendIcon, MessageCircle, IdCard, Settings as SettingsIcon } from 'lucide-react'
+import { ListTodo, Send as SendIcon, MessageCircle, IdCard, Settings as SettingsIcon, LayoutGrid } from 'lucide-react'
 import { InboxView } from '@/components/inbox-view'
 import { SettingsView } from '@/components/settings-view'
 import { DealsBoard } from '@/components/deals-board'
@@ -10,12 +10,13 @@ import { TemplatesPanel } from '@/components/templates-panel'
 import { SnippetsPanel } from '@/components/snippets-panel'
 import { TasksPanel } from '@/components/tasks-panel'
 import { TodayView } from '@/components/today-view'
+import { AppsView } from '@/components/apps-view'
 import { NotificationCenter } from '@/components/notification-center'
 import { SupportWidget } from '@/components/support-widget'
 import { InboxHeader } from '@/components/inbox-header'
 import { useLocale } from '@/lib/i18n/context'
 
-type Tab = 'today' | 'chats' | 'deals' | 'tasks' | 'templates' | 'settings'
+type Tab = 'today' | 'chats' | 'deals' | 'tasks' | 'templates' | 'apps' | 'settings'
 
 export function InboxTabs({
   companyName, companyCode, email, companies, canInvite, whatsappAccounts, instagramAccounts, telegramAccounts, telegramConnections, userId, isAdmin, canManageTemplates, userRole, teamMembers, folders,
@@ -31,7 +32,7 @@ export function InboxTabs({
 }) {
   // ?tab=settings — например, возврат из Instagram после подключения.
   const tabParam = useSearchParams().get('tab')
-  const initialTab: Tab = tabParam === 'settings' ? 'settings' : tabParam === 'today' ? 'today' : 'chats'
+  const initialTab: Tab = tabParam === 'settings' ? 'settings' : tabParam === 'today' ? 'today' : tabParam === 'apps' ? 'apps' : 'chats'
   const [tab, setTab] = useState<Tab>(initialTab)
   const router = useRouter()
   // Из «Сегодня» — сразу в нужный чат (открытый чат живёт в ?chat=id, см. inbox-view.tsx).
@@ -55,6 +56,7 @@ export function InboxTabs({
     ['today', t('app.tabs.today')],
     ['chats', t('app.tabs.chats')],
     ['deals', t('app.tabs.deals')],
+    ['apps', t('app.tabs.apps')],
     ['settings', t('app.tabs.settings')],
   ] as const
 
@@ -66,6 +68,7 @@ export function InboxTabs({
     ['deals', t('app.tabs.deals'), IdCard],
     ['tasks', t('app.tabs.tasks'), ListTodo],
     ['templates', t('app.tabs.templates'), SendIcon],
+    ['apps', t('app.tabs.apps'), LayoutGrid],
     ['settings', t('app.tabs.settings'), SettingsIcon],
   ] as const
 
@@ -174,6 +177,12 @@ export function InboxTabs({
           <div className="flex flex-col gap-5 p-5 md:p-10 lg:hidden">
             <TemplatesPanel whatsappAccounts={whatsappAccounts} canManage={canManageTemplates} />
             <SnippetsPanel />
+          </div>
+        )}
+
+        {tab === 'apps' && (
+          <div className="p-5 md:p-10">
+            <AppsView onOpenChat={openChat} />
           </div>
         )}
 

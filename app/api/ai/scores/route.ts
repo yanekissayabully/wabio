@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { requireAnyUser } from '@/lib/auth/bearer'
-import { scoringReport } from '@/lib/ai-scoring'
+import { latestInsight, scoringReport } from '@/lib/ai-scoring'
 
 export const runtime = 'nodejs'
 
@@ -10,5 +10,6 @@ export async function GET(req: NextRequest) {
   if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 })
   if (user.role !== 'OWNER' && user.role !== 'ADMIN') return Response.json({ error: 'forbidden' }, { status: 403 })
   const days = Number(new URL(req.url).searchParams.get('days')) === 30 ? 30 : 7
-  return Response.json(await scoringReport(user.companyId, days))
+  const [report, insight] = await Promise.all([scoringReport(user.companyId, days), latestInsight(user.companyId)])
+  return Response.json({ ...report, insight })
 }
