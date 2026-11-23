@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { Sparkles, KeyRound } from 'lucide-react'
+import { AiSetupWizard } from '@/components/ai-setup-wizard'
 import { useLocale } from '@/lib/i18n/context'
 
 type Data = {
-  settings: { enabled: boolean; knowledge: string; tone: string; monthlyLimitUsd: number }
+  settings: { enabled: boolean; knowledge: string; tone: string; monthlyLimitUsd: number; hasOwnKey: boolean; apiKeyLast4: string | null }
   usage: { costUsd: number; requests: number }
   configured: boolean
+  dealCount: number
 }
 
 const TEXT = {
@@ -24,6 +26,14 @@ const TEXT = {
     save: 'Сохранить',
     saved: 'Сохранено',
     usage: (cost: string, limit: string, n: number) => `В этом месяце: $${cost} из $${limit} · запросов: ${n}. Лимит обновляется 1-го числа.`,
+    ownUsage: (cost: string, n: number) => `Работает на вашем ключе OpenAI: оценка расхода в этом месяце $${cost} · запросов: ${n}. Наш лимит не действует.`,
+    ownKey: 'Свой ключ OpenAI',
+    ownKeyHint: 'Подключите ключ со своего аккаунта platform.openai.com — AI будет работать за ваш счёт и без нашего месячного лимита. Ключ хранится в зашифрованном виде и никому не показывается.',
+    ownKeyActive: (last4: string) => `Подключён ключ …${last4}`,
+    keyPlaceholder: 'sk-…',
+    connect: 'Подключить',
+    checking: 'Проверяю…',
+    remove: 'Отключить ключ',
   },
   kk: {
     title: 'AI-көмекші',
@@ -38,6 +48,14 @@ const TEXT = {
     save: 'Сақтау',
     saved: 'Сақталды',
     usage: (cost: string, limit: string, n: number) => `Осы айда: $${cost} / $${limit} · сұраулар: ${n}. Лимит айдың 1-інде жаңарады.`,
+    ownUsage: (cost: string, n: number) => `Сіздің OpenAI кілтіңізбен жұмыс істейді: осы айдағы шығын бағасы $${cost} · сұраулар: ${n}. Біздің лимит қолданылмайды.`,
+    ownKey: 'Өз OpenAI кілтіңіз',
+    ownKeyHint: 'platform.openai.com аккаунтыңыздағы кілтті қосыңыз — AI сіздің есебіңізден және біздің айлық лимитсіз жұмыс істейді. Кілт шифрланған түрде сақталады және ешкімге көрсетілмейді.',
+    ownKeyActive: (last4: string) => `…${last4} кілті қосылған`,
+    keyPlaceholder: 'sk-…',
+    connect: 'Қосу',
+    checking: 'Тексерілуде…',
+    remove: 'Кілтті ажырату',
   },
 }
 
@@ -49,6 +67,9 @@ export function AiSettingsPanel() {
   const [tone, setTone] = useState('business')
   const [knowledge, setKnowledge] = useState('')
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [keyInput, setKeyInput] = useState('')
+  const [keyBusy, setKeyBusy] = useState(false)
+  const [keyError, setKeyError] = useState('')
 
   useEffect(() => {
     fetch('/api/ai/settings')
@@ -69,8 +90,22 @@ export function AiSettingsPanel() {
     setStatus(res?.ok ? 'saved' : 'error')
   }
 
+  // Ключ: проверяется на сервере запросом к OpenAI и сохраняется зашифрованным; null — отключить.
+  async function saveKey(apiKey: string | null) {
+    setKeyBusy(true)
+    setKeyError('')
+    const res = await fetch('/api/ai/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey }) }).catch(() => null)
+    const body = res ? await res.json().catch(() => ({})) : {}
+    if (res?.ok && data) {
+      setData({ ...data, configured: data.configured || !!apiKey, settings: { ...data.settings, hasOwnKey: !!apiKey, apiKeyLast4: apiKey ? apiKey.trim().slice(-4) : null } })
+      setKeyInput('')
+    } else setKeyError(body.message || '')
+    setKeyBusy(false)
+  }
+
   if (!data) return null
   return (
+    <>
     <div className="rounded-[28px] border border-border bg-card p-6">
       <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Sparkles className="size-5 text-primary" />{tx.title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{tx.subtitle}</p>
@@ -103,11 +138,30 @@ export function AiSettingsPanel() {
       <p className="mt-1 text-right text-[11px] text-muted-foreground">{knowledge.length} / 4000</p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">{tx.usage(data.usage.costUsd.toFixed(2), data.settings.monthlyLimitUsd.toFixed(0), data.usage.requests)}</p>
+        <p className="text-xs text-muted-foreground">{data.settings.hasOwnKey ? tx.ownUsage(data.usage.costUsd.toFixed(2), data.usage.requests) : tx.usage(data.usage.costUsd.toFixed(2), data.settings.monthlyLimitUsd.toFixed(0), data.usage.requests)}</p>
         <button onClick={save} disabled={status === 'saving'} className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {status === 'saved' ? tx.saved : tx.save}
         </button>
       </div>
+
+      <div className="mt-6 border-t border-border pt-5">
+        <p className="flex items-center gap-2 text-sm font-medium"><KeyRound className="size-4 text-primary" />{tx.ownKey}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{tx.ownKeyHint}</p>
+        {data.settings.hasOwnKey ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{tx.ownKeyActive(data.settings.apiKeyLast4 ?? '')}</span>
+            <button onClick={() => saveKey(null)} disabled={keyBusy} className="text-xs font-semibold text-red-600 disabled:opacity-50">{tx.remove}</button>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input type="password" autoComplete="off" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder={tx.keyPlaceholder} className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary" />
+            <button onClick={() => saveKey(keyInput)} disabled={keyBusy || !keyInput.trim()} className="h-10 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50">{keyBusy ? tx.checking : tx.connect}</button>
+          </div>
+        )}
+        {keyError && <p className="mt-2 text-xs text-red-600">{keyError}</p>}
+      </div>
     </div>
+    {data.configured && <AiSetupWizard dealCount={data.dealCount} />}
+    </>
   )
 }

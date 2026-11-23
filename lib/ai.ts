@@ -1,12 +1,14 @@
 import OpenAI, { toFile } from 'openai'
 import { db } from '@/lib/db'
 import { openMessageMedia } from '@/lib/media-source'
+import { decryptToken, encryptToken } from '@/lib/token-crypto'
 
 // AI в CRM на OpenAI: черновик ответа клиенту, сводка переписки, расшифровка голосовых.
 // Модели меняются переменными окружения; по умолчанию — проверенные на 23.11.2026:
 //  OPENAI_MODEL            — текст (черновики, сводки), gpt-6.2-sol ($2 / $10 за 1M токенов);
 //  OPENAI_TRANSCRIBE_MODEL — голосовые, gpt-transcribe ($0.0045 за минуту).
 // Расход каждой компании считается в AiUsage и ограничен AiSettings.monthlyLimitUsd (по умолчанию $10).
+// Если компания подключила свой ключ OpenAI (AiSettings.apiKey) — запросы идут с её ключа, за её счёт и без нашего лимита.
 export const TEXT_MODEL = process.env.OPENAI_MODEL || 'gpt-6.2-sol'
 export const TRANSCRIBE_MODEL = process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-transcribe'
 
@@ -27,16 +29,16 @@ export class AiError extends Error {
   }
 }
 
-let client: OpenAI | null = null
-function openai(): OpenAI {
+let platformClient: OpenAI | null = null
+function platformOpenai(): OpenAI {
   if (!process.env.OPENAI_API_KEY) throw new AiError('not_configured', 'AI ещё не подключён: нет ключа OpenAI')
-  return (client ??= new OpenAI())
+  return (platformClient ??= new OpenAI())
 }
 
 const month = (d = new Date()) => d.toISOString().slice(0, 7)
 
 export async function getAiSettings(companyId: string) {
-  return (await db.aiSettings.findUnique({ where: { companyId } })) ?? { companyId, enabled: true, knowledge: '', tone: 'business', monthlyLimitUsd: 10 }
+  return (await db.aiSettings.findUnique({ where: { companyId } })) ?? { companyId, enabled: true, knowledge: '', tone: 'business', monthlyLimitUsd: 10, apiKey: null, apiKeyLast4: null }
 }
 
 export async function getAiUsage(companyId: string) {
@@ -44,16 +46,36 @@ export async function getAiUsage(companyId: string) {
   return { costUsd: u?.costUsd ?? 0, requests: u?.requests ?? 0 }
 }
 
-// Проверка перед запросом: AI включён и месячный лимит не исчерпан.
-async function guard(companyId: string) {
+// Проверка перед запросом: AI включён, и чей ключ используем. Наш месячный лимит действует только на наш ключ.
+export async function guard(companyId: string) {
   const settings = await getAiSettings(companyId)
   if (!settings.enabled) throw new AiError('disabled', 'AI выключен в настройках компании')
+  if (settings.apiKey) return { settings, client: new OpenAI({ apiKey: decryptToken(settings.apiKey) }), ownKey: true }
   const usage = await getAiUsage(companyId)
-  if (usage.costUsd >= settings.monthlyLimitUsd) throw new AiError('budget_exceeded', 'Месячный лимит AI исчерпан — он обновится 1-го числа')
-  return settings
+  if (usage.costUsd >= settings.monthlyLimitUsd) throw new AiError('budget_exceeded', 'Месячный лимит AI исчерпан — он обновится 1-го числа. Можно подключить свой ключ OpenAI в настройках AI.')
+  return { settings, client: platformOpenai(), ownKey: false }
 }
 
-async function record(companyId: string, costUsd: number) {
+// Сохранить или удалить ключ OpenAI компании. Ключ проверяется запросом списка моделей (бесплатно) до сохранения.
+export async function setCompanyApiKey(companyId: string, apiKey: string | null) {
+  if (!apiKey) {
+    await db.aiSettings.upsert({ where: { companyId }, update: { apiKey: null, apiKeyLast4: null }, create: { companyId } })
+    return { ok: true as const }
+  }
+  const key = apiKey.trim()
+  if (!/^sk-[A-Za-z0-9_\-]{20,}$/.test(key)) return { ok: false as const, message: 'Это не похоже на ключ OpenAI (он начинается с sk-)' }
+  try {
+    await new OpenAI({ apiKey: key, maxRetries: 0, timeout: 15_000 }).models.list()
+  } catch (e) {
+    const status = e instanceof OpenAI.APIError ? e.status : undefined
+    return { ok: false as const, message: status === 401 ? 'OpenAI не принял ключ: проверьте, что он скопирован целиком и не отозван' : 'Не удалось проверить ключ у OpenAI, попробуйте позже' }
+  }
+  const data = { apiKey: encryptToken(key), apiKeyLast4: key.slice(-4) }
+  await db.aiSettings.upsert({ where: { companyId }, update: data, create: { companyId, ...data } })
+  return { ok: true as const }
+}
+
+export async function record(companyId: string, costUsd: number) {
   await db.aiUsage.upsert({
     where: { companyId_month: { companyId, month: month() } },
     update: { costUsd: { increment: costUsd }, requests: { increment: 1 } },
@@ -61,7 +83,7 @@ async function record(companyId: string, costUsd: number) {
   })
 }
 
-function textCost(model: string, inputTokens: number, outputTokens: number) {
+export function textCost(model: string, inputTokens: number, outputTokens: number) {
   const [inp, out] = TEXT_PRICES[model] ?? [8, 40]
   return (inputTokens * inp + outputTokens * out) / 1_000_000
 }
@@ -97,8 +119,8 @@ async function chatContext(companyId: string, contactId: string) {
   }
 }
 
-async function generate(companyId: string, instructions: string, input: string, maxOutputTokens: number) {
-  const res = await openai().responses.create({
+async function generate(companyId: string, client: OpenAI, instructions: string, input: string, maxOutputTokens: number) {
+  const res = await client.responses.create({
     model: TEXT_MODEL,
     instructions,
     input,
@@ -114,7 +136,7 @@ async function generate(companyId: string, instructions: string, input: string, 
 
 // Черновик ответа: сотрудник правит его и отправляет сам — AI клиенту никогда не пишет.
 export async function draftReply(companyId: string, contactId: string) {
-  const settings = await guard(companyId)
+  const { settings, client } = await guard(companyId)
   const ctx = await chatContext(companyId, contactId)
   const snippets = await db.snippet.findMany({ where: { companyId }, take: 30, select: { title: true, body: true } })
   const instructions = [
@@ -126,12 +148,12 @@ export async function draftReply(companyId: string, contactId: string) {
     settings.knowledge ? `\nСведения о компании:\n${settings.knowledge}` : '',
     snippets.length ? `\nБыстрые ответы компании:\n${snippets.map((s) => `— ${s.title}: ${s.body}`).join('\n')}` : '',
   ].join('\n')
-  return generate(companyId, instructions, `${ctx.header}\n\nПереписка:\n${ctx.transcript}`, 2000)
+  return generate(companyId, client, instructions, `${ctx.header}\n\nПереписка:\n${ctx.transcript}`, 2000)
 }
 
 // Сводка для менеджера: что хочет клиент, на чём остановились, что сделать дальше.
 export async function summarizeChat(companyId: string, contactId: string) {
-  const settings = await guard(companyId)
+  const { settings, client } = await guard(companyId)
   const ctx = await chatContext(companyId, contactId)
   const instructions = [
     `Ты аналитик отдела продаж компании «${ctx.companyName}». Прочитай переписку и дай менеджеру короткую сводку на русском.`,
@@ -143,7 +165,7 @@ export async function summarizeChat(companyId: string, contactId: string) {
     'Без markdown и лишних слов. Опирайся только на переписку.',
     settings.knowledge ? `\nСведения о компании (для контекста):\n${settings.knowledge}` : '',
   ].join('\n')
-  return generate(companyId, instructions, `${ctx.header}\n\nПереписка:\n${ctx.transcript}`, 1500)
+  return generate(companyId, client, instructions, `${ctx.header}\n\nПереписка:\n${ctx.transcript}`, 1500)
 }
 
 const AUDIO_EXT: Record<string, string> = { 'audio/ogg': 'ogg', 'audio/opus': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav', 'audio/webm': 'webm', 'video/mp4': 'mp4' }
@@ -155,7 +177,7 @@ export async function transcribeMessage(companyId: string, messageId: string) {
   if (!message || message.companyId !== companyId) throw new AiError('not_found', 'Сообщение не найдено')
   if (message.transcript) return message.transcript
   if (message.type !== 'audio') throw new AiError('unsupported', 'Расшифровать можно только голосовое или аудио')
-  await guard(companyId)
+  const { client } = await guard(companyId)
 
   const media = await openMessageMedia(message)
   if (!media.ok) throw new AiError('failed', 'Не удалось получить файл у мессенджера')
@@ -164,7 +186,7 @@ export async function transcribeMessage(companyId: string, messageId: string) {
   const mime = media.mime.split(';')[0].trim()
   const file = await toFile(bytes, `voice.${AUDIO_EXT[mime] ?? 'ogg'}`, { type: mime })
 
-  const res = await openai().audio.transcriptions.create({ file, model: TRANSCRIBE_MODEL })
+  const res = await client.audio.transcriptions.create({ file, model: TRANSCRIBE_MODEL })
   const usage = res.usage
   const seconds = usage && usage.type === 'duration' ? usage.seconds : Math.max(1, bytes.length / 4000) // ~32 кбит/с у голосовых
   await record(companyId, (seconds / 60) * (TRANSCRIBE_PER_MINUTE[TRANSCRIBE_MODEL] ?? 0.006))
@@ -175,6 +197,10 @@ export async function transcribeMessage(companyId: string, messageId: string) {
 }
 
 export function aiErrorResponse(e: unknown) {
+  // Ключ клиента отозван или кончились деньги на его счёте OpenAI — говорим об этом прямо.
+  if (e instanceof OpenAI.APIError && (e.status === 401 || e.status === 429)) {
+    return Response.json({ error: 'provider_error', message: e.status === 401 ? 'OpenAI не принял ключ — проверьте ключ в настройках AI' : 'OpenAI ограничил запросы (лимит или баланс ключа) — попробуйте позже' }, { status: 409 })
+  }
   if (e instanceof AiError) {
     const status = e.code === 'not_found' ? 404 : e.code === 'not_configured' ? 503 : e.code === 'failed' ? 502 : 409
     return Response.json({ error: e.code, message: e.message }, { status })

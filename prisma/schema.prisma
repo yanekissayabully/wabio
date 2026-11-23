@@ -1149,6 +1149,9 @@ model AiSettings {
   knowledge       String   @default("") // до 4000 символов: гарантия, сроки, доставка, оплата и т.п.
   tone            String   @default("business") // business | friendly | brief
   monthlyLimitUsd Float    @default(10)
+  // Свой ключ OpenAI компании (зашифрован, как токены каналов): AI работает за счёт клиента и без нашего лимита.
+  apiKey          String?
+  apiKeyLast4     String?
   updatedAt       DateTime @updatedAt
 }
 

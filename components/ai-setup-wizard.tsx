@@ -1,0 +1,177 @@
+'use client'
+
+import { useState } from 'react'
+import { Wand2, Loader2, Check } from 'lucide-react'
+import { useLocale } from '@/lib/i18n/context'
+
+type Plan = {
+  summary: string
+  stages: { name: string; kind: 'open' | 'won' | 'lost' }[]
+  dealFields: { name: string; type: string; options: string[]; description: string }[]
+  tags: { name: string }[]
+  quickReplies: { title: string; body: string }[]
+}
+type Parts = { stages: boolean; dealFields: boolean; tags: boolean; quickReplies: boolean }
+
+const TEXT = {
+  ru: {
+    title: 'AI соберёт CRM под ваш бизнес',
+    subtitle: 'Опишите своими словами, чем занимаетесь и как продаёте. AI предложит воронку, поля сделки, теги и быстрые ответы — вы проверите и примените.',
+    placeholder: 'Например: делаем мебель на заказ в Алматы. Заявки приходят из Instagram и WhatsApp, потом выезжаем на замер, считаем проект, подписываем договор и берём предоплату 50%, производство 3–4 недели, доставка и сборка.',
+    build: 'Собрать',
+    building: 'AI думает… это до минуты',
+    stages: 'Этапы воронки',
+    fields: 'Поля сделки',
+    tags: 'Теги',
+    replies: 'Быстрые ответы',
+    replaceNote: 'Сделок ещё нет — текущие этапы заменятся новыми.',
+    appendNote: 'В компании уже есть сделки — этапы не заменятся, добавятся только новые. Поля, теги и ответы добавляются, если таких названий ещё нет.',
+    apply: 'Применить выбранное',
+    applying: 'Применяю…',
+    done: (r: { stages: number; dealFields: number; tags: number; quickReplies: number }) => `Готово: этапов ${r.stages}, полей ${r.dealFields}, тегов ${r.tags}, быстрых ответов ${r.quickReplies}. Обновите страницу, чтобы увидеть воронку.`,
+    again: 'Собрать заново',
+    failed: 'Не получилось, попробуйте ещё раз',
+    types: { TEXT: 'текст', NUMBER: 'число', DATE: 'дата', SELECT: 'список' } as Record<string, string>,
+  },
+  kk: {
+    title: 'AI CRM-ді бизнесіңізге қарай жинайды',
+    subtitle: 'Немен айналысатыныңызды және қалай сататыныңызды өз сөзіңізбен жазыңыз. AI воронканы, мәміле өрістерін, тегтерді және жылдам жауаптарды ұсынады — сіз тексеріп, қолданасыз.',
+    placeholder: 'Мысалы: Алматыда тапсырыс бойынша жиһаз жасаймыз. Өтінімдер Instagram мен WhatsApp-тан келеді, өлшеуге барамыз, жобаны есептейміз, шарт жасап 50% алдын ала төлем аламыз, өндіріс 3–4 апта, жеткізу және құрастыру.',
+    build: 'Жинау',
+    building: 'AI ойланып жатыр… бір минутқа дейін',
+    stages: 'Воронка кезеңдері',
+    fields: 'Мәміле өрістері',
+    tags: 'Тегтер',
+    replies: 'Жылдам жауаптар',
+    replaceNote: 'Мәмілелер әлі жоқ — қазіргі кезеңдер жаңаларымен ауыстырылады.',
+    appendNote: 'Компанияда мәмілелер бар — кезеңдер ауыстырылмайды, тек жаңалары қосылады. Өрістер, тегтер және жауаптар мұндай атаулар жоқ болса ғана қосылады.',
+    apply: 'Таңдалғанды қолдану',
+    applying: 'Қолдануда…',
+    done: (r: { stages: number; dealFields: number; tags: number; quickReplies: number }) => `Дайын: кезеңдер ${r.stages}, өрістер ${r.dealFields}, тегтер ${r.tags}, жылдам жауаптар ${r.quickReplies}. Воронканы көру үшін бетті жаңартыңыз.`,
+    again: 'Қайта жинау',
+    failed: 'Болмады, қайталап көріңіз',
+    types: { TEXT: 'мәтін', NUMBER: 'сан', DATE: 'күн', SELECT: 'тізім' } as Record<string, string>,
+  },
+}
+
+export function AiSetupWizard({ dealCount }: { dealCount: number }) {
+  const { locale } = useLocale()
+  const tx = TEXT[locale === 'kk' ? 'kk' : 'ru']
+  const [description, setDescription] = useState('')
+  const [plan, setPlan] = useState<Plan | null>(null)
+  const [parts, setParts] = useState<Parts>({ stages: true, dealFields: true, tags: true, quickReplies: true })
+  const [loading, setLoading] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState('')
+
+  async function build() {
+    setLoading(true)
+    setError('')
+    setDone('')
+    try {
+      const res = await fetch('/api/ai/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) setPlan(data.plan)
+      else setError(data.message || tx.failed)
+    } catch {
+      setError(tx.failed)
+    }
+    setLoading(false)
+  }
+
+  async function apply() {
+    if (!plan) return
+    setApplying(true)
+    setError('')
+    try {
+      const res = await fetch('/api/ai/setup/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, parts }) })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setDone(tx.done(data.report))
+        setPlan(null)
+      } else setError(data.message || tx.failed)
+    } catch {
+      setError(tx.failed)
+    }
+    setApplying(false)
+  }
+
+  const Section = ({ k, title, children }: { k: keyof Parts; title: string; children: React.ReactNode }) => (
+    <div className="rounded-2xl border border-border p-4">
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={parts[k]} onChange={(e) => setParts((p) => ({ ...p, [k]: e.target.checked }))} className="size-4" />
+        {title}
+      </label>
+      <div className={`mt-2 ${parts[k] ? '' : 'opacity-40'}`}>{children}</div>
+    </div>
+  )
+
+  return (
+    <div className="rounded-[28px] border border-border bg-card p-6">
+      <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Wand2 className="size-5 text-primary" />{tx.title}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{tx.subtitle}</p>
+
+      {!plan && (
+        <>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value.slice(0, 4000))}
+            rows={5}
+            placeholder={tx.placeholder}
+            className="mt-4 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
+          />
+          <div className="mt-3 flex items-center gap-3">
+            <button onClick={build} disabled={loading || description.trim().length < 15} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+              {loading ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
+              {loading ? tx.building : tx.build}
+            </button>
+          </div>
+        </>
+      )}
+
+      {done && <p className="mt-4 flex items-start gap-2 rounded-xl bg-primary/10 p-3 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-primary" />{done}</p>}
+      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+
+      {plan && (
+        <div className="mt-4 flex flex-col gap-3">
+          {plan.summary && <p className="text-sm text-muted-foreground">{plan.summary}</p>}
+          <Section k="stages" title={tx.stages}>
+            <div className="flex flex-wrap gap-1.5">
+              {plan.stages.map((s) => (
+                <span key={s.name} className={`rounded-full px-3 py-1 text-xs font-medium ${s.kind === 'won' ? 'bg-emerald-100 text-emerald-800' : s.kind === 'lost' ? 'bg-red-100 text-red-700' : 'bg-muted'}`}>{s.name}</span>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{dealCount === 0 ? tx.replaceNote : tx.appendNote}</p>
+          </Section>
+          <Section k="dealFields" title={`${tx.fields} (${plan.dealFields.length})`}>
+            <ul className="space-y-1 text-sm">
+              {plan.dealFields.map((f) => (
+                <li key={f.name}>
+                  <span className="font-medium">{f.name}</span> <span className="text-xs text-muted-foreground">· {tx.types[f.type] ?? f.type}{f.options.length ? `: ${f.options.join(', ')}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+          <Section k="tags" title={`${tx.tags} (${plan.tags.length})`}>
+            <div className="flex flex-wrap gap-1.5">{plan.tags.map((t) => <span key={t.name} className="rounded-full border border-border px-2.5 py-0.5 text-xs">{t.name}</span>)}</div>
+          </Section>
+          <Section k="quickReplies" title={`${tx.replies} (${plan.quickReplies.length})`}>
+            <ul className="space-y-2 text-sm">
+              {plan.quickReplies.map((q) => (
+                <li key={q.title}><p className="font-medium">{q.title}</p><p className="whitespace-pre-wrap text-xs text-muted-foreground">{q.body}</p></li>
+              ))}
+            </ul>
+          </Section>
+          <div className="flex flex-wrap items-center gap-3">
+            <button onClick={apply} disabled={applying || !Object.values(parts).some(Boolean)} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+              {applying && <Loader2 className="size-4 animate-spin" />}
+              {applying ? tx.applying : tx.apply}
+            </button>
+            <button onClick={() => setPlan(null)} disabled={applying} className="h-10 rounded-xl border border-border px-4 text-sm font-semibold">{tx.again}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
