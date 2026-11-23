@@ -238,6 +238,7 @@ model Company {
   telegramAccounts      TelegramAccount[]
   aiSettings            AiSettings?
   aiUsage               AiUsage[]
+  conversationScores    ConversationScore[]
   capiEvents            CapiEvent[]
   snippets              Snippet[]
   broadcasts            Broadcast[]
@@ -473,6 +474,7 @@ model User {
   schedule          WorkSchedule[]
   broadcastsCreated Broadcast[]
   pushTokens        PushToken[]
+  conversationScores ConversationScore[]
 
   // Удаление аккаунта: сотрудник сам запросил удаление — его переносят в
   // скрытую компанию "__pending-deletion__" (пропадает из списков и
@@ -1165,4 +1167,23 @@ model AiUsage {
   requests  Int     @default(0)
 
   @@unique([companyId, month])
+}
+
+// Ежедневная AI-оценка диалогов (lib/ai-scoring.ts): за каждый день, когда менеджер отвечал клиенту, — оценка
+// переписки этого дня по критериям и короткий комментарий. Один диалог — одна оценка в день.
+model ConversationScore {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contactId String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  day       String // YYYY-MM-DD (UTC)
+  score     Int // 1–10
+  criteria  Json // { greeting, speed, need, price, nextStep, politeness } — каждый 1–10
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@unique([contactId, day])
+  @@index([companyId, day])
 }

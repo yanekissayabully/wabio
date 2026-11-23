@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/automation",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/ai-scoring",
+      "schedule": "0 3 * * *"
     }
   ]
 }
