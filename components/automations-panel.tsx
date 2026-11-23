@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Bot, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
-import { TriggerFields, triggerLabels, initTriggerState, triggerStateToConfig, type TriggerType } from '@/components/trigger-fields'
+import { TriggerFields, triggerLabels, initTriggerState, triggerStateToConfig, type TriggerType, BASE_TRIGGERS } from '@/components/trigger-fields'
 import { useLocale } from '@/lib/i18n/context'
 
 type ActionType = 'SEND_TEXT' | 'SEND_TEMPLATE' | 'ADD_TAG' | 'ASSIGN' | 'CREATE_TASK'
@@ -195,7 +195,7 @@ function AutomationForm({
         className="h-10 rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
       />
 
-      <TriggerFields state={trigger} onChange={setTrigger} />
+      <TriggerFields types={[...BASE_TRIGGERS, 'CLIENT_SILENT']} state={trigger} onChange={setTrigger} />
 
       <div>
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('automations.whatToDo')}</p>

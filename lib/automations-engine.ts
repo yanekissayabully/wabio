@@ -98,7 +98,7 @@ export async function evaluateMessageTriggers(ctx: TriggerContext) {
 // на случай если инбокс никто не открывал.
 export async function runNoReplyAutomations(companyId: string, now: Date = new Date()) {
   const automations = await db.automation.findMany({
-    where: { companyId, enabled: true, triggerType: 'NO_REPLY_TIMEOUT' },
+    where: { companyId, enabled: true, triggerType: { in: ['NO_REPLY_TIMEOUT', 'CLIENT_SILENT'] } },
   })
   if (automations.length === 0) return 0
 
@@ -113,9 +113,20 @@ export async function runNoReplyAutomations(companyId: string, now: Date = new D
       include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
     })
 
+    // CLIENT_SILENT: последнее сообщение наше и клиент молчит. Берём только тишину не старше 3 суток сверх порога —
+    // иначе новое правило разом «напомнило» бы всем старым забытым чатам.
+    const silent = automation.triggerType === 'CLIENT_SILENT'
+    const oldest = new Date(cutoff.getTime() - 3 * 86_400_000)
+
     for (const contact of candidates) {
       const lastMsg = contact.messages[0]
-      if (!lastMsg || !lastMsg.whatsappAccountId || lastMsg.direction !== 'INBOUND' || lastMsg.createdAt > cutoff) continue
+      if (!lastMsg || !lastMsg.whatsappAccountId || lastMsg.createdAt > cutoff) continue
+      if (silent ? lastMsg.direction !== 'OUTBOUND' || lastMsg.createdAt < oldest : lastMsg.direction !== 'INBOUND') continue
+      if (silent) {
+        // Закрытым сделкам не напоминаем.
+        const deal = await db.deal.findFirst({ where: { contactId: contact.id }, orderBy: { createdAt: 'desc' }, select: { pipelineStage: { select: { isWon: true, isLost: true } } } })
+        if (deal && (deal.pipelineStage.isWon || deal.pipelineStage.isLost)) continue
+      }
       const didFire = await fire(automation, {
         companyId,
         contactId: contact.id,
@@ -137,7 +148,7 @@ export async function runNoReplyAutomations(companyId: string, now: Date = new D
 // перепроверял NO_REPLY_TIMEOUT. Раз в сутки достаточно точности в сутки.
 export async function runAllNoReplyAutomations() {
   const companyIds = await db.automation
-    .findMany({ where: { enabled: true, triggerType: 'NO_REPLY_TIMEOUT' }, select: { companyId: true }, distinct: ['companyId'] })
+    .findMany({ where: { enabled: true, triggerType: { in: ['NO_REPLY_TIMEOUT', 'CLIENT_SILENT'] } }, select: { companyId: true }, distinct: ['companyId'] })
     .then((rows) => rows.map((r) => r.companyId))
 
   let total = 0

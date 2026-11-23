@@ -21,6 +21,7 @@ import { ActivityLogView } from '@/components/activity-log-view'
 import { AddonGate, BillingPanel } from '@/components/billing-panel'
 import { AiSettingsPanel } from '@/components/ai-settings-panel'
 import { AiScoringPanel } from '@/components/ai-scoring-panel'
+import { AiAutomationWizard } from '@/components/ai-automation-wizard'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { SignOutButton } from '@/components/sign-out-button'
 import { useLocale } from '@/lib/i18n/context'
@@ -113,7 +114,7 @@ export function SettingsView(p: Props) {
       content: (
         <>
           <DealAutoCreatePanel />
-          <AddonGate addon="automation"><AutomationsPanel /></AddonGate>
+          <AddonGate addon="automation"><AiAutomationWizard /><AutomationsPanel /></AddonGate>
           <AddonGate addon="bots"><FlowsPanel /></AddonGate>
         </>
       ),

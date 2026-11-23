@@ -3,7 +3,10 @@
 import { useState } from 'react'
 import { useLocale } from '@/lib/i18n/context'
 
-export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS'
+export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS' | 'CLIENT_SILENT'
+
+// Условия, которые понимают и правила, и боты-цепочки. CLIENT_SILENT пока умеют только правила (AutomationsPanel).
+export const BASE_TRIGGERS: TriggerType[] = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS']
 
 // Раньше был статический словарь — стал функцией от t(), т.к. лейблы триггеров
 // используются и в списках (AutomationsPanel/FlowsPanel), не только внутри
@@ -14,6 +17,7 @@ export function triggerLabels(t: (key: string) => string): Record<TriggerType, s
     NEW_CONTACT: t('trigger.newContact'),
     NO_REPLY_TIMEOUT: t('trigger.noReplyTimeout'),
     OUTSIDE_HOURS: t('trigger.outsideHours'),
+    CLIENT_SILENT: t('trigger.clientSilent'),
   }
 }
 
@@ -56,7 +60,7 @@ export function initTriggerState(triggerType?: TriggerType, config?: any): Trigg
 
 export function triggerStateToConfig(s: TriggerState) {
   if (s.triggerType === 'KEYWORD') return { keywords: s.keywords.split(',').map((k) => k.trim()).filter(Boolean) }
-  if (s.triggerType === 'NO_REPLY_TIMEOUT') return { afterMinutes: Number(s.afterMinutes) || 30 }
+  if (s.triggerType === 'NO_REPLY_TIMEOUT' || s.triggerType === 'CLIENT_SILENT') return { afterMinutes: Number(s.afterMinutes) || 30 }
   if (s.triggerType === 'OUTSIDE_HOURS') return { startMinute: timeToMinutes(s.startTime), endMinute: timeToMinutes(s.endTime), days: Array.from(s.days) }
   return {}
 }
@@ -64,7 +68,7 @@ export function triggerStateToConfig(s: TriggerState) {
 // Форма настройки условия срабатывания — общая для плоских правил
 // (AutomationsPanel) и визуальных цепочек (FlowsPanel), чтобы "ключевые
 // слова" и "рабочие часы" выглядели и вели себя одинаково в обоих местах.
-export function TriggerFields({ state, onChange }: { state: TriggerState; onChange: (next: TriggerState) => void }) {
+export function TriggerFields({ state, onChange, types = BASE_TRIGGERS }: { state: TriggerState; onChange: (next: TriggerState) => void; types?: TriggerType[] }) {
   const { t } = useLocale()
   const TRIGGER_LABELS = triggerLabels(t)
   const DAYS = weekDays(t)
@@ -76,7 +80,7 @@ export function TriggerFields({ state, onChange }: { state: TriggerState; onChan
         onChange={(e) => onChange({ ...state, triggerType: e.target.value as TriggerType })}
         className="h-10 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
       >
-        {(Object.keys(TRIGGER_LABELS) as TriggerType[]).map((key) => <option key={key} value={key}>{TRIGGER_LABELS[key]}</option>)}
+        {types.map((key) => <option key={key} value={key}>{TRIGGER_LABELS[key]}</option>)}
       </select>
 
       {state.triggerType === 'KEYWORD' && (
@@ -97,6 +101,19 @@ export function TriggerFields({ state, onChange }: { state: TriggerState; onChan
           />
           <span className="text-xs text-muted-foreground">{t('trigger.minutesNoReply')}</span>
         </div>
+      )}
+
+      {state.triggerType === 'CLIENT_SILENT' && (
+        <>
+          <div className="mt-2 flex items-center gap-2">
+            <input
+              type="number" min={1} value={state.afterMinutes} onChange={(e) => onChange({ ...state, afterMinutes: Number(e.target.value) })}
+              className="h-10 w-24 rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+            />
+            <span className="text-xs text-muted-foreground">{t('trigger.minutesClientSilent')}</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{t('trigger.clientSilentHint')}</p>
+        </>
       )}
 
       {state.triggerType === 'OUTSIDE_HOURS' && (
