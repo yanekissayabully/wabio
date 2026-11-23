@@ -13,6 +13,7 @@ import { QuickRepliesPicker, type QuickReplyPick, type TemplateT } from '@/compo
 import { TemplateVariablesForm } from '@/components/template-variables-form'
 import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
 import { MAX_UPLOAD_BYTES, compressImage } from '@/lib/client-image'
+import { AiDraftButton, AiSummaryBar, VoiceTranscript } from '@/components/ai-chat-tools'
 
 type Message = {
   id: string
@@ -25,6 +26,7 @@ type Message = {
   mediaMimeType: string | null
   mediaFilename: string | null
   isVoiceNote: boolean
+  transcript?: string | null
   createdAt: string
   senderName: string | null
 }
@@ -797,6 +799,8 @@ export function InboxView({
           onScroll={(e) => { const el = e.currentTarget; stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 200 }}
           className="flex-1 space-y-3 overflow-y-auto p-5"
         >
+          {/* AI-сводка переписки — по кнопке, не тратит запросы сама по себе */}
+          {selected.messages.length > 0 && <AiSummaryBar contactId={selected.id} />}
           {hasOlder && (
             <button onClick={loadOlder} disabled={loadingOlder} className="mx-auto block rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted disabled:opacity-60">
               {loadingOlder ? t('inbox.loadingOlder') : t('inbox.loadOlder')}
@@ -837,6 +841,7 @@ export function InboxView({
                     <p className="mb-0.5 text-[10px] font-semibold text-primary">{m.senderName}</p>
                   )}
                   {MEDIA_TYPES.has(m.type) && <MediaBubble m={m} t={t} />}
+                  {m.type === 'audio' && !m.id.startsWith('tmp') && <VoiceTranscript messageId={m.id} transcript={m.transcript} />}
                   {m.body && <p className={`whitespace-pre-wrap break-words ${MEDIA_TYPES.has(m.type) ? 'mt-1.5' : ''}`}>{m.body}</p>}
                   <p className="mt-1 text-[10px] text-muted-foreground">{new Date(m.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}{m.status ? ` · ${m.status}` : ''}</p>
                   {m.status === 'failed' && m.error && <p className="mt-1 break-words text-[11px] font-medium text-red-600">⚠ {m.error}</p>}
@@ -926,6 +931,7 @@ export function InboxView({
                 <SquareSlash className="size-4" />
               </button>
               )}
+              <AiDraftButton contactId={selected.id} disabled={sending} onDraft={(text) => { setDraft(text); setDraftTemplate(null); setQuickOpen(false) }} onError={setError} />
               <textarea
                 value={draft}
                 rows={Math.min(6, Math.max(1, draft.split('\n').length))}

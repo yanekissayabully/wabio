@@ -1,0 +1,137 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { Sparkles, X, Loader2, FileAudio } from 'lucide-react'
+import { useLocale } from '@/lib/i18n/context'
+
+// AI в чате: сводка переписки, черновик ответа и расшифровка голосовых (запросы — /api/ai/*, логика — lib/ai.ts).
+const TEXT = {
+  ru: {
+    summary: 'AI-сводка',
+    summaryTitle: 'Сводка переписки',
+    refresh: 'Обновить',
+    draft: 'Предложить ответ',
+    transcribe: 'Расшифровать',
+    transcribing: 'Расшифровываю…',
+    failed: 'Не получилось, попробуйте ещё раз',
+  },
+  kk: {
+    summary: 'AI-түйіндеме',
+    summaryTitle: 'Хат алмасу түйіндемесі',
+    refresh: 'Жаңарту',
+    draft: 'Жауап ұсыну',
+    transcribe: 'Мәтінге айналдыру',
+    transcribing: 'Мәтінге айналдырып жатыр…',
+    failed: 'Болмады, қайталап көріңіз',
+  },
+}
+
+function useText() {
+  const { locale } = useLocale()
+  return TEXT[locale === 'kk' ? 'kk' : 'ru']
+}
+
+async function post(url: string, body: unknown): Promise<{ ok: true; data: Record<string, string> } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const data = await res.json().catch(() => ({}))
+    return res.ok ? { ok: true, data } : { ok: false, message: data.message || '' }
+  } catch {
+    return { ok: false, message: '' }
+  }
+}
+
+// Кнопка над перепиской и панель со сводкой: что хочет клиент, на чём остановились, следующий шаг, риски.
+export function AiSummaryBar({ contactId }: { contactId: string }) {
+  const tx = useText()
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [summary, setSummary] = useState('')
+  const [error, setError] = useState('')
+
+  // Новый чат — новая сводка.
+  useEffect(() => {
+    setOpen(false)
+    setSummary('')
+    setError('')
+  }, [contactId])
+
+  async function load() {
+    setOpen(true)
+    setLoading(true)
+    setError('')
+    const r = await post('/api/ai/summary', { contactId })
+    if (r.ok) setSummary(r.data.summary)
+    else setError(r.message || tx.failed)
+    setLoading(false)
+  }
+
+  if (!open) {
+    return (
+      <div className="flex justify-center">
+        <button onClick={load} className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground">
+          <Sparkles className="size-3.5 text-primary" />
+          {tx.summary}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3 text-sm">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-primary"><Sparkles className="size-3.5" />{tx.summaryTitle}</p>
+        <div className="flex items-center gap-1">
+          {!loading && <button onClick={load} className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted">{tx.refresh}</button>}
+          <button onClick={() => setOpen(false)} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="size-3.5" /></button>
+        </div>
+      </div>
+      {loading ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : error ? <p className="text-xs text-red-600">{error}</p> : <p className="whitespace-pre-wrap leading-6">{summary}</p>}
+    </div>
+  )
+}
+
+// Кнопка в композере: AI пишет черновик в поле ввода, сотрудник правит и отправляет сам.
+export function AiDraftButton({ contactId, onDraft, onError, disabled }: { contactId: string; onDraft: (text: string) => void; onError: (message: string) => void; disabled?: boolean }) {
+  const tx = useText()
+  const [loading, setLoading] = useState(false)
+  async function run() {
+    setLoading(true)
+    const r = await post('/api/ai/draft', { contactId })
+    if (r.ok) onDraft(r.data.text)
+    else onError(r.message || tx.failed)
+    setLoading(false)
+  }
+  return (
+    <button onClick={run} disabled={disabled || loading} title={tx.draft} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-primary transition hover:bg-primary/10 disabled:opacity-50">
+      {loading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+    </button>
+  )
+}
+
+// Под голосовым: готовая расшифровка или кнопка «Расшифровать».
+export function VoiceTranscript({ messageId, transcript }: { messageId: string; transcript?: string | null }) {
+  const tx = useText()
+  const [text, setText] = useState(transcript ?? '')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => setText(transcript ?? ''), [transcript])
+
+  if (text) return <p className="mt-1.5 whitespace-pre-wrap break-words border-l-2 border-primary/40 pl-2 text-xs italic text-muted-foreground">{text}</p>
+  async function run() {
+    setLoading(true)
+    setError('')
+    const r = await post('/api/ai/transcribe', { messageId })
+    if (r.ok) setText(r.data.text)
+    else setError(r.message || tx.failed)
+    setLoading(false)
+  }
+  return (
+    <div className="mt-1">
+      <button onClick={run} disabled={loading} className="flex items-center gap-1 text-[11px] font-semibold text-primary disabled:opacity-60">
+        {loading ? <Loader2 className="size-3 animate-spin" /> : <FileAudio className="size-3" />}
+        {loading ? tx.transcribing : tx.transcribe}
+      </button>
+      {error && <p className="mt-0.5 text-[11px] text-red-600">{error}</p>}
+    </div>
+  )
+}

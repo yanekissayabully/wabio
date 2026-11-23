@@ -21,6 +21,7 @@ type MessageRow = {
   mediaMimeType: string | null
   mediaFilename: string | null
   isVoiceNote: boolean
+  transcript: string | null
   createdAt: Date
   sender: { id: string; name: string | null; email: string } | null
 }
@@ -37,6 +38,7 @@ export function serializeMessage(m: MessageRow) {
     mediaMimeType: m.mediaMimeType,
     mediaFilename: m.mediaFilename,
     isVoiceNote: m.isVoiceNote,
+    transcript: m.transcript,
     createdAt: m.createdAt.toISOString(),
     senderName: m.sender?.name || m.sender?.email || null,
   }

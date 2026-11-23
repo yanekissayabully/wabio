@@ -236,6 +236,8 @@ model Company {
   capiSettings          CapiSettings?
   instagramAccounts     InstagramAccount[]
   telegramAccounts      TelegramAccount[]
+  aiSettings            AiSettings?
+  aiUsage               AiUsage[]
   capiEvents            CapiEvent[]
   snippets              Snippet[]
   broadcasts            Broadcast[]
@@ -674,6 +676,7 @@ model Message {
   mediaId       String?
   mediaMimeType String?
   mediaFilename String?
+  transcript      String? // расшифровка голосового (AI, lib/ai.ts)
   isVoiceNote   Boolean @default(false)
   // Instagram отдаёт вложение прямой временной ссылкой (не media_id, как WhatsApp) —
   // храним её и отдаём файл через /api/media, как и у WhatsApp.
@@ -1136,4 +1139,27 @@ model TelegramBusinessConnection {
   updatedAt     DateTime        @updatedAt
 
   @@index([accountId])
+}
+
+// AI в CRM (lib/ai.ts): что AI знает о компании, тон ответов и месячный лимит расходов на OpenAI.
+model AiSettings {
+  companyId       String   @id
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enabled         Boolean  @default(true)
+  knowledge       String   @default("") // до 4000 символов: гарантия, сроки, доставка, оплата и т.п.
+  tone            String   @default("business") // business | friendly | brief
+  monthlyLimitUsd Float    @default(10)
+  updatedAt       DateTime @updatedAt
+}
+
+// Расход на AI по месяцам (USD), чтобы не выйти за лимит компании.
+model AiUsage {
+  id        String  @id @default(cuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  month     String // YYYY-MM
+  costUsd   Float   @default(0)
+  requests  Int     @default(0)
+
+  @@unique([companyId, month])
 }
