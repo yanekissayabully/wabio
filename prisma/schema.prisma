@@ -241,6 +241,7 @@ model Company {
   conversationScores    ConversationScore[]
   requisites            CompanyRequisites?
   documents             Document[]
+  payments              Payment[]
   capiEvents            CapiEvent[]
   snippets              Snippet[]
   broadcasts            Broadcast[]
@@ -624,6 +625,7 @@ model Deal {
   tagLinks     DealTag[]
   notes        DealNote[]
   documents    Document[]
+  payments     Payment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -883,6 +885,8 @@ enum AutomationTriggerType {
   NO_REPLY_TIMEOUT // клиент написал, менеджер не ответил N минут
   OUTSIDE_HOURS // входящее вне рабочих часов, заданных в самом правиле
   CLIENT_SILENT // мы написали последними, а клиент молчит N минут (только плоские правила)
+  DOCUMENT_SIGNED // клиент подписал документ (lib/documents.ts)
+  PAYMENT_RECEIVED // по сделке подтверждена оплата (lib/payments.ts)
 }
 
 model Automation {
@@ -1210,6 +1214,7 @@ model CompanyRequisites {
   vatPayer      Boolean  @default(false)
   vatRate       Int      @default(16)
   contractTerms String   @default("") // условия договора; пусто — стандартный каркас
+  kaspiPayLink  String   @default("") // ссылка на оплату Kaspi (pay.kaspi.kz/…) — кнопка на странице счёта
   updatedAt     DateTime @updatedAt
 }
 
@@ -1260,4 +1265,52 @@ model Document {
   @@unique([companyId, type, number])
   @@index([dealId])
   @@index([contactId])
+}
+
+// Оплаты по сделке (lib/payments.ts): ручные отметки менеджера (наличные, перевод, Kaspi, карта) и чеки Kaspi,
+// которые клиент прислал в чат PDF-файлом — они приходят как PENDING и ждут подтверждения менеджера.
+enum PayMethod {
+  CASH
+  TRANSFER
+  KASPI
+  CARD
+  OTHER
+}
+
+enum PaymentKind {
+  PAYMENT
+  REFUND
+}
+
+enum PaymentStatus {
+  PENDING // чек распознан, ждёт подтверждения
+  CONFIRMED
+  REJECTED
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  companyId     String
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId        String?
+  deal          Deal?         @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  contactId     String?
+  amount        Int // тенге
+  kind          PaymentKind   @default(PAYMENT)
+  method        PayMethod     @default(KASPI)
+  status        PaymentStatus @default(CONFIRMED)
+  source        String        @default("manual") // manual | kaspi_receipt
+  receiptNo     String? // номер чека Kaspi — защита от повторной отправки одного чека
+  messageId     String? // сообщение с чеком
+  check         Json? // что проверили в чеке: kaspi, получатель, сумма, фрагмент текста
+  note          String        @default("")
+  createdById   String?
+  confirmedById String?
+  confirmedAt   DateTime?
+  paidAt        DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+
+  @@unique([companyId, receiptNo])
+  @@index([dealId])
+  @@index([companyId, status])
 }

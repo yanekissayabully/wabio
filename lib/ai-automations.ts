@@ -9,13 +9,14 @@ import type { BotAction } from '@/lib/bot-actions'
 // названия шаблонов, тегов и сотрудников сверяются с данными компании, а то, что выполнить нельзя, отбрасывается
 // с понятным предупреждением.
 
-const TRIGGERS = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS', 'CLIENT_SILENT'] as const
-const ACTIONS = ['SEND_TEXT', 'SEND_TEMPLATE', 'ADD_TAG', 'ASSIGN', 'CREATE_TASK'] as const
+const TRIGGERS = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS', 'CLIENT_SILENT', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED'] as const
+const ACTIONS = ['SEND_TEXT', 'SEND_TEMPLATE', 'ADD_TAG', 'ASSIGN', 'CREATE_TASK', 'MOVE_STAGE'] as const
+const DOC_TYPES = ['QUOTE', 'INVOICE', 'CONTRACT', 'ACT'] as const
 const WHATSAPP_WINDOW_MIN = 24 * 60
 const MAX_RULES = 8
 
-type RawAction = { type: string; text: string | null; templateName: string | null; tagName: string | null; userEmail: string | null; title: string | null }
-type RawRule = { name: string; triggerType: string; keywords: string[]; afterMinutes: number | null; startTime: string | null; endTime: string | null; days: number[]; actions: RawAction[]; explanation: string }
+type RawAction = { type: string; text: string | null; templateName: string | null; tagName: string | null; userEmail: string | null; title: string | null; stageName: string | null }
+type RawRule = { name: string; triggerType: string; keywords: string[]; afterMinutes: number | null; startTime: string | null; endTime: string | null; days: number[]; docTypes: string[]; actions: RawAction[]; explanation: string }
 
 // Действие плана: то, что пойдёт в движок, плюс подпись для превью. Тег может ещё не существовать — создастся при применении.
 export type PlanAction =
@@ -24,6 +25,7 @@ export type PlanAction =
   | { type: 'ADD_TAG'; tagName: string }
   | { type: 'ASSIGN'; userId: string; label: string }
   | { type: 'CREATE_TASK'; title: string }
+  | { type: 'MOVE_STAGE'; stageId: string; label: string }
 export type PlanRule = { name: string; triggerType: AutomationTriggerType; triggerConfig: Record<string, unknown>; actions: PlanAction[]; explanation: string }
 export type AutomationPlan = { rules: PlanRule[]; warnings: string[] }
 
@@ -38,7 +40,7 @@ const PLAN_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['name', 'triggerType', 'keywords', 'afterMinutes', 'startTime', 'endTime', 'days', 'actions', 'explanation'],
+        required: ['name', 'triggerType', 'keywords', 'afterMinutes', 'startTime', 'endTime', 'days', 'docTypes', 'actions', 'explanation'],
         properties: {
           name: { type: 'string' },
           triggerType: { type: 'string', enum: [...TRIGGERS] },
@@ -47,14 +49,15 @@ const PLAN_SCHEMA = {
           startTime: str,
           endTime: str,
           days: { type: 'array', items: { type: 'integer' } },
+          docTypes: { type: 'array', items: { type: 'string', enum: [...DOC_TYPES] } },
           explanation: { type: 'string' },
           actions: {
             type: 'array',
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['type', 'text', 'templateName', 'tagName', 'userEmail', 'title'],
-              properties: { type: { type: 'string', enum: [...ACTIONS] }, text: str, templateName: str, tagName: str, userEmail: str, title: str },
+              required: ['type', 'text', 'templateName', 'tagName', 'userEmail', 'title', 'stageName'],
+              properties: { type: { type: 'string', enum: [...ACTIONS] }, text: str, templateName: str, tagName: str, userEmail: str, title: str, stageName: str },
             },
           },
         },
@@ -71,13 +74,14 @@ const hhmm = (s: string | null, fallback: number) => {
 }
 
 async function companyContext(companyId: string) {
-  const [templates, tags, users, existing] = await Promise.all([
+  const [templates, tags, users, existing, stages] = await Promise.all([
     db.template.findMany({ where: { companyId, status: 'APPROVED' }, select: { id: true, name: true, displayName: true, language: true } }),
     db.tag.findMany({ where: { companyId }, select: { id: true, name: true } }),
     db.user.findMany({ where: { companyId }, select: { id: true, name: true, email: true, role: true } }),
     db.automation.findMany({ where: { companyId }, select: { name: true, triggerType: true } }),
+    db.pipelineStage.findMany({ where: { companyId }, orderBy: { order: 'asc' }, select: { id: true, name: true } }),
   ])
-  return { templates, tags, users, existing }
+  return { templates, tags, users, existing, stages }
 }
 
 // Превращает ответ AI в правила движка: сверяет названия с данными компании и отбрасывает невыполнимое.
@@ -87,6 +91,7 @@ export function resolvePlan(raw: { rules?: RawRule[] }, ctx: Awaited<ReturnType<
   // AI может назвать шаблон техническим именем или человекочитаемым — принимаем оба.
   const byTemplate = new Map(ctx.templates.flatMap((t) => [[t.name.toLowerCase(), t], ...(t.displayName ? [[t.displayName.toLowerCase(), t]] : [])] as [string, (typeof ctx.templates)[number]][]))
   const byEmail = new Map(ctx.users.map((u) => [u.email.toLowerCase(), u]))
+  const byStage = new Map(ctx.stages.map((s) => [s.name.toLowerCase(), s]))
 
   for (const r of (raw.rules ?? []).slice(0, MAX_RULES)) {
     if (!TRIGGERS.includes(r.triggerType as (typeof TRIGGERS)[number])) continue
@@ -105,6 +110,8 @@ export function resolvePlan(raw: { rules?: RawRule[] }, ctx: Awaited<ReturnType<
     } else if (triggerType === 'OUTSIDE_HOURS') {
       const days = [...new Set((r.days ?? []).map(Number).filter((d) => d >= 0 && d <= 6))]
       triggerConfig = { startMinute: hhmm(r.startTime, 9 * 60), endMinute: hhmm(r.endTime, 18 * 60), days: days.length ? days : [1, 2, 3, 4, 5] }
+    } else if (triggerType === 'DOCUMENT_SIGNED') {
+      triggerConfig = { docTypes: [...new Set((r.docTypes ?? []).filter((d) => DOC_TYPES.includes(d as (typeof DOC_TYPES)[number])))] }
     }
     const silentLong = triggerType === 'CLIENT_SILENT' && Number(triggerConfig.afterMinutes) >= WHATSAPP_WINDOW_MIN - 60
 
@@ -127,6 +134,10 @@ export function resolvePlan(raw: { rules?: RawRule[] }, ctx: Awaited<ReturnType<
         else warnings.push(`«${name}»: сотрудник ${a.userEmail} не найден — назначение пропущено`)
       } else if (a.type === 'CREATE_TASK' && a.title?.trim()) {
         actions.push({ type: 'CREATE_TASK', title: a.title.trim().slice(0, 200) })
+      } else if (a.type === 'MOVE_STAGE' && a.stageName) {
+        const st = byStage.get(a.stageName.trim().toLowerCase())
+        if (st) actions.push({ type: 'MOVE_STAGE', stageId: st.id, label: st.name })
+        else warnings.push(`«${name}»: этап «${a.stageName}» не найден в воронке — действие пропущено`)
       }
     }
     if (!actions.length) {
@@ -151,14 +162,17 @@ export async function buildAutomationPlan(companyId: string, request: string): P
     '— NEW_CONTACT: самое первое сообщение нового клиента;',
     '— NO_REPLY_TIMEOUT: клиент написал, а менеджер не ответил afterMinutes минут;',
     '— OUTSIDE_HOURS: клиент написал вне рабочего времени (startTime/endTime в формате ЧЧ:ММ, days — рабочие дни 0=вс … 6=сб);',
-    '— CLIENT_SILENT: мы написали последними, а клиент молчит afterMinutes минут.',
-    'Действия: SEND_TEXT (text) — сообщение клиенту; SEND_TEMPLATE (templateName — только из списка ниже); ADD_TAG (tagName); ASSIGN (userEmail — только из списка ниже); CREATE_TASK (title) — задача менеджеру.',
+    '— CLIENT_SILENT: мы написали последними, а клиент молчит afterMinutes минут;',
+    '— DOCUMENT_SIGNED: клиент подписал документ (docTypes: QUOTE — КП, INVOICE — счёт, CONTRACT — договор, ACT — акт; пусто — любой);',
+    '— PAYMENT_RECEIVED: по сделке подтверждена оплата.',
+    'Действия: SEND_TEXT (text) — сообщение клиенту; SEND_TEMPLATE (templateName — только из списка ниже); ADD_TAG (tagName); ASSIGN (userEmail — только из списка ниже); CREATE_TASK (title) — задача менеджеру; MOVE_STAGE (stageName — только из этапов воронки ниже) — перевести сделку на этап.',
     'Ограничение WhatsApp: обычный текст можно отправить только в течение 24 часов после последнего сообщения клиента. Для CLIENT_SILENT от суток и дольше используй SEND_TEMPLATE (если подходящий есть) или CREATE_TASK.',
     'Тексты клиенту — коротко, вежливо, как живой менеджер, на русском. Не создавай правила, которые уже есть. Не выдумывай шаблоны и сотрудников. Неиспользуемые поля заполняй null или пустым списком.',
     `Не больше ${MAX_RULES} правил. explanation — одно предложение для владельца, что делает правило.`,
     `\nОдобренные шаблоны WhatsApp: ${ctx.templates.length ? ctx.templates.map((t) => `«${t.name}»${t.displayName ? ` — ${t.displayName}` : ''} (${t.language})`).join(', ') : 'нет'}`,
     `Теги: ${ctx.tags.length ? ctx.tags.map((t) => t.name).join(', ') : 'нет (можно предложить новые)'}`,
     `Сотрудники: ${ctx.users.map((u) => `${u.name || '—'} <${u.email}> (${u.role})`).join(', ')}`,
+    `Этапы воронки: ${ctx.stages.map((s) => `«${s.name}»`).join(', ')}`,
     `Уже есть правила: ${ctx.existing.length ? ctx.existing.map((a) => `«${a.name}» (${a.triggerType})`).join(', ') : 'нет'}`,
   ].join('\n')
 
@@ -187,6 +201,7 @@ export async function applyAutomationPlan(companyId: string, plan: AutomationPla
   // План пришёл из браузера — повторно проверяем, что ссылки ведут на объекты этой компании.
   const templateIds = new Set(ctx.templates.map((t) => t.id))
   const userIds = new Set(ctx.users.map((u) => u.id))
+  const stageIds = new Set(ctx.stages.map((s) => s.id))
   const tagByName = new Map(ctx.tags.map((t) => [t.name.toLowerCase(), t.id]))
   let order = await db.automation.count({ where: { companyId } })
   let created = 0
@@ -199,6 +214,7 @@ export async function applyAutomationPlan(companyId: string, plan: AutomationPla
       else if (a.type === 'SEND_TEMPLATE' && templateIds.has(a.templateId)) actions.push({ type: 'SEND_TEMPLATE', templateId: a.templateId })
       else if (a.type === 'ASSIGN' && userIds.has(a.userId)) actions.push({ type: 'ASSIGN', userId: a.userId })
       else if (a.type === 'CREATE_TASK' && typeof a.title === 'string' && a.title.trim()) actions.push({ type: 'CREATE_TASK', title: a.title.trim().slice(0, 200) })
+      else if (a.type === 'MOVE_STAGE' && stageIds.has(a.stageId)) actions.push({ type: 'MOVE_STAGE', stageId: a.stageId })
       else if (a.type === 'ADD_TAG' && typeof a.tagName === 'string' && a.tagName.trim()) {
         const key = a.tagName.trim().toLowerCase()
         let tagId = tagByName.get(key)

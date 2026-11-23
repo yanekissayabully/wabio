@@ -9,7 +9,7 @@ import { db } from '@/lib/db'
 // Агент видит только свои и неразобранные сделки (та же логика, что в инбоксе).
 
 export type TodayItem = {
-  kind: 'waiting' | 'followUp' | 'task' | 'stuck'
+  kind: 'waiting' | 'followUp' | 'task' | 'stuck' | 'payment'
   contactId: string | null
   dealId: string | null
   title: string // имя клиента или название задачи
@@ -89,12 +89,34 @@ export async function buildToday(user: { id: string; companyId: string; role: st
     kind: 'task', contactId: t.deal?.contactId ?? null, dealId: t.deal?.id ?? null, title: t.title, detail: t.deal?.title ?? '', since: (t.dueAt ?? now).toISOString(), assigneeName: null,
   }))
 
+  // Чеки Kaspi из чатов, которые ждут подтверждения (агент — только по своим и неразобранным сделкам).
+  const pendingRows = await db.payment.findMany({
+    where: {
+      companyId: user.companyId,
+      status: 'PENDING',
+      ...(isAgent ? { OR: [{ deal: { assigneeId: user.id } }, { deal: { assigneeId: null } }, { dealId: null }] } : {}),
+    },
+    orderBy: { createdAt: 'asc' },
+    take: LIMIT,
+    select: { amount: true, createdAt: true, contactId: true, dealId: true, deal: { select: { title: true, contact: { select: { name: true, username: true } } } } },
+  })
+  const payments: TodayItem[] = pendingRows.map((p) => ({
+    kind: 'payment',
+    contactId: p.contactId,
+    dealId: p.dealId,
+    title: p.deal?.contact.name || (p.deal?.contact.username ? `@${p.deal.contact.username}` : p.deal?.title || 'Клиент'),
+    detail: p.amount > 0 ? `Чек Kaspi на ${p.amount.toLocaleString('ru-RU')} ₸` : 'Чек Kaspi, сумма не распознана',
+    since: p.createdAt.toISOString(),
+    assigneeName: null,
+  }))
+
   const byOldest = (a: TodayItem, b: TodayItem) => a.since.localeCompare(b.since)
   return {
     waiting: waiting.sort(byOldest).slice(0, LIMIT),
     followUp: followUp.sort(byOldest).slice(0, LIMIT),
     tasks,
     stuck: stuck.sort(byOldest).slice(0, LIMIT),
-    counts: { waiting: waiting.length, followUp: followUp.length, tasks: taskRows.length, stuck: stuck.length },
+    payments,
+    counts: { waiting: waiting.length, followUp: followUp.length, tasks: taskRows.length, stuck: stuck.length, payments: payments.length },
   }
 }

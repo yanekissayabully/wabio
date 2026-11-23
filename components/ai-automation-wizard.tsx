@@ -10,6 +10,7 @@ type Action =
   | { type: 'ADD_TAG'; tagName: string }
   | { type: 'ASSIGN'; userId: string; label: string }
   | { type: 'CREATE_TASK'; title: string }
+  | { type: 'MOVE_STAGE'; stageId: string; label: string }
 type Rule = { name: string; triggerType: string; triggerConfig: Record<string, unknown>; actions: Action[]; explanation: string }
 type Plan = { rules: Rule[]; warnings: string[] }
 
@@ -17,7 +18,7 @@ const TEXT = {
   ru: {
     title: 'AI соберёт автоматизации',
     subtitle: 'Напишите словами, что должно происходить само. AI предложит правила, вы проверите тексты и включите.',
-    placeholder: 'Например: если клиент молчит сутки после нашего сообщения — поставь менеджеру задачу напомнить. Ночью и в выходные отвечай, что ответим утром. Если спрашивают про цену — ставь тег «Цена».',
+    placeholder: 'Например: если клиент молчит сутки после нашего сообщения — поставь менеджеру задачу напомнить. Ночью и в выходные отвечай, что ответим утром. Когда клиент подписал договор — переведи сделку на «Оплата», а после оплаты — в «Производство».',
     build: 'Собрать правила',
     building: 'AI думает…',
     enable: 'Включить сразу (иначе правила создадутся выключенными — включите в списке ниже)',
@@ -36,6 +37,12 @@ const TEXT = {
         case 'NO_REPLY_TIMEOUT': return `Менеджер не ответил ${dur(c.afterMinutes)}`
         case 'OUTSIDE_HOURS': return `Написали вне рабочего времени ${t(c.startMinute)}–${t(c.endMinute)}`
         case 'CLIENT_SILENT': return `Клиент молчит ${dur(c.afterMinutes)} после нашего сообщения`
+        case 'DOCUMENT_SIGNED': {
+          const names: Record<string, string> = { QUOTE: 'КП', INVOICE: 'счёт', CONTRACT: 'договор', ACT: 'акт' }
+          const types = ((c as { docTypes?: string[] }).docTypes ?? []).map((d) => names[d] ?? d)
+          return `Клиент подписал ${types.length ? types.join(', ') : 'документ'}`
+        }
+        case 'PAYMENT_RECEIVED': return 'Получена оплата по сделке'
         default: return r.triggerType
       }
     },
@@ -46,6 +53,7 @@ const TEXT = {
         case 'ADD_TAG': return `Поставить тег «${a.tagName}»`
         case 'ASSIGN': return `Назначить на ${a.label}`
         case 'CREATE_TASK': return `Задача менеджеру: «${a.title}»`
+        case 'MOVE_STAGE': return `Перевести сделку на этап «${a.label}»`
       }
     },
   },

@@ -8,6 +8,7 @@ import { evaluateFlowMessage } from '@/lib/flows-engine'
 import { markWaitingClient } from '@/lib/chat-status'
 import { dispatchStageEvent, referralData } from '@/lib/capi'
 import { signByMessage } from '@/lib/documents'
+import { processInboundReceipt } from '@/lib/payments'
 
 export const runtime = 'nodejs'
 
@@ -224,6 +225,17 @@ async function processMessages(value: any) {
     await signByMessage({ companyId: account.companyId, contactId: contact.id, body: message.body, messageId: message.id, channel: 'WhatsApp', peer: `+${waId}` }).catch((e) =>
       console.error('signByMessage failed:', e),
     )
+
+    // PDF в чате может быть чеком Kaspi — разбираем после ответа Meta, чтобы не задерживать вебхук (lib/payments.ts).
+    if (message.type === 'document') {
+      const companyId = account.companyId
+      const check = () => processInboundReceipt(companyId, message.id).catch((e) => console.error('kaspi receipt check failed:', e))
+      try {
+        after(check)
+      } catch {
+        void check()
+      }
+    }
 
     const inboundCount = await db.message.count({ where: { contactId: contact.id, direction: 'INBOUND' } })
     const triggerCtx = {

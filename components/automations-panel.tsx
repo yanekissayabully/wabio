@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { Bot, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
-import { TriggerFields, triggerLabels, initTriggerState, triggerStateToConfig, type TriggerType, BASE_TRIGGERS } from '@/components/trigger-fields'
+import { TriggerFields, triggerLabels, initTriggerState, triggerStateToConfig, type TriggerType, BASE_TRIGGERS, RULE_ONLY_TRIGGERS } from '@/components/trigger-fields'
 import { useLocale } from '@/lib/i18n/context'
 
-type ActionType = 'SEND_TEXT' | 'SEND_TEMPLATE' | 'ADD_TAG' | 'ASSIGN' | 'CREATE_TASK'
+type ActionType = 'SEND_TEXT' | 'SEND_TEMPLATE' | 'ADD_TAG' | 'ASSIGN' | 'CREATE_TASK' | 'MOVE_STAGE'
 
 type Action =
   | { type: 'SEND_TEXT'; text: string }
@@ -13,6 +13,7 @@ type Action =
   | { type: 'ADD_TAG'; tagId: string }
   | { type: 'ASSIGN'; userId: string }
   | { type: 'CREATE_TASK'; title: string }
+  | { type: 'MOVE_STAGE'; stageId: string }
 
 type Automation = {
   id: string
@@ -27,6 +28,7 @@ type Automation = {
 type Tag = { id: string; name: string; color: string }
 type Member = { id: string; name: string | null; email: string }
 type Template = { id: string; name: string; status: string; language: string }
+type Stage = { id: string; name: string }
 
 function actionLabels(t: (key: string) => string): Record<ActionType, string> {
   return {
@@ -35,6 +37,7 @@ function actionLabels(t: (key: string) => string): Record<ActionType, string> {
     ADD_TAG: t('automations.action.addTag'),
     ASSIGN: t('automations.action.assign'),
     CREATE_TASK: t('automations.action.createTask'),
+    MOVE_STAGE: t('automations.action.moveStage'),
   }
 }
 
@@ -43,6 +46,7 @@ function emptyAction(type: ActionType): Action {
   if (type === 'SEND_TEMPLATE') return { type, templateId: '' }
   if (type === 'ADD_TAG') return { type, tagId: '' }
   if (type === 'ASSIGN') return { type, userId: '' }
+  if (type === 'MOVE_STAGE') return { type, stageId: '' }
   return { type, title: '' }
 }
 
@@ -161,6 +165,10 @@ function AutomationForm({
   const [actions, setActions] = useState<Action[]>(initial?.actions?.length ? initial.actions : [emptyAction('SEND_TEXT')])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [stages, setStages] = useState<Stage[]>([])
+  useEffect(() => {
+    fetch('/api/stages').then((r) => (r.ok ? r.json() : null)).then((d) => setStages(d?.stages ?? [])).catch(() => null)
+  }, [])
 
   function updateAction(i: number, next: Action) {
     setActions((prev) => prev.map((a, idx) => (idx === i ? next : a)))
@@ -175,6 +183,7 @@ function AutomationForm({
       if (a.type === 'ADD_TAG' && !a.tagId) { setError(t('automations.errNoTag')); return }
       if (a.type === 'ASSIGN' && !a.userId) { setError(t('automations.errNoAssignee')); return }
       if (a.type === 'CREATE_TASK' && !a.title.trim()) { setError(t('automations.errNoTaskText')); return }
+      if (a.type === 'MOVE_STAGE' && !a.stageId) { setError(t('automations.errNoStage')); return }
     }
 
     setSaving(true)
@@ -195,7 +204,7 @@ function AutomationForm({
         className="h-10 rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
       />
 
-      <TriggerFields types={[...BASE_TRIGGERS, 'CLIENT_SILENT']} state={trigger} onChange={setTrigger} />
+      <TriggerFields types={[...BASE_TRIGGERS, ...RULE_ONLY_TRIGGERS]} state={trigger} onChange={setTrigger} />
 
       <div>
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('automations.whatToDo')}</p>
@@ -233,6 +242,12 @@ function AutomationForm({
                   <select value={a.userId} onChange={(e) => updateAction(i, { ...a, userId: e.target.value })} className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary">
                     <option value="">{t('automations.chooseAssignee')}</option>
                     {members.map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
+                  </select>
+                )}
+                {a.type === 'MOVE_STAGE' && (
+                  <select value={a.stageId} onChange={(e) => updateAction(i, { ...a, stageId: e.target.value })} className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary">
+                    <option value="">{t('automations.chooseStage')}</option>
+                    {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 )}
                 {a.type === 'CREATE_TASK' && (

@@ -3,7 +3,10 @@
 import { useState } from 'react'
 import { useLocale } from '@/lib/i18n/context'
 
-export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS' | 'CLIENT_SILENT'
+export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS' | 'CLIENT_SILENT' | 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED'
+// Условия, которые умеют только плоские правила (AutomationsPanel), не боты-цепочки.
+export const RULE_ONLY_TRIGGERS: TriggerType[] = ['CLIENT_SILENT', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED']
+const DOC_TYPE_LABELS: Record<string, string> = { QUOTE: 'КП', INVOICE: 'Счёт', CONTRACT: 'Договор', ACT: 'Акт' }
 
 // Условия, которые понимают и правила, и боты-цепочки. CLIENT_SILENT пока умеют только правила (AutomationsPanel).
 export const BASE_TRIGGERS: TriggerType[] = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS']
@@ -18,6 +21,8 @@ export function triggerLabels(t: (key: string) => string): Record<TriggerType, s
     NO_REPLY_TIMEOUT: t('trigger.noReplyTimeout'),
     OUTSIDE_HOURS: t('trigger.outsideHours'),
     CLIENT_SILENT: t('trigger.clientSilent'),
+    DOCUMENT_SIGNED: t('trigger.documentSigned'),
+    PAYMENT_RECEIVED: t('trigger.paymentReceived'),
   }
 }
 
@@ -45,6 +50,7 @@ export type TriggerState = {
   startTime: string
   endTime: string
   days: Set<number>
+  docTypes: Set<string>
 }
 
 export function initTriggerState(triggerType?: TriggerType, config?: any): TriggerState {
@@ -55,6 +61,7 @@ export function initTriggerState(triggerType?: TriggerType, config?: any): Trigg
     startTime: minutesToTime(config?.startMinute ?? 9 * 60),
     endTime: minutesToTime(config?.endMinute ?? 18 * 60),
     days: new Set(config?.days ?? [1, 2, 3, 4, 5]),
+    docTypes: new Set(config?.docTypes ?? []),
   }
 }
 
@@ -62,6 +69,7 @@ export function triggerStateToConfig(s: TriggerState) {
   if (s.triggerType === 'KEYWORD') return { keywords: s.keywords.split(',').map((k) => k.trim()).filter(Boolean) }
   if (s.triggerType === 'NO_REPLY_TIMEOUT' || s.triggerType === 'CLIENT_SILENT') return { afterMinutes: Number(s.afterMinutes) || 30 }
   if (s.triggerType === 'OUTSIDE_HOURS') return { startMinute: timeToMinutes(s.startTime), endMinute: timeToMinutes(s.endTime), days: Array.from(s.days) }
+  if (s.triggerType === 'DOCUMENT_SIGNED') return { docTypes: Array.from(s.docTypes) }
   return {}
 }
 
@@ -114,6 +122,23 @@ export function TriggerFields({ state, onChange, types = BASE_TRIGGERS }: { stat
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{t('trigger.clientSilentHint')}</p>
         </>
+      )}
+
+      {state.triggerType === 'DOCUMENT_SIGNED' && (
+        <div className="mt-2">
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(DOC_TYPE_LABELS).map(([v, label]) => (
+              <button
+                key={v} type="button"
+                onClick={() => onChange({ ...state, docTypes: new Set(state.docTypes.has(v) ? [...state.docTypes].filter((x) => x !== v) : [...state.docTypes, v]) })}
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${state.docTypes.has(v) ? 'bg-ink text-ink-foreground' : 'bg-muted text-muted-foreground'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{t('trigger.docTypesHint')}</p>
+        </div>
       )}
 
       {state.triggerType === 'OUTSIDE_HOURS' && (

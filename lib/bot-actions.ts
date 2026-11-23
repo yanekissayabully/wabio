@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { markWaitingClient } from '@/lib/chat-status'
 import { decryptToken } from '@/lib/token-crypto'
+import { moveDealToStage } from '@/lib/deal-stage'
 
 // Действия, которые умеет выполнять и плоское правило (lib/automations-engine.ts),
 // и шаг визуальной цепочки (lib/flows-engine.ts) — вынесены сюда, чтобы не
@@ -12,6 +13,7 @@ export type BotAction =
   | { type: 'ADD_TAG'; tagId: string }
   | { type: 'ASSIGN'; userId: string }
   | { type: 'CREATE_TASK'; title: string }
+  | { type: 'MOVE_STAGE'; stageId: string }
 
 export type BotActionContext = {
   companyId: string
@@ -97,6 +99,16 @@ export async function runBotAction(action: BotAction, ctx: BotActionContext) {
       if (openDeal) {
         await db.deal.update({ where: { id: openDeal.id }, data: { assigneeId: action.userId, assignedAt: new Date() } })
       }
+      break
+    }
+    case 'MOVE_STAGE': {
+      // Последняя сделка клиента (в т.ч. только что закрытая не трогается: берём открытую, если есть).
+      const deal =
+        (await db.deal.findFirst({ where: { contactId: ctx.contactId, pipelineStage: { isWon: false, isLost: false } }, orderBy: { createdAt: 'desc' } })) ??
+        (await db.deal.findFirst({ where: { contactId: ctx.contactId }, orderBy: { createdAt: 'desc' } }))
+      if (!deal) throw new Error('у клиента нет сделки')
+      if (deal.companyId !== ctx.companyId) throw new Error('сделка другой компании')
+      await moveDealToStage(deal.id, action.stageId)
       break
     }
     case 'CREATE_TASK': {

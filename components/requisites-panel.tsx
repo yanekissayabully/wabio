@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { FileSignature } from 'lucide-react'
 
-type Req = { legalName: string; bin: string; address: string; bankName: string; iik: string; bik: string; kbe: string; director: string; directorTitle: string; phone: string; email: string; vatPayer: boolean; vatRate: number; contractTerms: string }
-const EMPTY: Req = { legalName: '', bin: '', address: '', bankName: '', iik: '', bik: '', kbe: '17', director: '', directorTitle: 'Директор', phone: '', email: '', vatPayer: false, vatRate: 16, contractTerms: '' }
+type Req = { legalName: string; bin: string; address: string; bankName: string; iik: string; bik: string; kbe: string; director: string; directorTitle: string; phone: string; email: string; vatPayer: boolean; vatRate: number; contractTerms: string; kaspiPayLink: string }
+const EMPTY: Req = { legalName: '', bin: '', address: '', bankName: '', iik: '', bik: '', kbe: '17', director: '', directorTitle: 'Директор', phone: '', email: '', vatPayer: false, vatRate: 16, contractTerms: '', kaspiPayLink: '' }
 
 const FIELDS: [keyof Req, string, string][] = [
   ['legalName', 'Название', 'ТОО «Ромашка» или ИП Иванов И.И.'],
@@ -18,6 +18,7 @@ const FIELDS: [keyof Req, string, string][] = [
   ['directorTitle', 'Должность', 'Директор'],
   ['phone', 'Телефон', ''],
   ['email', 'Email', ''],
+  ['kaspiPayLink', 'Ссылка на оплату Kaspi (кнопка на странице счёта)', 'https://pay.kaspi.kz/pay/…'],
 ]
 
 // Реквизиты компании для шапки и подписей документов, плюс условия договора.

@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { MessageCircleWarning, BellRing, ListTodo, Hourglass, RefreshCw, ChevronRight, PartyPopper } from 'lucide-react'
+import { MessageCircleWarning, BellRing, ListTodo, Hourglass, RefreshCw, ChevronRight, PartyPopper, Wallet } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
 
-type Item = { kind: 'waiting' | 'followUp' | 'task' | 'stuck'; contactId: string | null; dealId: string | null; title: string; detail: string; since: string; assigneeName: string | null }
-type Data = { waiting: Item[]; followUp: Item[]; tasks: Item[]; stuck: Item[]; counts: Record<'waiting' | 'followUp' | 'tasks' | 'stuck', number> }
+type Item = { kind: 'waiting' | 'followUp' | 'task' | 'stuck' | 'payment'; contactId: string | null; dealId: string | null; title: string; detail: string; since: string; assigneeName: string | null }
+type Data = { waiting: Item[]; followUp: Item[]; tasks: Item[]; stuck: Item[]; payments: Item[]; counts: Record<'waiting' | 'followUp' | 'tasks' | 'stuck' | 'payments', number> }
 
 const TEXT = {
   ru: {
@@ -20,6 +20,8 @@ const TEXT = {
     tasksHint: 'Срок сегодня или уже прошёл',
     stuck: 'Сделки стоят',
     stuckHint: 'Не двигались по этапам 7+ дней',
+    payments: 'Подтвердить оплату',
+    paymentsHint: 'Клиент прислал чек Kaspi — проверьте в «Оплата»',
     empty: 'Всё сделано — никто не ждёт',
     more: (n: number) => `и ещё ${n}`,
     ago: (s: string) => s,
@@ -36,6 +38,8 @@ const TEXT = {
     tasksHint: 'Мерзімі бүгін немесе өтіп кеткен',
     stuck: 'Мәмілелер тұрып қалды',
     stuckHint: '7+ күн кезеңдер бойынша қозғалмады',
+    payments: 'Төлемді растау',
+    paymentsHint: 'Клиент Kaspi чегін жіберді — «Төлем» бөлімінде тексеріңіз',
     empty: 'Бәрі орындалды — ешкім күтпейді',
     more: (n: number) => `тағы ${n}`,
     ago: (s: string) => s,
@@ -68,6 +72,7 @@ export function TodayView({ onOpenChat }: { onOpenChat: (contactId: string) => v
 
   const groups: { key: keyof Data['counts']; items: Item[]; title: string; hint: string; Icon: typeof BellRing; tone: string }[] = data
     ? [
+        { key: 'payments', items: data.payments ?? [], title: tx.payments, hint: tx.paymentsHint, Icon: Wallet, tone: 'text-emerald-700 bg-emerald-50' },
         { key: 'waiting', items: data.waiting, title: tx.waiting, hint: tx.waitingHint, Icon: MessageCircleWarning, tone: 'text-red-600 bg-red-50' },
         { key: 'tasks', items: data.tasks, title: tx.tasks, hint: tx.tasksHint, Icon: ListTodo, tone: 'text-amber-700 bg-amber-50' },
         { key: 'followUp', items: data.followUp, title: tx.followUp, hint: tx.followUpHint, Icon: BellRing, tone: 'text-primary bg-primary/10' },

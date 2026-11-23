@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import type { DocumentType, Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
+import { evaluateEventTriggers } from '@/lib/automations-engine'
 
 // Документы клиентам: КП, счёт на оплату, договор, акт. Создаются из чата, у каждого публичная ссылка /d/<token>.
 // Подпись: клиент отправляет в свой чат (WhatsApp, Telegram или Instagram) фразу с одноразовым кодом; вебхук
@@ -220,5 +221,9 @@ export async function signByMessage(opts: { companyId: string; contactId: string
   if (doc.dealId) {
     await db.dealNote.create({ data: { dealId: doc.dealId, text: `✅ Клиент подписал: ${DOC_LABELS[doc.type]} №${doc.number} (${opts.channel}, ${now.toLocaleString('ru-RU', { timeZone: 'Asia/Almaty' })})` } })
   }
+  // Автоматизации «Документ подписан» (например, перевести сделку на этап «Оплата»). Ошибка не отменяет подпись.
+  await evaluateEventTriggers({ companyId: opts.companyId, contactId: opts.contactId, triggerType: 'DOCUMENT_SIGNED', eventKey: `doc:${doc.id}`, docType: doc.type }).catch((e) =>
+    console.error('DOCUMENT_SIGNED automations failed:', e),
+  )
   return signed
 }

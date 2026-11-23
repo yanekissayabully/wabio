@@ -5,7 +5,7 @@ import { DEFAULT_CONTRACT_TERMS } from '@/lib/documents'
 
 export const runtime = 'nodejs'
 
-const FIELDS = ['legalName', 'bin', 'address', 'bankName', 'iik', 'bik', 'kbe', 'director', 'directorTitle', 'phone', 'email', 'contractTerms'] as const
+const FIELDS = ['legalName', 'bin', 'address', 'bankName', 'iik', 'bik', 'kbe', 'director', 'directorTitle', 'phone', 'email', 'contractTerms', 'kaspiPayLink'] as const
 
 // GET: реквизиты компании для документов. PUT: изменить (владелец или админ).
 export async function GET(req: NextRequest) {

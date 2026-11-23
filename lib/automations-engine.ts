@@ -155,3 +155,40 @@ export async function runAllNoReplyAutomations() {
   for (const companyId of companyIds) total += await runNoReplyAutomations(companyId)
   return total
 }
+
+// События вне переписки: подпись документа и подтверждённая оплата. eventKey («doc:<id>», «pay:<id>») — защита от
+// повторного срабатывания (тот же уникальный индекс AutomationRun, что и для сообщений). Отвечаем с номера WhatsApp,
+// на который клиент писал последним; если клиент из Telegram/Instagram, отправка текста не сработает, остальное — да.
+export async function evaluateEventTriggers(opts: {
+  companyId: string
+  contactId: string
+  triggerType: 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED'
+  eventKey: string
+  docType?: string
+}) {
+  const automations = await db.automation.findMany({
+    where: { companyId: opts.companyId, enabled: true, triggerType: opts.triggerType },
+    orderBy: { order: 'asc' },
+  })
+  if (automations.length === 0) return 0
+  const contact = await db.contact.findUnique({ where: { id: opts.contactId }, select: { waId: true, companyId: true } })
+  if (!contact || contact.companyId !== opts.companyId) return 0
+  const lastWa = await db.message.findFirst({ where: { contactId: opts.contactId, whatsappAccountId: { not: null } }, orderBy: { createdAt: 'desc' }, select: { whatsappAccountId: true } })
+  let fired = 0
+  for (const automation of automations) {
+    const docTypes = ((automation.triggerConfig as { docTypes?: string[] }) ?? {}).docTypes ?? []
+    if (opts.triggerType === 'DOCUMENT_SIGNED' && docTypes.length && (!opts.docType || !docTypes.includes(opts.docType))) continue
+    const ok = await fire(automation, {
+      companyId: opts.companyId,
+      contactId: opts.contactId,
+      waId: contact.waId,
+      whatsappAccountId: lastWa?.whatsappAccountId ?? '',
+      messageId: opts.eventKey,
+      messageBody: null,
+      isNewContact: false,
+      occurredAt: new Date(),
+    })
+    if (ok) fired++
+  }
+  return fired
+}

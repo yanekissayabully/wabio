@@ -1,5 +1,6 @@
 import { after } from 'next/server'
 import { signByMessage } from '@/lib/documents'
+import { processInboundReceipt } from '@/lib/payments'
 import { db } from '@/lib/db'
 import { notifyInboundMessage } from '@/lib/push'
 import { pickAssignee } from '@/lib/distribution'
@@ -20,6 +21,15 @@ export async function afterInboundMessage(opts: {
   await signByMessage({ companyId, contactId: contact.id, body: opts.message.body, messageId: opts.message.id, channel: source, peer: contact.username ? `@${contact.username}` : opts.peerId }).catch((e) =>
     console.error('signByMessage failed:', e),
   )
+  // PDF может быть чеком Kaspi (lib/payments.ts) — разбираем в фоне.
+  if (opts.message.type === 'document') {
+    const check = () => processInboundReceipt(companyId, opts.message.id).catch((e) => console.error('kaspi receipt check failed:', e))
+    try {
+      after(check)
+    } catch {
+      void check()
+    }
+  }
   const label = contact.name || (contact.username ? `@${contact.username}` : source)
 
   // Пуш в мобильное приложение. Ошибка не должна ломать приём вебхука.

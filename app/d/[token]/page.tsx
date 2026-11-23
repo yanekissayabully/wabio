@@ -34,6 +34,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ token
     if (digits) waLink = `https://wa.me/${digits}?text=${encodeURIComponent(signPhrase(doc))}`
   }
   const channelName = contact?.channel === 'TELEGRAM' ? 'Telegram' : contact?.channel === 'INSTAGRAM' ? 'Instagram' : 'WhatsApp'
+  const kaspiLink = doc.type === 'INVOICE' ? (await db.companyRequisites.findUnique({ where: { companyId: doc.companyId }, select: { kaspiPayLink: true } }))?.kaspiPayLink : null
+  const kaspiSafe = kaspiLink && /^https:\/\/([a-z0-9-]+\.)*kaspi\.kz\//i.test(kaspiLink) ? kaspiLink : null
 
   const party = (label: string, lines: (string | false | null | undefined)[]) => (
     <div>
@@ -104,6 +106,14 @@ export default async function DocumentPage({ params }: { params: Promise<{ token
             <p className="mt-1 text-neutral-600">{amountInWords(doc.total)}</p>
           </div>
         </section>
+
+        {kaspiSafe && (
+          <section className="mt-6 rounded-2xl bg-red-50 p-5 text-sm print:hidden">
+            <p className="font-semibold">Оплатить через Kaspi</p>
+            <p className="mt-1 text-neutral-600">После оплаты пришлите чек из приложения Kaspi («Поделиться» → PDF) в чат с нами — мы подтвердим оплату.</p>
+            <a href={kaspiSafe} className="mt-3 inline-flex h-11 items-center rounded-xl bg-red-600 px-5 font-semibold text-white">Оплатить {formatKzt(doc.total)}</a>
+          </section>
+        )}
 
         {doc.type === 'ACT' && <p className="mt-5 text-sm">Работы (услуги) выполнены полностью и в срок. Заказчик претензий по объёму, качеству и срокам не имеет.</p>}
 

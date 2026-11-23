@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature } from 'lucide-react'
+import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature, Wallet } from 'lucide-react'
 import { DealEditor } from '@/components/deal-editor'
 import { ContactEditor } from '@/components/contact-editor'
 import { TagT } from '@/components/tag-picker'
@@ -15,6 +15,7 @@ import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
 import { MAX_UPLOAD_BYTES, compressImage } from '@/lib/client-image'
 import { AiDraftButton, AiSummaryBar, VoiceTranscript } from '@/components/ai-chat-tools'
 import { DocumentsModal } from '@/components/documents-modal'
+import { PaymentsModal } from '@/components/payments-modal'
 
 type Message = {
   id: string
@@ -244,6 +245,7 @@ export function InboxView({
 
   const [draft, setDraft] = useState('')
   const [docsOpen, setDocsOpen] = useState(false)
+  const [payOpen, setPayOpen] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   // Пикер "/шаблон" — открывается кнопкой или набором "/" в начале поля
@@ -766,6 +768,13 @@ export function InboxView({
               <FileSignature className="size-3.5" />
               Документ
             </button>
+            <button
+              onClick={() => setPayOpen(true)}
+              className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-muted"
+            >
+              <Wallet className="size-3.5" />
+              Оплата
+            </button>
           </div>
           <div className="relative shrink-0 lg:hidden">
             <button onClick={() => setMoreMenuOpen((v) => !v)} className="grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted">
@@ -804,6 +813,13 @@ export function InboxView({
                   >
                     <FileSignature className="size-4 text-muted-foreground" />
                     Документ
+                  </button>
+                  <button
+                    onClick={() => { setPayOpen(true); setMoreMenuOpen(false) }}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium transition hover:bg-muted"
+                  >
+                    <Wallet className="size-4 text-muted-foreground" />
+                    Оплата
                   </button>
                 </div>
               </>
@@ -1167,6 +1183,7 @@ export function InboxView({
         </div>
       </div>
 
+      {payOpen && selected && <PaymentsModal contactId={selected.id} onClose={() => setPayOpen(false)} />}
       {docsOpen && selected && (
         <DocumentsModal contactId={selected.id} contactName={selected.name ?? ''} onClose={() => setDocsOpen(false)} onInsert={(text) => setDraft(text)} />
       )}
