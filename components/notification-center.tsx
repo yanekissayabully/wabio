@@ -70,6 +70,8 @@ export function NotificationCenter() {
     window.addEventListener(SELF_ACTION_EVENT, bumpBaseline)
 
     async function poll() {
+      // Скрытая вкладка не опрашивает: незачем нагружать базу ради экрана, который никто не видит.
+      if (document.hidden) return
       try {
         const res = await fetch(`/api/notifications/poll?since=${encodeURIComponent(sinceRef.current)}`)
         if (res.ok && !cancelled) {
@@ -106,7 +108,10 @@ export function NotificationCenter() {
     }
 
     const interval = setInterval(poll, POLL_MS)
-    return () => { cancelled = true; clearInterval(interval); window.removeEventListener(SELF_ACTION_EVENT, bumpBaseline) }
+    // Вернулись на вкладку — сразу подтягиваем накопившееся, не ждём следующего тика.
+    const onVisible = () => { if (!document.hidden) poll() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { cancelled = true; clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(SELF_ACTION_EVENT, bumpBaseline) }
   }, [t, router])
 
   if (toasts.length === 0) return null

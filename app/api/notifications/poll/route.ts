@@ -27,23 +27,12 @@ export async function GET(req: NextRequest) {
   // Права доступа на чаты — та же логика, что и в app/inbox/page.tsx: AGENT
   // видит только свои и ещё не разобранные диалоги. Эти два запроса друг от
   // друга не зависят (карта строится из обоих результатов в памяти) — параллельно.
-  let visibleContactIds: string[] | null = null
-  if (dbUser.role === 'AGENT') {
-    const [openDeals, allContacts] = await Promise.all([
-      db.deal.findMany({
-        where: { companyId: dbUser.companyId, pipelineStage: { isWon: false, isLost: false } },
-        select: { contactId: true, assigneeId: true },
-      }),
-      db.contact.findMany({ where: { companyId: dbUser.companyId }, select: { id: true } }),
-    ])
-    const dealByContact = new Map<string, { assigneeId: string | null }>()
-    for (const d of openDeals) if (!dealByContact.has(d.contactId)) dealByContact.set(d.contactId, d)
-    visibleContactIds = allContacts
-      .filter((c) => {
-        const deal = dealByContact.get(c.id)
-        return !deal || !deal.assigneeId || deal.assigneeId === dbUser.id
-      })
-      .map((c) => c.id)
+  // Агент видит чат, если по нему нет открытой сделки, закреплённой за кем-то другим. Условие уходит в сам запрос,
+  // а не строится из выгрузки ВСЕХ контактов и сделок компании на каждый опрос (раньше это были десятки КБ
+  // каждые 5 секунд на каждую вкладку и основной источник трафика базы).
+  const isAgent = dbUser.role === 'AGENT'
+  const othersOpenDeal = {
+    deals: { some: { pipelineStage: { isWon: false, isLost: false }, assigneeId: { not: null }, NOT: { assigneeId: dbUser.id } } },
   }
 
   // Раньше все запросы этого роута шли строго последовательно один за другим
@@ -58,7 +47,7 @@ export async function GET(req: NextRequest) {
         companyId: dbUser.companyId,
         direction: 'INBOUND',
         createdAt: { gt: since, lte: now },
-        ...(visibleContactIds ? { contactId: { in: visibleContactIds } } : {}),
+        ...(isAgent ? { contact: { NOT: othersOpenDeal } } : {}),
       },
       orderBy: { createdAt: 'asc' },
       include: { contact: { select: { id: true, name: true, waId: true } } },
@@ -106,7 +95,9 @@ export async function GET(req: NextRequest) {
     // не нужно перечислять модели по отдельности — просто спрашиваем, было
     // ли что-то новое с прошлого опроса, и если да — клиент сам дёрнет
     // router.refresh() и подтянет свежие данные без ручной перезагрузки.
-    db.activityLog.count({ where: { companyId: dbUser.companyId, createdAt: { gt: since, lte: now } } }),
+    // Считаем только действия людей: записи от вебхуков и фоновых задач (actorUserId пустой) сопровождаются
+    // новым сообщением, которое поймано выше, и не должны перезагружать страницу у всех открытых вкладок.
+    db.activityLog.count({ where: { companyId: dbUser.companyId, actorUserId: { not: null }, createdAt: { gt: since, lte: now } } }),
   ])
 
   const slaAlerts: { id: string; title: string; contactName: string }[] = []

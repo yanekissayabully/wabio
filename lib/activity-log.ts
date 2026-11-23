@@ -20,7 +20,9 @@ export const WRITE_OPERATIONS = new Set([
 // PushToken — техническая запись устройства, обновляется при каждом запуске
 // приложения; это не действие пользователя, журнал она бы только засоряла.
 // CapiEvent — технический журнал отправки событий в Meta (lib/capi.ts), у него есть свой интерфейс.
-const NOT_LOGGED_MODELS = new Set(['ActivityLog', 'Message', 'PushToken', 'CapiEvent'])
+// WebhookEvent — сырой журнал Meta: он сам и есть журнал, а дубль его тела в ActivityLog раздул таблицу (на 23.11.2026
+// это 63% записей и 131 МБ из 179 МБ базы). RateLimitHit — технические счётчики попыток входа.
+const NOT_LOGGED_MODELS = new Set(['ActivityLog', 'Message', 'PushToken', 'CapiEvent', 'WebhookEvent', 'RateLimitHit'])
 
 // Поля вроде access-токенов WhatsApp или инвайт-токенов не должны осесть в
 // открытом виде в журнале действий, который смогут читать админы компаний.
