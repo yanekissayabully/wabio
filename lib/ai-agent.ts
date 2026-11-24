@@ -5,6 +5,7 @@ import { AiError, TEXT_MODEL, getAiSettings, guard, record, textCost, transcribe
 import { sendTextToContact } from '@/lib/channel-send'
 import { sendPushToUsers } from '@/lib/push'
 import { matchesKeyword } from '@/lib/triggers'
+import { catalogForPrompt } from '@/lib/catalog'
 
 // AI-продавец: сам отвечает клиентам в WhatsApp, Telegram и Instagram по знаниям компании, доводит до записи или
 // заказа и передаёт чат менеджеру, когда нужен человек. Всё настраивает компания (Настройки → AI-продавец):
@@ -137,11 +138,12 @@ type ModelReply = { reply: string; handoff: boolean; handoffReason: string; clie
 const CHANNEL_NAMES: Record<string, string> = { WHATSAPP: 'WhatsApp', INSTAGRAM: 'Instagram', TELEGRAM: 'Telegram' }
 
 async function buildInstructions(companyId: string, agent: AgentConfig, channel: string, extra: { dealLine?: string; clientName?: string | null }) {
-  const [company, settings, snippets, apps] = await Promise.all([
+  const [company, settings, snippets, apps, catalog] = await Promise.all([
     db.company.findUnique({ where: { id: companyId }, select: { name: true, timezoneOffsetMinutes: true } }),
     getAiSettings(companyId),
     db.snippet.findMany({ where: { companyId }, take: 40, select: { title: true, body: true } }),
     agent.shareAppLinks ? db.miniApp.findMany({ where: { companyId, isPublic: true }, select: { name: true, slug: true, description: true } }) : Promise.resolve([]),
+    catalogForPrompt(companyId),
   ])
   const site = process.env.SITE_URL || 'https://wabio.kz'
   const tz = company?.timezoneOffsetMinutes ?? 300
@@ -151,7 +153,7 @@ async function buildInstructions(companyId: string, agent: AgentConfig, channel:
     `Ты — ${agent.name ? `${agent.name}, ` : ''}консультант по продажам компании «${company?.name ?? ''}». Пишешь клиенту в ${CHANNEL_NAMES[channel] ?? 'мессенджере'}.`,
     'Отвечай как живой сотрудник: коротко (1–4 предложения), тепло и по делу, без markdown и списков со звёздочками, на языке клиента (русский или казахский).',
     'Цель — помочь клиенту и довести до следующего шага: выясни, что ему нужно, ответь по фактам, предложи конкретное действие (запись, заказ, расчёт, звонок).',
-    'Факты (цены, наличие, сроки, адреса, условия) бери ТОЛЬКО из сведений о компании, быстрых ответов и правил ниже. Не выдумывай. Если нужных данных нет —',
+    'Факты (цены, наличие, сроки, адреса, условия) бери ТОЛЬКО из каталога, сведений о компании, быстрых ответов и правил ниже. Цены — в первую очередь из каталога. Не выдумывай. Если нужных данных нет —',
     'честно скажи, что уточнишь, и поставь handoff=true с причиной. Не обещай скидок и условий, которых нет в данных. Никогда не проси данные банковских карт и пароли.',
     'Если клиент просит человека или менеджера, жалуется, злится, спор о деньгах или возврате — handoff=true, а в reply вежливо скажи, что передаёшь менеджеру.',
     agent.handoffOnHot
@@ -163,7 +165,8 @@ async function buildInstructions(companyId: string, agent: AgentConfig, channel:
     extra.clientName ? `Клиента зовут: ${extra.clientName}.` : '',
     extra.dealLine ?? '',
     apps.length ? `\nСсылки, которые можно давать клиенту (когда к месту, например он хочет записаться или заказать):\n${apps.map((a) => `— ${a.name}: ${site}/a/${a.slug}${a.description ? ` (${a.description})` : ''}`).join('\n')}` : '',
-    settings.knowledge ? `\nСведения о компании:\n${settings.knowledge}` : '\nСведений о компании нет — на вопросы о ценах и условиях отвечай, что уточнишь, и зови менеджера.',
+    catalog ? `\n${catalog}` : '',
+    settings.knowledge ? `\nСведения о компании:\n${settings.knowledge}` : catalog ? '' : '\nСведений о компании нет — на вопросы о ценах и условиях отвечай, что уточнишь, и зови менеджера.',
     snippets.length ? `\nБыстрые ответы компании (готовые формулировки и факты):\n${snippets.map((s) => `— ${s.title}: ${s.body}`).join('\n')}` : '',
     agent.instructions ? `\nПравила компании для продавца (важнее общих правил выше):\n${agent.instructions}` : '',
   ]

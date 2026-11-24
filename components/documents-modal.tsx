@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { X, Plus, Trash2, Copy, ExternalLink, MessageSquarePlus, Loader2, FileSignature } from 'lucide-react'
+import { ProductPicker } from '@/components/product-picker'
 
 type DocType = 'QUOTE' | 'INVOICE' | 'CONTRACT' | 'ACT'
 type Doc = { id: string; type: DocType; number: number; status: 'DRAFT' | 'SENT' | 'SIGNED' | 'CANCELLED'; total: number; url: string; signPhrase: string; signedAt: string | null; createdAt: string }
@@ -37,6 +38,15 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
     setDocs(d?.documents ?? [])
   }
   useEffect(() => { load() }, [contactId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Позиции сделки клиента — сразу в новый документ (если в сделке есть товары).
+  useEffect(() => {
+    if (!creating) return
+    fetch(`/api/contacts/${contactId}/deal-items`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const rows: { name: string; qty: number; unit: string; price: number }[] = d?.items ?? []
+      if (rows.length) setItems((cur) => (cur.length === 1 && !cur[0].name.trim() ? rows.map((r) => ({ name: r.name, qty: String(r.qty), unit: r.unit, price: String(r.price) })) : cur))
+    }).catch(() => null)
+  }, [creating, contactId])
 
   const total = items.reduce((s, i) => s + Math.round((Number(i.qty) || 0) * (Number(i.price) || 0)), 0)
 
@@ -121,6 +131,7 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
             {type === 'QUOTE' && <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Что сделаем, сроки, условия" className="rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-primary" />}
 
             <p className="font-semibold">Позиции</p>
+            <ProductPicker onPick={(p) => setItems((s) => [...s.filter((x) => x.name.trim()), { name: p.name, qty: '1', unit: p.unit, price: String(p.price) }])} />
             {items.map((it, i) => (
               <div key={i} className="grid grid-cols-[1fr_64px_64px_96px_auto] gap-1.5">
                 <input value={it.name} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Наименование" className={input} />
@@ -131,7 +142,9 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
               </div>
             ))}
             <div className="flex items-center justify-between">
-              <button onClick={() => setItems((s) => [...s, emptyItem()])} className="flex items-center gap-1 text-xs font-semibold text-primary"><Plus className="size-3.5" />Позиция</button>
+              <span className="flex items-center gap-2">
+                <button onClick={() => setItems((s) => [...s, emptyItem()])} className="flex items-center gap-1 text-xs font-semibold text-primary"><Plus className="size-3.5" />Позиция</button>
+              </span>
               <p className="font-semibold">Итого: {kzt(total)}</p>
             </div>
             {error && <p className="text-xs text-red-600">{error}</p>}

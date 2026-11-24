@@ -2,6 +2,7 @@ import OpenAI, { toFile } from 'openai'
 import { db } from '@/lib/db'
 import { openMessageMedia } from '@/lib/media-source'
 import { decryptToken, encryptToken } from '@/lib/token-crypto'
+import { catalogForPrompt } from '@/lib/catalog'
 
 // AI в CRM на OpenAI: черновик ответа клиенту, сводка переписки, расшифровка голосовых.
 // Модели меняются переменными окружения; по умолчанию — проверенные на 23.11.2026:
@@ -144,12 +145,13 @@ async function generate(companyId: string, client: OpenAI, instructions: string,
 export async function draftReply(companyId: string, contactId: string) {
   const { settings, client } = await guard(companyId)
   const ctx = await chatContext(companyId, contactId)
-  const snippets = await db.snippet.findMany({ where: { companyId }, take: 30, select: { title: true, body: true } })
+  const [snippets, catalog] = await Promise.all([db.snippet.findMany({ where: { companyId }, take: 30, select: { title: true, body: true } }), catalogForPrompt(companyId)])
   const instructions = [
     `Ты помогаешь менеджеру компании «${ctx.companyName}» отвечать клиентам в ${ctx.channel}.`,
     'Напиши ОДИН следующий ответ менеджера клиенту на основе переписки. Отвечай на языке клиента (русский или казахский).',
     `Тон: ${TONES[settings.tone] ?? TONES.business}`,
-    'Не выдумывай цены, сроки, наличие и условия: бери их только из сведений о компании и быстрых ответов ниже. Если нужных данных нет — вежливо уточни у клиента или пообещай уточнить.',
+    'Не выдумывай цены, сроки, наличие и условия: бери их только из каталога, сведений о компании и быстрых ответов ниже. Если нужных данных нет — вежливо уточни у клиента или пообещай уточнить.',
+    catalog ? `\n${catalog}` : '',
     'Пиши как живой человек в мессенджере: коротко, без markdown, без подписи. Верни только текст сообщения.',
     settings.knowledge ? `\nСведения о компании:\n${settings.knowledge}` : '',
     snippets.length ? `\nБыстрые ответы компании:\n${snippets.map((s) => `— ${s.title}: ${s.body}`).join('\n')}` : '',

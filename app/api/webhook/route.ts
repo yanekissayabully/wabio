@@ -11,6 +11,7 @@ import { signByMessage } from '@/lib/documents'
 import { processInboundReceipt } from '@/lib/payments'
 import { scheduleAgentReply } from '@/lib/ai-agent'
 import { firstStageFor } from '@/lib/pipelines'
+import { handleWaOrder } from '@/lib/wa-catalog'
 import { onDealCreated } from '@/lib/deal-events'
 
 export const runtime = 'nodejs'
@@ -229,6 +230,11 @@ async function processMessages(value: any) {
     await signByMessage({ companyId: account.companyId, contactId: contact.id, body: message.body, messageId: message.id, channel: 'WhatsApp', peer: `+${waId}` }).catch((e) =>
       console.error('signByMessage failed:', e),
     )
+
+    // Корзина из каталога WhatsApp: позиции в сделку и понятный текст в переписке (lib/wa-catalog.ts).
+    if (isNewMessage && msg.type === 'order' && msg.order) {
+      await handleWaOrder(account.companyId, contact.id, message.id, msg.order).catch((e) => console.error('wa order failed:', e))
+    }
 
     // PDF в чате может быть чеком Kaspi — разбираем после ответа Meta, чтобы не задерживать вебхук (lib/payments.ts).
     if (message.type === 'document') {

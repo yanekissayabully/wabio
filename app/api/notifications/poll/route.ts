@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { runNoReplyAutomations, runStuckAutomations } from '@/lib/automations-engine'
+import { maybeSyncKaspi } from '@/lib/kaspi-shop'
 import { runNoReplyFlows } from '@/lib/flows-engine'
 
 export const runtime = 'nodejs'
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
     // что и у SLA-чека выше (крону на Vercel Hobby нельзя доверить минутную
     // точность). Дедуп от повторного срабатывания — внутри самих движков.
     // + «сделка стоит на этапе N дней» — та же частота проверки.
-    runNoReplyAutomations(dbUser.companyId, now).then(async (n) => n + (await runStuckAutomations(dbUser.companyId, now))),
+    runNoReplyAutomations(dbUser.companyId, now).then(async (n) => { maybeSyncKaspi(dbUser.companyId); return n + (await runStuckAutomations(dbUser.companyId, now)) }),
     runNoReplyFlows(dbUser.companyId, now),
     // Живой сигнал "что-то ещё изменилось" (не входящее сообщение — те уже
     // ловятся выше отдельно) — сделка перетащена на другой этап, тег

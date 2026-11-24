@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { runPaymentChecks, runNpsRequests, runReengagement, runAutoCloseInactiveChats } from '@/lib/automation'
 import { runAllNoReplyAutomations, runAllStuckAutomations } from '@/lib/automations-engine'
+import { syncAllKaspiShops } from '@/lib/kaspi-shop'
 import { runAllNoReplyFlows } from '@/lib/flows-engine'
 import { purgeDueAccounts } from '@/lib/account-deletion'
 import { refreshExpiringTokens } from '@/lib/instagram'
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
     runNpsRequests(),
     runReengagement(),
     runAutoCloseInactiveChats(),
-    runAllNoReplyAutomations().then(async (n) => n + (await runAllStuckAutomations())),
+    runAllNoReplyAutomations().then(async (n) => n + (await runAllStuckAutomations()) + (await syncAllKaspiShops().catch(() => 0))),
     runAllNoReplyFlows(),
     purgeDueAccounts().catch((e) => {
       console.error('purgeDueAccounts failed:', e)

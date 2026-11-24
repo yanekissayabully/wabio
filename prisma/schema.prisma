@@ -247,6 +247,9 @@ model Company {
   contactFieldGroups    ContactFieldGroup[]
   pipelineStages        PipelineStage[]
   pipelines             Pipeline[]
+  products              Product[]
+  kaspiShop             KaspiShop?
+  kaspiOrders           KaspiOrder[]
   tasks                 Task[]
   chatFolders           ChatFolder[]
   tags                  Tag[]
@@ -542,6 +545,9 @@ model WhatsAppAccount {
   accessToken        String? // хранится зашифрованным (AES-256-GCM, см. lib/token-crypto.ts) — прозрачно шифруется/расшифровывается расширением Prisma-клиента в lib/db.ts
   twoStepPin         String? // PIN двухэтапной проверки, установленный при регистрации номера на Cloud API — может понадобиться Meta повторно при миграции/восстановлении номера
   status             WhatsAppAccountStatus @default(PENDING)
+  // Каталог товаров Meta, привязанный к номеру (lib/wa-catalog.ts): показывается в профиле WhatsApp, из него — карточки товаров и корзина.
+  catalogId          String?
+  catalogSyncedAt    DateTime?
   isCoexistence      Boolean               @default(false) // подключён через WhatsApp Business App Coexistence — номер остаётся живым в приложении на телефоне, регистрация на Cloud API (/register) не делается, история/контакты подтягиваются через smb_app_data
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
@@ -652,6 +658,7 @@ model Deal {
   notes        DealNote[]
   documents    Document[]
   payments     Payment[]
+  items        DealItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1446,4 +1453,83 @@ model AiAgent {
   maxRepliesPerChat Int      @default(20) // не больше ответов AI в один чат за сутки
   shareAppLinks     Boolean  @default(true) // давать ссылки на опубликованные приложения (онлайн-запись и т.п.)
   updatedAt         DateTime @updatedAt
+}
+
+// Каталог товаров и услуг компании (lib/catalog.ts): позиции сделки, счета и КП, цены для AI-продавца,
+// каталог в профиле WhatsApp. sku — артикул: по нему товар узнаётся в каталоге Meta и в заказах Kaspi.
+model Product {
+  id          String     @id @default(cuid())
+  companyId   String
+  company     Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  description String     @default("")
+  price       Int // ₸
+  unit        String     @default("шт")
+  sku         String     @default("")
+  category    String     @default("")
+  imageUrl    String?
+  active      Boolean    @default(true)
+  waStatus    String     @default("") // "" — не выгружали в WhatsApp | synced | error
+  waError     String     @default("")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  dealItems   DealItem[]
+
+  @@index([companyId, active])
+}
+
+// Позиция сделки: товар из каталога (или вручную), количество и цена на момент продажи. Сумма сделки = сумма позиций.
+model DealItem {
+  id        String   @id @default(cuid())
+  dealId    String
+  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name      String
+  qty       Float    @default(1)
+  unit      String   @default("шт")
+  price     Int
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([dealId])
+}
+
+// Магазин на Kaspi.kz (lib/kaspi-shop.ts): заказы приходят в CRM сделками, клиенту — сообщения о статусе.
+model KaspiShop {
+  companyId          String    @id
+  company            Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  token              String // X-Auth-Token из кабинета продавца, зашифрован (lib/token-crypto.ts)
+  tokenLast4         String
+  enabled            Boolean   @default(true)
+  stageId            String? // этап для новых заказов; null — первый этап основной воронки
+  autoAccept         Boolean   @default(false) // принимать новые заказы в Kaspi автоматически
+  newOrderTemplateId String? // шаблон WhatsApp «заказ принят»
+  doneTemplateId     String? // шаблон WhatsApp «заказ выдан»
+  lastSyncAt         DateTime?
+  lastError          String    @default("")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model KaspiOrder {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kaspiId      String
+  code         String
+  status       String
+  state        String
+  total        Int
+  customerName String   @default("")
+  phone        String   @default("")
+  dealId       String?
+  contactId    String?
+  orderedAt    DateTime
+  notified     String[] @default([]) // какие сообщения клиенту уже ушли: new, done
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([companyId, kaspiId])
+  @@index([companyId, orderedAt])
 }

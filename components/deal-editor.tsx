@@ -1,5 +1,7 @@
 'use client'
 
+import { DealItems } from '@/components/deal-items'
+
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { lossReasons, paymentMethods, deliveryMethods } from '@/lib/deal-constants'
@@ -140,8 +142,12 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
             </select>
           </Field>
 
+          <Field label="Товары и услуги">
+            <DealItems dealId={dealId} onBudget={(budget) => { setDeal((prev) => (prev ? { ...prev, budget } : prev)); onChanged?.() }} />
+          </Field>
+
           <Field label={t('dealEditor.budget')}>
-            <input type="number" defaultValue={deal.budget ?? ''} onBlur={(e) => patchDeal({ budget: e.target.value ? Number(e.target.value) : null })} className={inp} />
+            <input key={`budget-${deal.budget ?? 'none'}`} type="number" defaultValue={deal.budget ?? ''} onBlur={(e) => patchDeal({ budget: e.target.value ? Number(e.target.value) : null })} className={inp} />
           </Field>
 
           {deal.pipelineStage?.isLost && (
