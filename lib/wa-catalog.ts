@@ -33,11 +33,31 @@ async function graph(account: Account, method: 'GET' | 'POST', path: string, par
   const json = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; error_subcode?: number }; [k: string]: unknown }
   if (!res.ok || json.error) {
     const e = json.error ?? {}
-    // 10 / 200 / 190(scope) — нет разрешения у приложения или токена
-    if (e.code === 10 || e.code === 200 || e.code === 3 || /permission/i.test(e.message ?? '')) throw new CatalogError('permission', 'У приложения Wabio нет доступа к каталогам Meta (разрешение catalog_management)')
-    throw new CatalogError('meta', e.message || `Meta ответила ошибкой ${res.status}`)
+    const step = `${method} ${path.replace(/^\d+/, '{id}').replace(/\/\d+/g, '/{id}')}`
+    console.error('wa catalog: Meta error', step, JSON.stringify(e))
+    // 10 / 200 / 3 — нет разрешения у приложения или токена. Показываем ответ Meta и права токена —
+    // по ним сразу видно, чего не хватает (сам токен не раскрывается).
+    if (e.code === 10 || e.code === 200 || e.code === 3 || /permission/i.test(e.message ?? '')) {
+      const scopes = await tokenScopes(account.accessToken ?? '')
+      throw new CatalogError('permission', `Meta не дала доступ (шаг ${step}): ${e.message ?? 'нет разрешения'}. Права токена номера: ${scopes ?? 'не удалось узнать'}`)
+    }
+    throw new CatalogError('meta', `${e.message || `Meta ответила ошибкой ${res.status}`} (шаг ${step})`)
   }
   return json
+}
+
+// Какие права есть у токена номера (debug_token с ключом приложения) — только названия прав.
+async function tokenScopes(token: string) {
+  const appId = process.env.META_APP_ID
+  const appSecret = process.env.META_APP_SECRET
+  if (!token || !appId || !appSecret) return null
+  try {
+    const r = await fetch(`${GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${appId}|${appSecret}`, { signal: AbortSignal.timeout(10_000) })
+    const j = (await r.json()) as { data?: { scopes?: string[] } }
+    return j.data?.scopes?.join(', ') ?? null
+  } catch {
+    return null
+  }
 }
 
 export async function primaryAccount(companyId: string) {
