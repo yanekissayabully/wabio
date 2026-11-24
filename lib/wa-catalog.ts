@@ -30,9 +30,11 @@ async function graph(account: Account, method: 'GET' | 'POST', path: string, par
     init.body = JSON.stringify(params)
   }
   const res = await fetch(url, init)
-  const json = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; error_subcode?: number }; [k: string]: unknown }
+  const json = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; error_subcode?: number; error_user_msg?: string }; [k: string]: unknown }
   if (!res.ok || json.error) {
-    const e = json.error ?? {}
+    const raw = json.error ?? {}
+    // У Meta понятное человеку объяснение лежит в error_user_msg, а message бывает «An unknown error occurred».
+    const e = { ...raw, message: raw.error_user_msg || raw.message }
     const step = `${method} ${path.replace(/^\d+/, '{id}').replace(/\/\d+/g, '/{id}')}`
     console.error('wa catalog: Meta error', step, JSON.stringify(e))
     // 10 / 200 / 3 — нет разрешения у приложения или токена. Показываем ответ Meta и права токена —
