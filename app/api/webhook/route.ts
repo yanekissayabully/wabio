@@ -9,8 +9,11 @@ import { markWaitingClient } from '@/lib/chat-status'
 import { dispatchStageEvent, referralData } from '@/lib/capi'
 import { signByMessage } from '@/lib/documents'
 import { processInboundReceipt } from '@/lib/payments'
+import { scheduleAgentReply } from '@/lib/ai-agent'
 
 export const runtime = 'nodejs'
+// AI-продавец отвечает после ответа мессенджеру (after): пауза перед ответом + запрос к AI.
+export const maxDuration = 120
 
 // Фиксированный wa_id официального системного аккаунта Meta "WhatsApp Business",
 // который шлёт новым номерам подсказки по настройке — не реальный клиент.
@@ -252,6 +255,9 @@ async function processMessages(value: any) {
     // Визуальные цепочки (фаза 2) — независимо от плоских правил выше: могут
     // продолжить прогон, ждущий ответа этого контакта, либо запустить новый.
     await evaluateFlowMessage(triggerCtx)
+    // AI-продавец (lib/ai-agent.ts): ответит сам, если включён и по расписанию; правила и цепочки выше — в приоритете
+    // (если они уже ответили, AI промолчит). Только на действительно новое сообщение, не на повторную доставку.
+    if (isNewMessage) scheduleAgentReply(account.companyId, contact.id, message.id)
   }
 
   // Статусы доставки исходящих сообщений (sent/delivered/read/failed) —

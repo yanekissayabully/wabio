@@ -4,6 +4,7 @@ import { processInboundReceipt } from '@/lib/payments'
 import { db } from '@/lib/db'
 import { notifyInboundMessage } from '@/lib/push'
 import { pickAssignee } from '@/lib/distribution'
+import { scheduleAgentReply } from '@/lib/ai-agent'
 
 // Общая часть обработки входящего сообщения из каналов без телефона (Instagram, Telegram):
 // пуш сотрудникам и автосоздание сделки по правилу компании (Company.dealAutoCreateMode),
@@ -81,4 +82,7 @@ export async function afterInboundMessage(opts: {
     // Клиент написал сам — чат снова "в работе".
     await db.deal.update({ where: { id: openDeal.id }, data: { chatStatus: 'IN_PROGRESS' } })
   }
+
+  // AI-продавец ответит сам, если включён для этого канала и по расписанию (lib/ai-agent.ts).
+  scheduleAgentReply(companyId, contact.id, opts.message.id)
 }

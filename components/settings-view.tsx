@@ -2,7 +2,7 @@
 
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { User, Users, Plug, Zap, Megaphone, BarChart3, Database, CreditCard, Sparkles, FileSignature } from 'lucide-react'
+import { User, Users, Plug, Zap, Megaphone, BarChart3, Database, CreditCard, Sparkles, FileSignature, Bot } from 'lucide-react'
 import { TeamPanel } from '@/components/team-panel'
 import { SchedulePanel } from '@/components/schedule-panel'
 import { DistributionSettings } from '@/components/distribution-settings'
@@ -20,6 +20,7 @@ import { AnalyticsPanel } from '@/components/analytics-panel'
 import { ActivityLogView } from '@/components/activity-log-view'
 import { AddonGate, BillingPanel } from '@/components/billing-panel'
 import { AiSettingsPanel } from '@/components/ai-settings-panel'
+import { AiAgentPanel } from '@/components/ai-agent-panel'
 import { RequisitesPanel } from '@/components/requisites-panel'
 import { AiScoringPanel } from '@/components/ai-scoring-panel'
 import { AiAutomationWizard } from '@/components/ai-automation-wizard'
@@ -27,7 +28,7 @@ import { LanguageSwitcher } from '@/components/language-switcher'
 import { SignOutButton } from '@/components/sign-out-button'
 import { useLocale } from '@/lib/i18n/context'
 
-type SectionKey = 'account' | 'team' | 'channels' | 'automation' | 'ai' | 'documents' | 'ads' | 'analytics' | 'billing' | 'data'
+type SectionKey = 'account' | 'team' | 'channels' | 'automation' | 'agent' | 'ai' | 'documents' | 'ads' | 'analytics' | 'billing' | 'data'
 
 type Props = {
   companyName: string
@@ -120,6 +121,7 @@ export function SettingsView(p: Props) {
         </>
       ),
     },
+    { key: 'agent', label: t('settings.section.agent'), Icon: Bot, adminOnly: true, content: <AiAgentPanel /> },
     { key: 'ai', label: t('settings.section.ai'), Icon: Sparkles, adminOnly: true, content: <AiSettingsPanel /> },
     { key: 'documents', label: t('settings.section.documents'), Icon: FileSignature, adminOnly: true, content: <RequisitesPanel /> },
     { key: 'ads', label: t('settings.section.ads'), Icon: Megaphone, adminOnly: true, content: <AddonGate addon="ads"><CapiPanel /></AddonGate> },

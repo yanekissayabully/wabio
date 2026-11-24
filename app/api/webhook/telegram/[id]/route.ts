@@ -5,6 +5,8 @@ import { markWaitingClient } from '@/lib/chat-status'
 import { parseBusinessConnection, parseUpdate, tgMessageKey, tgWaId, verifySecret } from '@/lib/telegram'
 
 export const runtime = 'nodejs'
+// AI-продавец отвечает после ответа мессенджеру (after): пауза перед ответом + запрос к AI.
+export const maxDuration = 120
 
 // Вебхук Telegram-бота компании. Адрес содержит id нашей записи бота, а подлинность запроса
 // подтверждает секрет в заголовке X-Telegram-Bot-Api-Secret-Token (его мы задали при setWebhook).

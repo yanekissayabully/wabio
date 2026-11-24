@@ -22,6 +22,7 @@ type MessageRow = {
   mediaFilename: string | null
   isVoiceNote: boolean
   transcript: string | null
+  aiGenerated: boolean
   createdAt: Date
   sender: { id: string; name: string | null; email: string } | null
 }
@@ -40,7 +41,7 @@ export function serializeMessage(m: MessageRow) {
     isVoiceNote: m.isVoiceNote,
     transcript: m.transcript,
     createdAt: m.createdAt.toISOString(),
-    senderName: m.sender?.name || m.sender?.email || null,
+    senderName: m.aiGenerated ? '🤖 AI-продавец' : m.sender?.name || m.sender?.email || null,
   }
 }
 

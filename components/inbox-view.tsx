@@ -13,7 +13,7 @@ import { QuickRepliesPicker, type QuickReplyPick, type TemplateT } from '@/compo
 import { TemplateVariablesForm } from '@/components/template-variables-form'
 import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
 import { MAX_UPLOAD_BYTES, compressImage } from '@/lib/client-image'
-import { AiDraftButton, AiSummaryBar, VoiceTranscript } from '@/components/ai-chat-tools'
+import { AiAgentBar, AiDraftButton, AiSummaryBar, VoiceTranscript } from '@/components/ai-chat-tools'
 import { DocumentsModal } from '@/components/documents-modal'
 import { PaymentsModal } from '@/components/payments-modal'
 
@@ -832,6 +832,7 @@ export function InboxView({
           className="flex-1 space-y-3 overflow-y-auto p-5"
         >
           {/* AI-сводка переписки — по кнопке, не тратит запросы сама по себе */}
+          <AiAgentBar contactId={selected.id} />
           {selected.messages.length > 0 && <AiSummaryBar contactId={selected.id} />}
           {hasOlder && (
             <button onClick={loadOlder} disabled={loadingOlder} className="mx-auto block rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted disabled:opacity-60">

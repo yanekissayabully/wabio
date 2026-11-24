@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Sparkles, X, Loader2, FileAudio } from 'lucide-react'
+import { Sparkles, X, Loader2, FileAudio, Bot } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
 
 // AI в чате: сводка переписки, черновик ответа и расшифровка голосовых (запросы — /api/ai/*, логика — lib/ai.ts).
@@ -132,6 +132,40 @@ export function VoiceTranscript({ messageId, transcript }: { messageId: string; 
         {loading ? tx.transcribing : tx.transcribe}
       </button>
       {error && <p className="mt-0.5 text-[11px] text-red-600">{error}</p>}
+    </div>
+  )
+}
+
+// Полоса над перепиской, когда включён AI-продавец: отвечает ли он в этом чате, и кнопка забрать чат себе / вернуть AI.
+export function AiAgentBar({ contactId }: { contactId: string }) {
+  const { locale } = useLocale()
+  const kk = locale === 'kk'
+  const [st, setSt] = useState<{ agentEnabled: boolean; paused: boolean; pausedUntil: string | null } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setSt(null)
+    fetch(`/api/ai/agent/chat?contactId=${contactId}`).then((r) => (r.ok ? r.json() : null)).then(setSt).catch(() => null)
+  }, [contactId])
+
+  async function toggle(paused: boolean) {
+    setBusy(true)
+    const r = await fetch('/api/ai/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId, paused }) }).catch(() => null)
+    if (r?.ok) setSt(await r.json())
+    setBusy(false)
+  }
+
+  if (!st?.agentEnabled) return null
+  const until = st.pausedUntil ? new Date(st.pausedUntil).toLocaleString(kk ? 'kk-KZ' : 'ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
+  return (
+    <div className={`mx-auto mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs ${st.paused ? 'bg-muted text-muted-foreground' : 'bg-emerald-50 text-emerald-800'}`}>
+      <Bot className="size-3.5" />
+      {st.paused
+        ? until ? (kk ? `AI-сатушы ${until} дейін үнсіз` : `AI-продавец молчит до ${until}`) : kk ? 'AI-сатушы бұл чатта өшірулі' : 'AI-продавец выключен в этом чате'
+        : kk ? 'Бұл чатқа AI-сатушы жауап береді' : 'В этом чате отвечает AI-продавец'}
+      <button onClick={() => toggle(!st.paused)} disabled={busy} className="font-semibold underline disabled:opacity-50">
+        {st.paused ? (kk ? 'AI қосу' : 'Вернуть AI') : kk ? 'Чатты өзіме алу' : 'Забрать чат себе'}
+      </button>
     </div>
   )
 }

@@ -5,6 +5,8 @@ import { afterInboundMessage } from '@/lib/inbound'
 import { fetchProfile, igWaId, parseWebhook, verifyWebhookSignature, type IgInbound } from '@/lib/instagram'
 
 export const runtime = 'nodejs'
+// AI-продавец отвечает после ответа мессенджеру (after): пауза перед ответом + запрос к AI.
+export const maxDuration = 120
 
 // Вебхук Instagram Direct. Отдельный адрес от WhatsApp-вебхука (/api/webhook): у Meta
 // это другой объект ("instagram") со своей настройкой, и формат событий другой.

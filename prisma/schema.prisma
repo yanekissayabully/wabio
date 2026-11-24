@@ -237,6 +237,7 @@ model Company {
   instagramAccounts     InstagramAccount[]
   telegramAccounts      TelegramAccount[]
   aiSettings            AiSettings?
+  aiAgent               AiAgent?
   aiUsage               AiUsage[]
   conversationScores    ConversationScore[]
   scoringInsights       ScoringInsight[]
@@ -560,10 +561,12 @@ model Contact {
   // Канал, из которого пришёл контакт. Для INSTAGRAM в waId лежит "ig_<IGSID>", для
   // TELEGRAM — "tg_<chat_id>": префикс нужен, чтобы такой id никогда не приняли за
   // телефон и не отправили на него сообщение в WhatsApp (рассылка, боты).
-  channel  Channel @default(WHATSAPP)
+  channel       Channel   @default(WHATSAPP)
   // ник собеседника: Instagram или Telegram @username. Колонка в базе исторически называется igUsername —
   // не переименовываем (иначе деплой сломал бы работающий сайт), поле в коде называется username.
-  username String? @map("igUsername")
+  username      String?   @map("igUsername")
+  // AI-продавец молчит в этом чате до этого момента: передал менеджеру или менеджер поставил на паузу.
+  aiPausedUntil DateTime?
 
   messages            Message[]
   deals               Deal[]
@@ -686,6 +689,7 @@ model Message {
   mediaMimeType String?
   mediaFilename String?
   transcript    String? // расшифровка голосового (AI, lib/ai.ts)
+  aiGenerated   Boolean @default(false) // ответ написал AI-продавец (lib/ai-agent.ts)
   isVoiceNote   Boolean @default(false)
   // Instagram отдаёт вложение прямой временной ссылкой (не media_id, как WhatsApp) —
   // храним её и отдаём файл через /api/media, как и у WhatsApp.
@@ -1395,4 +1399,25 @@ model MiniAppJob {
   createdAt   DateTime @default(now())
 
   @@index([companyId, createdAt])
+}
+
+// AI-продавец (lib/ai-agent.ts): сам отвечает клиентам по знаниям компании и передаёт чат менеджеру.
+// Когда отвечает — решает компания: всегда, только в нерабочее время или по своему расписанию.
+model AiAgent {
+  companyId         String   @id
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enabled           Boolean  @default(false)
+  name              String   @default("") // как представляется клиентам («Айгерим»); пусто — без имени
+  channels          String[] @default(["WHATSAPP", "INSTAGRAM", "TELEGRAM"])
+  scheduleMode      String   @default("always") // always | outside (вне рабочих часов) | inside (только в указанные часы)
+  intervals         Json     @default("[]") // [{ days: [1..5], from: "09:00", to: "18:00" }], время компании
+  replyDelaySec     Int      @default(10) // пауза перед ответом: клиент часто пишет несколькими сообщениями подряд
+  instructions      String   @default("") // правила продавца: что предлагать, о чём спрашивать, чего не обещать
+  handoffKeywords   String[] @default([]) // при этих словах сразу зовём человека
+  handoffOnHot      Boolean  @default(true) // передавать менеджеру готового купить клиента
+  managerPauseHours Int      @default(12) // менеджер написал в чат — AI молчит столько часов
+  handoffPauseHours Int      @default(24) // после передачи менеджеру AI молчит в этом чате
+  maxRepliesPerChat Int      @default(20) // не больше ответов AI в один чат за сутки
+  shareAppLinks     Boolean  @default(true) // давать ссылки на опубликованные приложения (онлайн-запись и т.п.)
+  updatedAt         DateTime @updatedAt
 }
