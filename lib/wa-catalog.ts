@@ -101,7 +101,18 @@ export async function connectCatalog(companyId: string, existingCatalogId?: stri
     catalogId = created.id
     if (!catalogId) throw new CatalogError('meta', 'Meta не вернула id каталога')
   }
-  await graph(account, 'POST', `${account.wabaId}/product_catalogs`, { catalog_id: catalogId })
+  // Каталог могли уже привязать в WhatsApp Manager — тогда повторная привязка через API не нужна (и может быть запрещена).
+  try {
+    await graph(account, 'POST', `${account.wabaId}/product_catalogs`, { catalog_id: catalogId })
+  } catch (e) {
+    const linked = (await graph(account, 'GET', `${account.wabaId}/product_catalogs`).catch(() => ({}))) as { data?: { id: string }[] }
+    if (!linked.data?.some((c) => c.id === catalogId)) {
+      if (e instanceof CatalogError && e.code === 'permission') {
+        throw new CatalogError('permission', `Привяжите каталог ${catalogId} к номеру вручную: WhatsApp Manager → ваш аккаунт → «Каталог» → выбрать этот каталог, затем нажмите «Подключить» здесь ещё раз. (${e.message})`)
+      }
+      throw e
+    }
+  }
   await graph(account, 'POST', `${account.phoneNumberId}/whatsapp_commerce_settings`, { is_catalog_visible: true, is_cart_enabled: true })
   await db.whatsAppAccount.updateMany({ where: { companyId, wabaId: account.wabaId }, data: { catalogId } })
   return catalogId
