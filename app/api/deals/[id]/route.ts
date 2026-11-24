@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { dealCode } from '@/lib/ids'
 import { dispatchStageEvent } from '@/lib/capi'
+import { missingRequirements } from '@/lib/pipelines'
+import { onStageChanged } from '@/lib/deal-events'
 
 export const runtime = 'nodejs'
 
@@ -85,6 +87,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!targetStage || targetStage.companyId !== dbUser.companyId) {
       return Response.json({ error: 'invalid_stage' }, { status: 400 })
     }
+    // Обязательные поля этапа. Значения из этого же запроса учитываем (менеджер заполнил сумму и сразу переносит).
+    const missing = await missingRequirements(id, targetStage, {
+      budget: 'budget' in data ? (data.budget as number | null) : undefined,
+      assigneeId: 'assigneeId' in data ? (data.assigneeId as string | null) : undefined,
+      customValues: Array.isArray(body.customValues) ? body.customValues : undefined,
+    })
+    if (missing.length) {
+      return Response.json({ error: 'requirements', message: `Чтобы перевести сделку в «${targetStage.name}», заполните: ${missing.join(', ')}`, missing }, { status: 400 })
+    }
     enteringWon = targetStage.isWon
     enteringLost = targetStage.isLost
     if (enteringWon) data.wonAt = new Date()
@@ -100,7 +111,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const updated = await db.deal.update({ where: { id }, data })
   // Этап сменился — отправляем привязанное событие в Meta (lib/capi.ts), уже после ответа.
-  if (data.stageId && data.stageId !== deal.stageId) after(() => dispatchStageEvent(id))
+  if (data.stageId && data.stageId !== deal.stageId) {
+    after(() => dispatchStageEvent(id))
+    onStageChanged(id)
+  }
 
   if (enteringWon) {
     await db.contact.update({

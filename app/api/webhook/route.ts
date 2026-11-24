@@ -10,6 +10,8 @@ import { dispatchStageEvent, referralData } from '@/lib/capi'
 import { signByMessage } from '@/lib/documents'
 import { processInboundReceipt } from '@/lib/payments'
 import { scheduleAgentReply } from '@/lib/ai-agent'
+import { firstStageFor } from '@/lib/pipelines'
+import { onDealCreated } from '@/lib/deal-events'
 
 export const runtime = 'nodejs'
 // AI-продавец отвечает после ответа мессенджеру (after): пауза перед ответом + запрос к AI.
@@ -189,10 +191,8 @@ async function processMessages(value: any) {
         : !openDeal // ONLY_IF_NO_OPEN
 
     if (shouldCreate) {
-      const firstStage = await db.pipelineStage.findFirst({
-        where: { companyId: account.companyId, isWon: false, isLost: false },
-        orderBy: { order: 'asc' },
-      })
+      // Воронка по номеру, на который написал клиент (Pipeline.sources), иначе основная.
+      const firstStage = await firstStageFor(account.companyId, account.id)
       if (firstStage) {
         const assigneeId = await pickAssignee(account.companyId)
         const createdDeal = await db.deal.create({
@@ -213,6 +213,7 @@ async function processMessages(value: any) {
         } catch {
           void sendCapi()
         }
+        onDealCreated(createdDeal.id)
       }
     } else if (openDeal) {
       // Клиент написал сам — чат снова "в работе", даже если до этого стоял

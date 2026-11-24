@@ -5,6 +5,8 @@ import { db } from '@/lib/db'
 import { notifyInboundMessage } from '@/lib/push'
 import { pickAssignee } from '@/lib/distribution'
 import { scheduleAgentReply } from '@/lib/ai-agent'
+import { firstStageFor } from '@/lib/pipelines'
+import { onDealCreated } from '@/lib/deal-events'
 
 // Общая часть обработки входящего сообщения из каналов без телефона (Instagram, Telegram):
 // пуш сотрудникам и автосоздание сделки по правилу компании (Company.dealAutoCreateMode),
@@ -14,6 +16,7 @@ export async function afterInboundMessage(opts: {
   contact: { id: string; name: string | null; username: string | null }
   message: { id: string; type: string; body: string | null }
   peerId: string // id собеседника в канале (для подписи, когда нет имени)
+  accountId?: string // аккаунт Instagram или бот Telegram, куда написал клиент (выбор воронки)
   source: 'Instagram' | 'Telegram'
 }) {
   const { companyId, contact, source } = opts
@@ -59,13 +62,10 @@ export async function afterInboundMessage(opts: {
     mode === 'ALWAYS' ? true : mode === 'NEVER_IF_ANY' ? (await db.deal.count({ where: { contactId: contact.id } })) === 0 : !openDeal
 
   if (shouldCreate) {
-    const firstStage = await db.pipelineStage.findFirst({
-      where: { companyId, isWon: false, isLost: false },
-      orderBy: { order: 'asc' },
-    })
+    const firstStage = await firstStageFor(companyId, opts.accountId)
     if (firstStage) {
       const assigneeId = await pickAssignee(companyId)
-      await db.deal.create({
+      const created = await db.deal.create({
         data: {
           companyId,
           contactId: contact.id,
@@ -77,6 +77,7 @@ export async function afterInboundMessage(opts: {
           channel: source,
         },
       })
+      onDealCreated(created.id)
     }
   } else if (openDeal) {
     // Клиент написал сам — чат снова "в работе".

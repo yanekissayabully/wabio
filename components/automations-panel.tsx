@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Bot, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
-import { TriggerFields, triggerLabels, initTriggerState, triggerStateToConfig, type TriggerType, BASE_TRIGGERS, RULE_ONLY_TRIGGERS } from '@/components/trigger-fields'
+import { Bot, Plus, Trash2, ChevronDown, ChevronUp, History, CheckCircle2, XCircle } from 'lucide-react'
+import { TriggerFields, triggerLabels, initTriggerState, triggerStateToConfig, type TriggerType, type PipelineOpt, BASE_TRIGGERS, RULE_ONLY_TRIGGERS } from '@/components/trigger-fields'
 import { useLocale } from '@/lib/i18n/context'
 
-type ActionType = 'SEND_TEXT' | 'SEND_TEMPLATE' | 'ADD_TAG' | 'ASSIGN' | 'CREATE_TASK' | 'MOVE_STAGE'
+type ActionType = 'SEND_TEXT' | 'SEND_TEMPLATE' | 'ADD_TAG' | 'REMOVE_TAG' | 'ASSIGN' | 'CREATE_TASK' | 'MOVE_STAGE' | 'NOTIFY' | 'WEBHOOK'
 
 type Action =
   | { type: 'SEND_TEXT'; text: string }
@@ -14,6 +14,9 @@ type Action =
   | { type: 'ASSIGN'; userId: string }
   | { type: 'CREATE_TASK'; title: string }
   | { type: 'MOVE_STAGE'; stageId: string }
+  | { type: 'REMOVE_TAG'; tagId: string }
+  | { type: 'NOTIFY'; text: string }
+  | { type: 'WEBHOOK'; url: string }
 
 type Automation = {
   id: string
@@ -28,7 +31,7 @@ type Automation = {
 type Tag = { id: string; name: string; color: string }
 type Member = { id: string; name: string | null; email: string }
 type Template = { id: string; name: string; status: string; language: string }
-type Stage = { id: string; name: string }
+type Stage = { id: string; name: string; pipelineId: string }
 
 function actionLabels(t: (key: string) => string): Record<ActionType, string> {
   return {
@@ -38,6 +41,9 @@ function actionLabels(t: (key: string) => string): Record<ActionType, string> {
     ASSIGN: t('automations.action.assign'),
     CREATE_TASK: t('automations.action.createTask'),
     MOVE_STAGE: t('automations.action.moveStage'),
+    REMOVE_TAG: t('automations.action.removeTag'),
+    NOTIFY: t('automations.action.notify'),
+    WEBHOOK: t('automations.action.webhook'),
   }
 }
 
@@ -47,6 +53,9 @@ function emptyAction(type: ActionType): Action {
   if (type === 'ADD_TAG') return { type, tagId: '' }
   if (type === 'ASSIGN') return { type, userId: '' }
   if (type === 'MOVE_STAGE') return { type, stageId: '' }
+  if (type === 'REMOVE_TAG') return { type, tagId: '' }
+  if (type === 'NOTIFY') return { type, text: '' }
+  if (type === 'WEBHOOK') return { type, url: '' }
   return { type, title: '' }
 }
 
@@ -120,6 +129,7 @@ export function AutomationsPanel() {
             </div>
             {expandedId === a.id && (
               <div className="border-t border-border p-3">
+                <RunsLog automationId={a.id} />
                 <AutomationForm
                   initial={a}
                   tags={tags} members={members} templates={templates}
@@ -166,8 +176,9 @@ function AutomationForm({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [stages, setStages] = useState<Stage[]>([])
+  const [pipelines, setPipelines] = useState<PipelineOpt[]>([])
   useEffect(() => {
-    fetch('/api/stages').then((r) => (r.ok ? r.json() : null)).then((d) => setStages(d?.stages ?? [])).catch(() => null)
+    fetch('/api/stages').then((r) => (r.ok ? r.json() : null)).then((d) => { setStages(d?.stages ?? []); setPipelines(d?.pipelines ?? []) }).catch(() => null)
   }, [])
 
   function updateAction(i: number, next: Action) {
@@ -184,6 +195,9 @@ function AutomationForm({
       if (a.type === 'ASSIGN' && !a.userId) { setError(t('automations.errNoAssignee')); return }
       if (a.type === 'CREATE_TASK' && !a.title.trim()) { setError(t('automations.errNoTaskText')); return }
       if (a.type === 'MOVE_STAGE' && !a.stageId) { setError(t('automations.errNoStage')); return }
+      if (a.type === 'REMOVE_TAG' && !a.tagId) { setError(t('automations.errNoTag')); return }
+      if (a.type === 'NOTIFY' && !a.text.trim()) { setError(t('automations.errNoText')); return }
+      if (a.type === 'WEBHOOK' && !/^https:\/\//.test(a.url.trim())) { setError(t('automations.webhookHint')); return }
     }
 
     setSaving(true)
@@ -204,7 +218,7 @@ function AutomationForm({
         className="h-10 rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
       />
 
-      <TriggerFields types={[...BASE_TRIGGERS, ...RULE_ONLY_TRIGGERS]} state={trigger} onChange={setTrigger} />
+      <TriggerFields types={[...BASE_TRIGGERS, ...RULE_ONLY_TRIGGERS]} state={trigger} onChange={setTrigger} pipelines={pipelines} stages={stages} />
 
       <div>
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('automations.whatToDo')}</p>
@@ -232,6 +246,27 @@ function AutomationForm({
                     {templates.map((tpl) => <option key={tpl.id} value={tpl.id} disabled={tpl.status !== 'APPROVED'}>{tpl.name} {tpl.status !== 'APPROVED' ? `(${tpl.status})` : ''}</option>)}
                   </select>
                 )}
+                {a.type === 'REMOVE_TAG' && (
+                  <select value={a.tagId} onChange={(e) => updateAction(i, { ...a, tagId: e.target.value })} className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary">
+                    <option value="">{t('automations.chooseTag')}</option>
+                    {tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+                  </select>
+                )}
+                {a.type === 'NOTIFY' && (
+                  <input
+                    value={a.text} onChange={(e) => updateAction(i, { ...a, text: e.target.value })} placeholder={t('automations.notifyPlaceholder')}
+                    className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary"
+                  />
+                )}
+                {a.type === 'WEBHOOK' && (
+                  <>
+                    <input
+                      value={a.url} onChange={(e) => updateAction(i, { ...a, url: e.target.value })} placeholder="https://hook.eu1.make.com/…"
+                      className="h-9 rounded-lg border border-border bg-background px-2 font-mono text-xs outline-none focus:border-primary"
+                    />
+                    <p className="text-[11px] text-muted-foreground">{t('automations.webhookHint')}</p>
+                  </>
+                )}
                 {a.type === 'ADD_TAG' && (
                   <select value={a.tagId} onChange={(e) => updateAction(i, { ...a, tagId: e.target.value })} className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary">
                     <option value="">{t('automations.chooseTag')}</option>
@@ -247,7 +282,13 @@ function AutomationForm({
                 {a.type === 'MOVE_STAGE' && (
                   <select value={a.stageId} onChange={(e) => updateAction(i, { ...a, stageId: e.target.value })} className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary">
                     <option value="">{t('automations.chooseStage')}</option>
-                    {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {pipelines.length > 1
+                      ? pipelines.map((p) => (
+                          <optgroup key={p.id} label={p.name}>
+                            {stages.filter((s) => s.pipelineId === p.id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          </optgroup>
+                        ))
+                      : stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 )}
                 {a.type === 'CREATE_TASK' && (
@@ -280,6 +321,40 @@ function AutomationForm({
           {t('common.cancel')}
         </button>
       </div>
+    </div>
+  )
+}
+
+// Журнал срабатываний правила: когда, по какому клиенту, всё ли получилось (и что именно не вышло).
+function RunsLog({ automationId }: { automationId: string }) {
+  const { t, locale } = useLocale()
+  const [open, setOpen] = useState(false)
+  const [runs, setRuns] = useState<{ id: string; at: string; ok: boolean; detail: string | null; contact: string; contactId: string | null }[] | null>(null)
+  async function toggle() {
+    setOpen((v) => !v)
+    if (!runs) {
+      const d = await fetch(`/api/automations/${automationId}/runs`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      setRuns(d?.runs ?? [])
+    }
+  }
+  return (
+    <div className="mb-3">
+      <button onClick={toggle} className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"><History className="size-3.5" />{t('automations.runs')}</button>
+      {open && runs && (
+        <ul className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-border text-xs">
+          {runs.length === 0 && <li className="p-3 text-muted-foreground">{t('automations.runsEmpty')}</li>}
+          {runs.map((r) => (
+            <li key={r.id} className="flex items-start gap-2 border-b border-border p-2.5 last:border-0">
+              {r.ok ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> : <XCircle className="mt-0.5 size-3.5 shrink-0 text-red-600" />}
+              <span className="min-w-0 flex-1">
+                {r.contactId ? <a href={`/inbox?chat=${r.contactId}`} className="font-semibold text-primary">{r.contact}</a> : <span className="font-semibold">{r.contact}</span>}
+                <span className="text-muted-foreground"> · {new Date(r.at).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</span>
+                {r.detail && <span className="block break-words text-red-600">{r.detail}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

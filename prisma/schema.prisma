@@ -130,16 +130,36 @@ model DealFieldGroup {
 // между двумя соседними, просто берём среднее их order, не трогая остальные.
 // isWon/isLost помечают системные конечные этапы (у компании должен быть
 // хотя бы один такой, но их можно переименовать/добавить несколько).
+// Воронка: продажи, производство, сервис — у каждой свои этапы. Заявки с подключённых номеров и аккаунтов,
+// перечисленных в sources, создаются в этой воронке; остальные — в основной (isDefault).
+model Pipeline {
+  id        String          @id @default(cuid())
+  companyId String
+  company   Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  order     Float           @default(100)
+  isDefault Boolean         @default(false)
+  sources   String[]        @default([]) // id WhatsAppAccount / InstagramAccount / TelegramAccount
+  createdAt DateTime        @default(now())
+  stages    PipelineStage[]
+
+  @@index([companyId, order])
+}
+
 model PipelineStage {
-  id          String   @id @default(cuid())
-  companyId   String
-  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  name        String
-  order       Float
-  isWon       Boolean  @default(false)
-  isLost      Boolean  @default(false)
-  description String? // подсказка менеджеру, что делать на этом этапе (как в amoCRM)
-  createdAt   DateTime @default(now())
+  id             String   @id @default(cuid())
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  pipelineId     String
+  pipeline       Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  // Что должно быть заполнено, чтобы менеджер перевёл сделку на этот этап: budget, assignee, contactName, field:<id>.
+  requiredFields String[] @default([])
+  name           String
+  order          Float
+  isWon          Boolean  @default(false)
+  isLost         Boolean  @default(false)
+  description    String? // подсказка менеджеру, что делать на этом этапе (как в amoCRM)
+  createdAt      DateTime @default(now())
 
   deals Deal[]
 
@@ -226,6 +246,7 @@ model Company {
   contactCustomFields   ContactCustomField[]
   contactFieldGroups    ContactFieldGroup[]
   pipelineStages        PipelineStage[]
+  pipelines             Pipeline[]
   tasks                 Task[]
   chatFolders           ChatFolder[]
   tags                  Tag[]
@@ -893,6 +914,11 @@ enum AutomationTriggerType {
   CLIENT_SILENT // мы написали последними, а клиент молчит N минут (только плоские правила)
   DOCUMENT_SIGNED // клиент подписал документ (lib/documents.ts)
   PAYMENT_RECEIVED // по сделке подтверждена оплата (lib/payments.ts)
+  DEAL_CREATED // создана сделка (в выбранных воронках)
+  STAGE_CHANGED // сделка перешла на выбранные этапы
+  DEAL_WON // сделка выиграна
+  DEAL_LOST // сделка проиграна
+  DEAL_STUCK // сделка стоит на этапе N дней
 }
 
 model Automation {

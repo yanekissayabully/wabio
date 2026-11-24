@@ -99,6 +99,7 @@ async function processEvent(ev: IgInbound) {
     contact: { id: contact.id, name: contact.name, username: contact.username },
     message: { id: message.id, type: message.type, body: message.body },
     peerId: ev.peerId,
+    accountId: account.id,
     source: 'Instagram',
   })
 }

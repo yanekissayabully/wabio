@@ -5,13 +5,7 @@ import type { AutomationTriggerType } from '@prisma/client'
 
 export const runtime = 'nodejs'
 
-const TRIGGER_TYPES: AutomationTriggerType[] = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS', 'CLIENT_SILENT', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED']
-const ACTION_TYPES = ['SEND_TEXT', 'SEND_TEMPLATE', 'ADD_TAG', 'ASSIGN', 'CREATE_TASK', 'MOVE_STAGE']
-
-function validateActions(actions: unknown) {
-  if (!Array.isArray(actions) || actions.length === 0) return false
-  return actions.every((a) => a && typeof a === 'object' && ACTION_TYPES.includes((a as any).type))
-}
+import { TRIGGER_TYPES, validateActions } from '@/lib/automation-rules'
 
 async function requireAdmin() {
   const { data: session } = await auth.getSession()
@@ -41,7 +35,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (body?.triggerConfig !== undefined) data.triggerConfig = body.triggerConfig
   if (body?.actions !== undefined) {
-    if (!validateActions(body.actions)) return Response.json({ error: 'invalid_actions', message: 'Нужно хотя бы одно действие' }, { status: 400 })
+    const problem = await validateActions(body.actions)
+    if (problem) return Response.json({ error: 'invalid_actions', message: problem }, { status: 400 })
     data.actions = body.actions
   }
 

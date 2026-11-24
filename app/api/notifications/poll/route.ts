@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
-import { runNoReplyAutomations } from '@/lib/automations-engine'
+import { runNoReplyAutomations, runStuckAutomations } from '@/lib/automations-engine'
 import { runNoReplyFlows } from '@/lib/flows-engine'
 
 export const runtime = 'nodejs'
@@ -86,7 +86,8 @@ export async function GET(req: NextRequest) {
     // Автоматизации/цепочки с триггером "нет ответа N минут" — та же причина,
     // что и у SLA-чека выше (крону на Vercel Hobby нельзя доверить минутную
     // точность). Дедуп от повторного срабатывания — внутри самих движков.
-    runNoReplyAutomations(dbUser.companyId, now),
+    // + «сделка стоит на этапе N дней» — та же частота проверки.
+    runNoReplyAutomations(dbUser.companyId, now).then(async (n) => n + (await runStuckAutomations(dbUser.companyId, now))),
     runNoReplyFlows(dbUser.companyId, now),
     // Живой сигнал "что-то ещё изменилось" (не входящее сообщение — те уже
     // ловятся выше отдельно) — сделка перетащена на другой этап, тег

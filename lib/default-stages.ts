@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { defaultPipeline } from '@/lib/pipelines'
 
 const DEFAULT_STAGES = [
   { name: 'Новая заявка', order: 100 },
@@ -15,5 +16,6 @@ const DEFAULT_STAGES = [
 export async function seedDefaultStages(companyId: string) {
   const existing = await db.pipelineStage.count({ where: { companyId } })
   if (existing > 0) return
-  await db.pipelineStage.createMany({ data: DEFAULT_STAGES.map((s) => ({ ...s, companyId })) })
+  const pipeline = await defaultPipeline(companyId)
+  await db.pipelineStage.createMany({ data: DEFAULT_STAGES.map((s) => ({ ...s, companyId, pipelineId: pipeline.id })) })
 }

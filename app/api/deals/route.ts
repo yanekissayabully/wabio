@@ -4,6 +4,8 @@ import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { dealCode, rankByGroup } from '@/lib/ids'
 import { dispatchStageEvent } from '@/lib/capi'
+import { firstStageFor } from '@/lib/pipelines'
+import { onDealCreated } from '@/lib/deal-events'
 
 export const runtime = 'nodejs'
 
@@ -90,10 +92,7 @@ export async function POST(req: NextRequest) {
     if (!stage || stage.companyId !== dbUser.companyId) stageId = null
   }
   if (!stageId) {
-    const firstStage = await db.pipelineStage.findFirst({
-      where: { companyId: dbUser.companyId, isWon: false, isLost: false },
-      orderBy: { order: 'asc' },
-    })
+    const firstStage = await firstStageFor(dbUser.companyId)
     if (!firstStage) return Response.json({ error: 'no_stages', message: 'В воронке нет ни одного этапа' }, { status: 400 })
     stageId = firstStage.id
   }
@@ -116,5 +115,6 @@ export async function POST(req: NextRequest) {
   })
   // Сделка создана сразу в этапе, привязанном к событию Meta (lib/capi.ts).
   after(() => dispatchStageEvent(deal.id))
+  onDealCreated(deal.id)
   return Response.json({ ok: true, deal })
 }

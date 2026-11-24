@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { CACHE_SHORT_HEADERS } from '@/lib/cache'
+import { defaultPipeline } from '@/lib/pipelines'
 
 export const runtime = 'nodejs'
 
@@ -11,16 +12,17 @@ async function requireCompanyUser() {
   return db.user.findUnique({ where: { email: session.user.email } })
 }
 
-// GET: этапы воронки компании, по порядку
+// GET: этапы всех воронок компании (у каждого pipelineId) и сами воронки по порядку.
 export async function GET() {
   const dbUser = await requireCompanyUser()
   if (!dbUser) return Response.json({ error: 'unauthorized' }, { status: 401 })
 
-  const stages = await db.pipelineStage.findMany({
-    where: { companyId: dbUser.companyId },
-    orderBy: { order: 'asc' },
-  })
-  return Response.json({ stages }, { headers: CACHE_SHORT_HEADERS })
+  await defaultPipeline(dbUser.companyId) // у старых компаний без воронок — создаём основную
+  const [stages, pipelines] = await Promise.all([
+    db.pipelineStage.findMany({ where: { companyId: dbUser.companyId }, orderBy: { order: 'asc' } }),
+    db.pipeline.findMany({ where: { companyId: dbUser.companyId }, orderBy: { order: 'asc' } }),
+  ])
+  return Response.json({ stages, pipelines }, { headers: CACHE_SHORT_HEADERS })
 }
 
 // POST: новая колонка. afterStageId — вставить сразу после этого этапа
@@ -33,7 +35,10 @@ export async function POST(req: NextRequest) {
   const name = String(body?.name ?? '').trim()
   if (!name) return Response.json({ error: 'invalid_name' }, { status: 400 })
 
-  const stages = await db.pipelineStage.findMany({ where: { companyId: dbUser.companyId }, orderBy: { order: 'asc' } })
+  // Воронка: из запроса (своей компании) или основная.
+  const requested = typeof body?.pipelineId === 'string' ? await db.pipeline.findUnique({ where: { id: body.pipelineId } }) : null
+  const pipeline = requested && requested.companyId === dbUser.companyId ? requested : await defaultPipeline(dbUser.companyId)
+  const stages = await db.pipelineStage.findMany({ where: { pipelineId: pipeline.id }, orderBy: { order: 'asc' } })
 
   let order: number
   if (body?.afterStageId) {
@@ -53,6 +58,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const stage = await db.pipelineStage.create({ data: { companyId: dbUser.companyId, name, order } })
+  const stage = await db.pipelineStage.create({ data: { companyId: dbUser.companyId, pipelineId: pipeline.id, name, order } })
   return Response.json({ ok: true, stage })
 }

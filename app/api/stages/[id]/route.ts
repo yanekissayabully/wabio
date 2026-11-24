@@ -27,6 +27,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // Подсказка менеджеру по этапу (как в amoCRM) — необязательное поле,
   // пустая строка снимает подсказку.
   if (typeof body?.description === 'string') data.description = body.description.trim() || null
+  // Обязательные поля для перехода на этап: budget, assignee, contactName, field:<id>.
+  if (Array.isArray(body?.requiredFields)) {
+    data.requiredFields = [...new Set((body.requiredFields as unknown[]).map(String).filter((f) => ['budget', 'assignee', 'contactName'].includes(f) || /^field:[a-z0-9]+$/i.test(f)))].slice(0, 20)
+  }
 
   const updated = await db.pipelineStage.update({ where: { id }, data })
   return Response.json({ ok: true, stage: updated })
@@ -44,7 +48,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!stage || stage.companyId !== dbUser.companyId) return Response.json({ error: 'forbidden' }, { status: 403 })
 
   if (stage.isWon || stage.isLost) {
-    const sameKind = await db.pipelineStage.count({ where: { companyId: dbUser.companyId, isWon: stage.isWon, isLost: stage.isLost } })
+    const sameKind = await db.pipelineStage.count({ where: { pipelineId: stage.pipelineId, isWon: stage.isWon, isLost: stage.isLost } })
     if (sameKind <= 1) {
       return Response.json({ error: 'last_system_stage', message: 'Должен остаться хотя бы один такой системный этап' }, { status: 400 })
     }

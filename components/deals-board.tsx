@@ -1,16 +1,21 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, X, Search, LayoutGrid, Rows3, Info, CheckSquare, Square, Clock, AlertCircle } from 'lucide-react'
+import { Plus, X, Search, LayoutGrid, Rows3, Info, CheckSquare, Square, Clock, AlertCircle, Settings2 } from 'lucide-react'
 import { money } from '@/lib/deal-constants'
 import { DealEditor } from '@/components/deal-editor'
 import { CreateDealModal } from '@/components/create-deal-modal'
+import { PipelineSettings } from '@/components/pipeline-settings'
 import { TagT } from '@/components/tag-picker'
 import { useLocale } from '@/lib/i18n/context'
 import { LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
 import { phoneLabel } from '@/lib/phone'
 
-type Stage = { id: string; name: string; order: number; isWon: boolean; isLost: boolean; description: string | null }
+type Stage = { id: string; name: string; order: number; isWon: boolean; isLost: boolean; description: string | null; pipelineId: string; requiredFields: string[] }
+type Pipeline = { id: string; name: string; isDefault: boolean }
+
+const PIPELINE_KEY = 'wabio.deals.pipeline'
+const REQUIREMENTS: [string, string][] = [['budget', 'Сумма сделки'], ['assignee', 'Ответственный'], ['contactName', 'Имя клиента']]
 type Deal = {
   id: string
   title: string
@@ -51,6 +56,9 @@ const SORTS = {
 export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; isAdmin?: boolean }) {
   const { t, locale } = useLocale()
   const [stages, setStages] = useState<Stage[]>([])
+  const [pipelines, setPipelines] = useState<Pipeline[]>([])
+  const [pipelineId, setPipelineIdState] = useState('')
+  const [pipelineSettingsFor, setPipelineSettingsFor] = useState<string | null>(null)
   const [deals, setDeals] = useState<Deal[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [allTags, setAllTags] = useState<TagT[]>([])
@@ -81,9 +89,20 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   const [bulkBusy, setBulkBusy] = useState(false)
 
   async function load() {
-    const [dealsRes, stagesRes, teamRes, tagsRes, fieldsRes] = await Promise.all([fetch('/api/deals'), fetch('/api/stages'), fetch('/api/team'), fetch('/api/tags'), fetch('/api/deal-fields')])
+    const [dealsRes, stagesRes, teamRes, tagsRes, fieldsRes] = await Promise.all([fetch('/api/deals'), fetch('/api/stages', { cache: 'no-store' }), fetch('/api/team'), fetch('/api/tags'), fetch('/api/deal-fields')])
     if (dealsRes.ok) setDeals((await dealsRes.json()).deals)
-    if (stagesRes.ok) setStages((await stagesRes.json()).stages)
+    if (stagesRes.ok) {
+      const d = await stagesRes.json()
+      setStages(d.stages)
+      setPipelines(d.pipelines ?? [])
+      // Выбранная воронка запоминается в браузере; если её удалили — основная.
+      const list: Pipeline[] = d.pipelines ?? []
+      setPipelineIdState((cur) => {
+        let saved = cur
+        if (!saved) try { saved = localStorage.getItem(PIPELINE_KEY) ?? '' } catch {}
+        return list.some((p) => p.id === saved) ? saved : list.find((p) => p.isDefault)?.id ?? list[0]?.id ?? ''
+      })
+    }
     if (teamRes.ok) setMembers((await teamRes.json()).users)
     if (tagsRes.ok) setAllTags((await tagsRes.json()).tags)
     if (fieldsRes.ok) setDealFields((await fieldsRes.json()).fields)
@@ -101,15 +120,39 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     return () => window.removeEventListener(LIVE_UPDATE_EVENT, onLiveUpdate)
   }, [dragId])
 
+  function setPipelineId(id: string) {
+    setPipelineIdState(id)
+    setStageFilter('')
+    try { localStorage.setItem(PIPELINE_KEY, id) } catch {}
+  }
+
+  async function addPipeline() {
+    const name = window.prompt('Название новой воронки, например «Производство» или «Сервис»')?.trim()
+    if (!name) return
+    const res = await fetch('/api/pipelines', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) { alert(json.message || t('deals.removeFailed')); return }
+    setPipelineId(json.pipeline.id)
+    load()
+  }
+
+  async function updateStageRequirements(id: string, requiredFields: string[]) {
+    setStages((prev) => prev.map((s) => (s.id === id ? { ...s, requiredFields } : s)))
+    await fetch(`/api/stages/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requiredFields }) })
+  }
+
+  // Этапы выбранной воронки (если воронка одна — все этапы).
+  const pipelineStageIds = useMemo(() => new Set(stages.filter((s) => !pipelineId || s.pipelineId === pipelineId).map((s) => s.id)), [stages, pipelineId])
+
   const filteredDeals = useMemo(() => {
     const q = search.trim().toLowerCase()
-    let list = deals
+    let list = deals.filter((d) => pipelineStageIds.has(d.stageId))
     if (assigneeFilter) list = list.filter((d) => (assigneeFilter === 'none' ? !d.assignee : d.assignee?.id === assigneeFilter))
     if (stageFilter) list = list.filter((d) => d.stageId === stageFilter)
     if (tagFilter) list = list.filter((d) => d.tags.some((t) => t.id === tagFilter))
     if (q) list = list.filter((d) => d.title.toLowerCase().includes(q) || (d.contact.name ?? '').toLowerCase().includes(q) || d.contact.waId.includes(q))
     return [...list].sort(SORTS[sortBy])
-  }, [deals, search, assigneeFilter, stageFilter, tagFilter, sortBy])
+  }, [deals, search, assigneeFilter, stageFilter, tagFilter, sortBy, pipelineStageIds])
 
   // Нативный HTML5 drag делает скриншот элемента для "призрака" под курсором.
   // Наши цвета завязаны на CSS-переменные (oklch) — некоторые браузеры не
@@ -129,7 +172,12 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
 
   async function patchDeal(id: string, data: Record<string, unknown>) {
     setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, ...data } as Deal : d)))
-    await fetch(`/api/deals/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const res = await fetch(`/api/deals/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    // Например, у этапа есть обязательные поля, а они не заполнены — показываем, что заполнить, и возвращаем карточку.
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}))
+      if (json.message) alert(json.message)
+    }
     load()
   }
 
@@ -150,11 +198,15 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     if (selectedIds.size === 0) return
     setBulkBusy(true)
     try {
-      await fetch('/api/deals/bulk', {
+      const res = await fetch('/api/deals/bulk', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dealIds: Array.from(selectedIds), ...patch }),
       })
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}))
+        if (json.message) alert(json.message)
+      }
       await load()
     } finally {
       setBulkBusy(false)
@@ -183,7 +235,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     await fetch('/api/stages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newStageName, afterStageId: addingAfter === 'end' || !addingAfter ? undefined : addingAfter }),
+      body: JSON.stringify({ name: newStageName, pipelineId: pipelineId || undefined, afterStageId: addingAfter === 'end' || !addingAfter ? undefined : addingAfter }),
     })
     setNewStageName('')
     setAddingAfter(null)
@@ -207,7 +259,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   // сразу перед B (order = среднее между B и её предыдущей соседкой).
   async function dropStage(targetId: string) {
     if (!dragStageId || dragStageId === targetId) { setDragStageId(null); return }
-    const sorted = [...stages].sort((a, b) => a.order - b.order)
+    const sorted = [...stages].filter((s) => pipelineStageIds.has(s.id)).sort((a, b) => a.order - b.order)
     const targetIdx = sorted.findIndex((s) => s.id === targetId)
     const prev = sorted[targetIdx - 1]
     const target = sorted[targetIdx]
@@ -217,10 +269,40 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     load()
   }
 
-  const sortedStages = [...stages].sort((a, b) => a.order - b.order)
+  const allSortedStages = [...stages].sort((a, b) => a.order - b.order)
+  const sortedStages = allSortedStages.filter((s) => pipelineStageIds.has(s.id))
+  // Выбор этапа сделки: если воронок несколько — этапы сгруппированы по воронкам (можно перенести в другую воронку).
+  const stageOptions = pipelines.length > 1
+    ? pipelines.map((p) => (
+        <optgroup key={p.id} label={p.name}>
+          {allSortedStages.filter((s) => s.pipelineId === p.id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </optgroup>
+      ))
+    : sortedStages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)
 
   return (
     <div className="rounded-[28px] border border-border bg-card p-4">
+      {(pipelines.length > 1 || isAdmin) && (
+        <div className="mb-3 flex items-center gap-1 overflow-x-auto px-1 pb-1">
+          {pipelines.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setPipelineId(p.id)}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${pipelineId === p.id ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+            >
+              {p.name}
+              {pipelineId === p.id && isAdmin && (
+                <span role="button" title="Настроить воронку" onClick={(e) => { e.stopPropagation(); setPipelineSettingsFor(p.id) }} className="-mr-1.5 grid size-6 place-items-center rounded-full hover:bg-white/15"><Settings2 className="size-3.5" /></span>
+              )}
+            </button>
+          ))}
+          {isAdmin && (
+            <button onClick={addPipeline} className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-3 text-xs font-semibold text-muted-foreground hover:border-primary/40 hover:text-primary">
+              <Plus className="size-3.5" />Воронка
+            </button>
+          )}
+        </div>
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-2 px-1">
         <div className="relative w-full sm:w-auto">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -310,7 +392,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                   <button
                     onClick={(e) => { e.stopPropagation(); setHintOpenFor(hintOpenFor === stage.id ? null : stage.id) }}
                     title={t('deals.stageHint')}
-                    className={`grid size-5 shrink-0 place-items-center rounded-full transition ${stage.description ? 'text-primary' : 'text-muted-foreground/50 hover:text-muted-foreground'}`}
+                    className={`grid size-5 shrink-0 place-items-center rounded-full transition ${stage.description || stage.requiredFields?.length ? 'text-primary' : 'text-muted-foreground/50 hover:text-muted-foreground'}`}
                   >
                     <Info className="size-3.5" />
                   </button>
@@ -331,6 +413,24 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                     rows={4}
                     className="w-full resize-none rounded-lg border-none bg-transparent text-xs leading-relaxed outline-none placeholder:text-muted-foreground"
                   />
+                  {isAdmin && !stage.isLost && (
+                    <div className="mt-2 border-t border-primary/15 pt-2">
+                      <p className="text-[11px] font-semibold text-muted-foreground">Перевести сюда можно, только если заполнено:</p>
+                      <div className="mt-1 flex flex-col gap-1">
+                        {[...REQUIREMENTS, ...dealFields.map((f) => [`field:${f.id}`, f.name] as [string, string])].map(([key, label]) => (
+                          <label key={key} className="flex items-center gap-1.5 text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={stage.requiredFields.includes(key)}
+                              onChange={(e) => updateStageRequirements(stage.id, e.target.checked ? [...stage.requiredFields, key] : stage.requiredFields.filter((k) => k !== key))}
+                              className="size-3.5"
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="flex flex-col gap-2 px-2 pb-2">
@@ -467,7 +567,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                         onChange={(e) => patchDeal(deal.id, { stageId: e.target.value })}
                         className={`h-8 rounded-full border px-2.5 text-xs font-semibold outline-none ${stage?.isWon ? 'border-primary/30 bg-primary/10 text-primary' : stage?.isLost ? 'border-red-200 bg-red-50 text-red-600' : 'border-border bg-background'}`}
                       >
-                        {sortedStages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        {stageOptions}
                       </select>
                     </td>
                     <td className="p-3">
@@ -564,6 +664,14 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
             </button>
           </div>
         </div>
+      )}
+
+      {pipelineSettingsFor && (
+        <PipelineSettings
+          pipelineId={pipelineSettingsFor}
+          onClose={() => setPipelineSettingsFor(null)}
+          onChanged={(deletedId) => { if (deletedId) setPipelineIdState(''); load() }}
+        />
       )}
 
       {openId && <DealEditor dealId={openId} canDelete={isAdmin} onClose={() => setOpenId(null)} onChanged={load} />}

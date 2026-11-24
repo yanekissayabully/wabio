@@ -3,9 +3,11 @@
 import { useState } from 'react'
 import { useLocale } from '@/lib/i18n/context'
 
-export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS' | 'CLIENT_SILENT' | 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED'
+export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS' | 'CLIENT_SILENT' | 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED' | 'DEAL_CREATED' | 'STAGE_CHANGED' | 'DEAL_WON' | 'DEAL_LOST' | 'DEAL_STUCK'
 // Условия, которые умеют только плоские правила (AutomationsPanel), не боты-цепочки.
-export const RULE_ONLY_TRIGGERS: TriggerType[] = ['CLIENT_SILENT', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED']
+export const RULE_ONLY_TRIGGERS: TriggerType[] = ['CLIENT_SILENT', 'DEAL_CREATED', 'STAGE_CHANGED', 'DEAL_STUCK', 'DEAL_WON', 'DEAL_LOST', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED']
+export type PipelineOpt = { id: string; name: string }
+export type StageOpt = { id: string; name: string; pipelineId: string }
 const DOC_TYPE_LABELS: Record<string, string> = { QUOTE: 'КП', INVOICE: 'Счёт', CONTRACT: 'Договор', ACT: 'Акт' }
 
 // Условия, которые понимают и правила, и боты-цепочки. CLIENT_SILENT пока умеют только правила (AutomationsPanel).
@@ -23,6 +25,11 @@ export function triggerLabels(t: (key: string) => string): Record<TriggerType, s
     CLIENT_SILENT: t('trigger.clientSilent'),
     DOCUMENT_SIGNED: t('trigger.documentSigned'),
     PAYMENT_RECEIVED: t('trigger.paymentReceived'),
+    DEAL_CREATED: t('trigger.dealCreated'),
+    STAGE_CHANGED: t('trigger.stageChanged'),
+    DEAL_WON: t('trigger.dealWon'),
+    DEAL_LOST: t('trigger.dealLost'),
+    DEAL_STUCK: t('trigger.dealStuck'),
   }
 }
 
@@ -51,6 +58,9 @@ export type TriggerState = {
   endTime: string
   days: Set<number>
   docTypes: Set<string>
+  pipelineIds: Set<string>
+  stageIds: Set<string>
+  stuckDays: number
 }
 
 export function initTriggerState(triggerType?: TriggerType, config?: any): TriggerState {
@@ -62,6 +72,9 @@ export function initTriggerState(triggerType?: TriggerType, config?: any): Trigg
     endTime: minutesToTime(config?.endMinute ?? 18 * 60),
     days: new Set(config?.days ?? [1, 2, 3, 4, 5]),
     docTypes: new Set(config?.docTypes ?? []),
+    pipelineIds: new Set(config?.pipelineIds ?? []),
+    stageIds: new Set(config?.stageIds ?? []),
+    stuckDays: config?.days ?? 3,
   }
 }
 
@@ -70,13 +83,16 @@ export function triggerStateToConfig(s: TriggerState) {
   if (s.triggerType === 'NO_REPLY_TIMEOUT' || s.triggerType === 'CLIENT_SILENT') return { afterMinutes: Number(s.afterMinutes) || 30 }
   if (s.triggerType === 'OUTSIDE_HOURS') return { startMinute: timeToMinutes(s.startTime), endMinute: timeToMinutes(s.endTime), days: Array.from(s.days) }
   if (s.triggerType === 'DOCUMENT_SIGNED') return { docTypes: Array.from(s.docTypes) }
+  if (s.triggerType === 'DEAL_CREATED' || s.triggerType === 'DEAL_WON' || s.triggerType === 'DEAL_LOST') return { pipelineIds: Array.from(s.pipelineIds) }
+  if (s.triggerType === 'STAGE_CHANGED') return { stageIds: Array.from(s.stageIds) }
+  if (s.triggerType === 'DEAL_STUCK') return { stageIds: Array.from(s.stageIds), days: Math.max(1, Math.round(Number(s.stuckDays) || 3)) }
   return {}
 }
 
 // Форма настройки условия срабатывания — общая для плоских правил
 // (AutomationsPanel) и визуальных цепочек (FlowsPanel), чтобы "ключевые
 // слова" и "рабочие часы" выглядели и вели себя одинаково в обоих местах.
-export function TriggerFields({ state, onChange, types = BASE_TRIGGERS }: { state: TriggerState; onChange: (next: TriggerState) => void; types?: TriggerType[] }) {
+export function TriggerFields({ state, onChange, types = BASE_TRIGGERS, pipelines = [], stages = [] }: { state: TriggerState; onChange: (next: TriggerState) => void; types?: TriggerType[]; pipelines?: PipelineOpt[]; stages?: StageOpt[] }) {
   const { t } = useLocale()
   const TRIGGER_LABELS = triggerLabels(t)
   const DAYS = weekDays(t)
@@ -124,6 +140,33 @@ export function TriggerFields({ state, onChange, types = BASE_TRIGGERS }: { stat
         </>
       )}
 
+      {(state.triggerType === 'DEAL_CREATED' || state.triggerType === 'DEAL_WON' || state.triggerType === 'DEAL_LOST') && pipelines.length > 1 && (
+        <div className="mt-2">
+          <Chips items={pipelines.map((p) => ({ id: p.id, label: p.name }))} selected={state.pipelineIds} onChange={(pipelineIds) => onChange({ ...state, pipelineIds })} />
+          <p className="mt-1 text-xs text-muted-foreground">{t('trigger.pipelinesHint')}</p>
+        </div>
+      )}
+
+      {(state.triggerType === 'STAGE_CHANGED' || state.triggerType === 'DEAL_STUCK') && (
+        <div className="mt-2">
+          {state.triggerType === 'DEAL_STUCK' && (
+            <div className="mb-2 flex items-center gap-2">
+              <input
+                type="number" min={1} max={365} value={state.stuckDays} onChange={(e) => onChange({ ...state, stuckDays: Number(e.target.value) })}
+                className="h-10 w-24 rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+              />
+              <span className="text-xs text-muted-foreground">{t('trigger.stuckDays')}</span>
+            </div>
+          )}
+          <Chips
+            items={stages.map((s) => ({ id: s.id, label: pipelines.length > 1 ? `${pipelines.find((p) => p.id === s.pipelineId)?.name ?? ''} · ${s.name}` : s.name }))}
+            selected={state.stageIds}
+            onChange={(stageIds) => onChange({ ...state, stageIds })}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">{t('trigger.stagesHint')}</p>
+        </div>
+      )}
+
       {state.triggerType === 'DOCUMENT_SIGNED' && (
         <div className="mt-2">
           <div className="flex flex-wrap gap-1.5">
@@ -162,6 +205,23 @@ export function TriggerFields({ state, onChange, types = BASE_TRIGGERS }: { stat
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// Выбор нескольких вариантов кнопками-«чипами» (воронки, этапы).
+function Chips({ items, selected, onChange }: { items: { id: string; label: string }[]; selected: Set<string>; onChange: (next: Set<string>) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {items.map((it) => (
+        <button
+          key={it.id} type="button"
+          onClick={() => { const next = new Set(selected); if (next.has(it.id)) next.delete(it.id); else next.add(it.id); onChange(next) }}
+          className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${selected.has(it.id) ? 'bg-ink text-ink-foreground' : 'bg-muted text-muted-foreground'}`}
+        >
+          {it.label}
+        </button>
+      ))}
     </div>
   )
 }

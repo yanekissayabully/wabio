@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { colorForIndex } from '@/lib/tags'
+import { defaultPipeline } from '@/lib/pipelines'
 import { AiError, TEXT_MODEL, guard, record, textCost } from '@/lib/ai'
 
 // «AI собирает CRM»: владелец описывает бизнес своими словами, AI предлагает воронку, поля сделки, теги и быстрые
@@ -149,18 +150,20 @@ export async function applySetupPlan(companyId: string, rawPlan: unknown, parts:
   const lower = (s: string) => s.toLowerCase()
 
   if (parts.stages) {
-    const dealCount = await db.deal.count({ where: { companyId } })
+    // AI настраивает основную воронку; остальные воронки компании не трогаем.
+    const pipeline = await defaultPipeline(companyId)
+    const dealCount = await db.deal.count({ where: { companyId, pipelineStage: { pipelineId: pipeline.id } } })
     if (dealCount === 0) {
       await db.$transaction([
-        db.pipelineStage.deleteMany({ where: { companyId } }),
+        db.pipelineStage.deleteMany({ where: { pipelineId: pipeline.id } }),
         db.pipelineStage.createMany({
-          data: plan.stages.map((s, i) => ({ companyId, name: s.name, order: (i + 1) * 100, isWon: s.kind === 'won', isLost: s.kind === 'lost' })),
+          data: plan.stages.map((s, i) => ({ companyId, pipelineId: pipeline.id, name: s.name, order: (i + 1) * 100, isWon: s.kind === 'won', isLost: s.kind === 'lost' })),
         }),
       ])
       report.stagesMode = 'replaced'
       report.stages = plan.stages.length
     } else {
-      const existing = await db.pipelineStage.findMany({ where: { companyId }, orderBy: { order: 'asc' } })
+      const existing = await db.pipelineStage.findMany({ where: { pipelineId: pipeline.id }, orderBy: { order: 'asc' } })
       const names = new Set(existing.map((s) => lower(s.name)))
       const firstFinal = existing.find((s) => s.isWon || s.isLost)
       const lastOpen = [...existing].reverse().find((s) => !s.isWon && !s.isLost)
@@ -170,7 +173,7 @@ export async function applySetupPlan(companyId: string, rawPlan: unknown, parts:
       const end = firstFinal?.order ?? start + (toAdd.length + 1) * 100
       const step = (end - start) / (toAdd.length + 1)
       if (toAdd.length) {
-        await db.pipelineStage.createMany({ data: toAdd.map((s, i) => ({ companyId, name: s.name, order: Math.round(start + step * (i + 1)) })) })
+        await db.pipelineStage.createMany({ data: toAdd.map((s, i) => ({ companyId, pipelineId: pipeline.id, name: s.name, order: Math.round(start + step * (i + 1)) })) })
       }
       report.stages = toAdd.length
     }

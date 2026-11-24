@@ -96,6 +96,7 @@ async function processMessage(account: { id: string; companyId: string; botId: s
     contact: { id: contact.id, name: contact.name, username: contact.username },
     message: { id: message.id, type: message.type, body: message.body },
     peerId: m.chatId,
+    accountId: account.id,
     source: 'Telegram',
   })
 }

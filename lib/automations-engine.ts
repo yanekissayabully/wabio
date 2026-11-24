@@ -156,39 +156,87 @@ export async function runAllNoReplyAutomations() {
   return total
 }
 
-// События вне переписки: подпись документа и подтверждённая оплата. eventKey («doc:<id>», «pay:<id>») — защита от
-// повторного срабатывания (тот же уникальный индекс AutomationRun, что и для сообщений). Отвечаем с номера WhatsApp,
-// на который клиент писал последним; если клиент из Telegram/Instagram, отправка текста не сработает, остальное — да.
+export type EventTrigger = 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED' | 'DEAL_CREATED' | 'STAGE_CHANGED' | 'DEAL_WON' | 'DEAL_LOST' | 'DEAL_STUCK'
+type EventConfig = { docTypes?: string[]; pipelineIds?: string[]; stageIds?: string[]; days?: number }
+
+// Контекст действий для события вне переписки: отвечаем с номера WhatsApp, на который клиент писал последним;
+// для Telegram и Instagram текст уходит в их канал (lib/channel-send.ts).
+async function eventContext(companyId: string, contactId: string, eventKey: string, depth: number) {
+  const contact = await db.contact.findUnique({ where: { id: contactId }, select: { waId: true, companyId: true } })
+  if (!contact || contact.companyId !== companyId) return null
+  const lastWa = await db.message.findFirst({ where: { contactId, whatsappAccountId: { not: null } }, orderBy: { createdAt: 'desc' }, select: { whatsappAccountId: true } })
+  return { companyId, contactId, waId: contact.waId, whatsappAccountId: lastWa?.whatsappAccountId ?? '', messageId: eventKey, messageBody: null, isNewContact: false, occurredAt: new Date(), depth }
+}
+
+// Подходит ли событие под условия правила (пустой список — «любой»).
+function matchesEvent(triggerType: EventTrigger, cfg: EventConfig, ev: { docType?: string; pipelineId?: string; stageId?: string }) {
+  const any = (list: string[] | undefined, value: string | undefined) => !list?.length || (!!value && list.includes(value))
+  if (triggerType === 'DOCUMENT_SIGNED') return any(cfg.docTypes, ev.docType)
+  if (triggerType === 'STAGE_CHANGED') return any(cfg.stageIds, ev.stageId)
+  if (triggerType === 'DEAL_CREATED' || triggerType === 'DEAL_WON' || triggerType === 'DEAL_LOST') return any(cfg.pipelineIds, ev.pipelineId)
+  return true
+}
+
+// События вне переписки: документ подписан, оплата подтверждена, сделка создана / сменила этап / выиграна / проиграна.
+// eventKey («doc:<id>», «pay:<id>», «stage:<сделка>:<этап>:<время входа>») — защита от повторного срабатывания
+// (тот же уникальный индекс AutomationRun, что и для сообщений).
 export async function evaluateEventTriggers(opts: {
   companyId: string
   contactId: string
-  triggerType: 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED'
+  triggerType: EventTrigger
   eventKey: string
   docType?: string
+  pipelineId?: string
+  stageId?: string
+  depth?: number
 }) {
   const automations = await db.automation.findMany({
     where: { companyId: opts.companyId, enabled: true, triggerType: opts.triggerType },
     orderBy: { order: 'asc' },
   })
   if (automations.length === 0) return 0
-  const contact = await db.contact.findUnique({ where: { id: opts.contactId }, select: { waId: true, companyId: true } })
-  if (!contact || contact.companyId !== opts.companyId) return 0
-  const lastWa = await db.message.findFirst({ where: { contactId: opts.contactId, whatsappAccountId: { not: null } }, orderBy: { createdAt: 'desc' }, select: { whatsappAccountId: true } })
+  const ctx = await eventContext(opts.companyId, opts.contactId, opts.eventKey, opts.depth ?? 0)
+  if (!ctx) return 0
   let fired = 0
   for (const automation of automations) {
-    const docTypes = ((automation.triggerConfig as { docTypes?: string[] }) ?? {}).docTypes ?? []
-    if (opts.triggerType === 'DOCUMENT_SIGNED' && docTypes.length && (!opts.docType || !docTypes.includes(opts.docType))) continue
-    const ok = await fire(automation, {
-      companyId: opts.companyId,
-      contactId: opts.contactId,
-      waId: contact.waId,
-      whatsappAccountId: lastWa?.whatsappAccountId ?? '',
-      messageId: opts.eventKey,
-      messageBody: null,
-      isNewContact: false,
-      occurredAt: new Date(),
-    })
-    if (ok) fired++
+    if (!matchesEvent(opts.triggerType, (automation.triggerConfig as EventConfig) ?? {}, opts)) continue
+    if (await fire(automation, ctx)) fired++
   }
   return fired
+}
+
+// «Сделка стоит на этапе N дней»: проверяется вместе с «нет ответа» (опрос инбокса и суточный cron).
+// Срабатывает один раз за пребывание сделки на этапе (ключ — момент входа в этап).
+export async function runStuckAutomations(companyId: string, now: Date = new Date()) {
+  const automations = await db.automation.findMany({ where: { companyId, enabled: true, triggerType: 'DEAL_STUCK' } })
+  let fired = 0
+  for (const automation of automations) {
+    const cfg = (automation.triggerConfig as EventConfig) ?? {}
+    const days = Math.min(365, Math.max(1, Math.round(Number(cfg.days) || 3)))
+    const deals = await db.deal.findMany({
+      where: {
+        companyId,
+        isWorkingChat: false,
+        stageEnteredAt: { lte: new Date(now.getTime() - days * 86_400_000) },
+        pipelineStage: { isWon: false, isLost: false },
+        ...(cfg.stageIds?.length ? { stageId: { in: cfg.stageIds } } : {}),
+      },
+      select: { id: true, contactId: true, stageId: true, stageEnteredAt: true },
+      take: 200,
+    })
+    for (const deal of deals) {
+      const ctx = await eventContext(companyId, deal.contactId, `stuck:${deal.id}:${deal.stageId}:${deal.stageEnteredAt.getTime()}`, 0)
+      if (ctx && (await fire(automation, ctx))) fired++
+    }
+  }
+  return fired
+}
+
+export async function runAllStuckAutomations() {
+  const companyIds = await db.automation
+    .findMany({ where: { enabled: true, triggerType: 'DEAL_STUCK' }, select: { companyId: true }, distinct: ['companyId'] })
+    .then((rows) => rows.map((r) => r.companyId))
+  let total = 0
+  for (const companyId of companyIds) total += await runStuckAutomations(companyId)
+  return total
 }

@@ -13,7 +13,7 @@ import { useLocale } from '@/lib/i18n/context'
 import { phoneLabel } from '@/lib/phone'
 
 type CustomValue = { fieldId: string; value: string | null }
-type Stage = { id: string; name: string; isWon: boolean; isLost: boolean }
+type Stage = { id: string; name: string; isWon: boolean; isLost: boolean; pipelineId?: string }
 
 type Deal = {
   id: string
@@ -47,6 +47,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
   const DELIVERY_METHODS = deliveryMethods(t)
   const [deal, setDeal] = useState<Deal | null>(null)
   const [stages, setStages] = useState<Stage[]>([])
+  const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([])
   const [members, setMembers] = useState<Member[]>([])
 
   async function load() {
@@ -56,7 +57,11 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
       fetch('/api/team'),
     ])
     if (dealRes.ok) setDeal((await dealRes.json()).deal)
-    if (stagesRes.ok) setStages((await stagesRes.json()).stages)
+    if (stagesRes.ok) {
+      const d = await stagesRes.json()
+      setStages(d.stages)
+      setPipelines(d.pipelines ?? [])
+    }
     if (teamRes.ok) setMembers((await teamRes.json()).users)
   }
 
@@ -64,7 +69,12 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
 
   async function patchDeal(data: Record<string, unknown>) {
     setDeal((prev) => (prev ? { ...prev, ...data } as Deal : prev))
-    await fetch(`/api/deals/${dealId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const res = await fetch(`/api/deals/${dealId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    // Этап с обязательными полями: сервер говорит, что заполнить.
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}))
+      if (json.message) alert(json.message)
+    }
     if ('assigneeId' in data) markSelfAction()
     load()
     onChanged?.()
@@ -103,7 +113,13 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
 
           <Field label={t('dealEditor.stage')}>
             <select value={deal.stageId} onChange={(e) => patchDeal({ stageId: e.target.value })} className={sel}>
-              {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {pipelines.length > 1
+                ? pipelines.map((p) => (
+                    <optgroup key={p.id} label={p.name}>
+                      {stages.filter((s) => s.pipelineId === p.id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </optgroup>
+                  ))
+                : stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </Field>
 

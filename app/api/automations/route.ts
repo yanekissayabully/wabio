@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { gateAddon } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import type { AutomationTriggerType } from '@prisma/client'
-import type { AutomationAction } from '@/lib/automations-engine'
+import { TRIGGER_TYPES, validateActions } from '@/lib/automation-rules'
 
 export const runtime = 'nodejs'
 
@@ -15,13 +15,6 @@ async function requireAdmin() {
   return dbUser
 }
 
-const TRIGGER_TYPES: AutomationTriggerType[] = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS', 'CLIENT_SILENT', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED']
-const ACTION_TYPES = ['SEND_TEXT', 'SEND_TEMPLATE', 'ADD_TAG', 'ASSIGN', 'CREATE_TASK', 'MOVE_STAGE']
-
-function validateActions(actions: unknown): actions is AutomationAction[] {
-  if (!Array.isArray(actions) || actions.length === 0) return false
-  return actions.every((a) => a && typeof a === 'object' && ACTION_TYPES.includes((a as any).type))
-}
 
 // GET: список автоматизаций компании (правило-конструктор — плоские
 // правила триггер→действия, см. lib/automations-engine.ts).
@@ -55,7 +48,8 @@ export async function POST(req: NextRequest) {
 
   if (!name) return Response.json({ error: 'invalid_name', message: 'Нужно название' }, { status: 400 })
   if (!TRIGGER_TYPES.includes(triggerType)) return Response.json({ error: 'invalid_trigger' }, { status: 400 })
-  if (!validateActions(actions)) return Response.json({ error: 'invalid_actions', message: 'Нужно хотя бы одно действие' }, { status: 400 })
+  const problem = await validateActions(actions)
+  if (problem) return Response.json({ error: 'invalid_actions', message: problem }, { status: 400 })
 
   const count = await db.automation.count({ where: { companyId: dbUser.companyId } })
   const automation = await db.automation.create({

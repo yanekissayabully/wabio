@@ -3,6 +3,8 @@ import type { MiniApp, Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { normalizeWaId } from '@/lib/phone'
 import { sendPushToUsers } from '@/lib/push'
+import { firstStageFor } from '@/lib/pipelines'
+import { onDealCreated } from '@/lib/deal-events'
 
 // Приложения компании («Магазин приложений»): одна HTML-страница, собранная AI или из шаблона.
 //
@@ -231,8 +233,11 @@ async function createLead(app: MiniApp, input: Record<string, unknown>, actor: A
     select: { id: true },
   })
   if (!deal) {
-    const stage = await db.pipelineStage.findFirst({ where: { companyId: app.companyId, isWon: false, isLost: false }, orderBy: { order: 'asc' } })
-    if (stage) deal = await db.deal.create({ data: { companyId: app.companyId, contactId: contact.id, title, stageId: stage.id }, select: { id: true } })
+    const stage = await firstStageFor(app.companyId)
+    if (stage) {
+      deal = await db.deal.create({ data: { companyId: app.companyId, contactId: contact.id, title, stageId: stage.id }, select: { id: true } })
+      onDealCreated(deal.id)
+    }
   }
   if (deal) {
     await db.dealNote.create({ data: { dealId: deal.id, authorId: actor?.id ?? null, text: `🧩 ${app.name}${note ? `: ${note}` : ''}` } })

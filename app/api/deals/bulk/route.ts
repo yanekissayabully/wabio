@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { canDeleteDeals } from '@/lib/permissions'
 import { dispatchStageEvent } from '@/lib/capi'
+import { missingRequirements } from '@/lib/pipelines'
+import { onStageChanged } from '@/lib/deal-events'
 
 export const runtime = 'nodejs'
 
@@ -33,6 +35,15 @@ export async function PATCH(req: NextRequest) {
     if (!stage || stage.companyId !== dbUser.companyId) {
       return Response.json({ error: 'invalid_stage' }, { status: 400 })
     }
+    // Обязательные поля этапа: если у части сделок не заполнено — не переносим ни одну и говорим, что заполнить.
+    const blocked: string[] = []
+    for (const dealId of ids) {
+      const missing = await missingRequirements(dealId, stage)
+      if (missing.length) blocked.push(missing.join(', '))
+    }
+    if (blocked.length) {
+      return Response.json({ error: 'requirements', message: `У ${blocked.length} из ${ids.length} сделок не заполнено для этапа «${stage.name}»: ${[...new Set(blocked)].join('; ')}` }, { status: 400 })
+    }
     data.stageId = stage.id
     data.stageEnteredAt = new Date()
     data.paymentCheckAt = null
@@ -59,7 +70,10 @@ export async function PATCH(req: NextRequest) {
     // изменение вообще (updateMany не знает id затронутых строк).
     await Promise.all(ids.map((dealId) => db.deal.update({ where: { id: dealId }, data })))
     // Сменился этап — события в Meta (lib/capi.ts); повтор по уже отправленному не уйдёт.
-    if (data.stageId) after(() => Promise.all(ids.map((dealId) => dispatchStageEvent(dealId))))
+    if (data.stageId) {
+      after(() => Promise.all(ids.map((dealId) => dispatchStageEvent(dealId))))
+      ids.forEach((dealId) => onStageChanged(dealId))
+    }
   }
 
   if (typeof body?.addTagId === 'string') {

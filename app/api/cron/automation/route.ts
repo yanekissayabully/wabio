@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { runPaymentChecks, runNpsRequests, runReengagement, runAutoCloseInactiveChats } from '@/lib/automation'
-import { runAllNoReplyAutomations } from '@/lib/automations-engine'
+import { runAllNoReplyAutomations, runAllStuckAutomations } from '@/lib/automations-engine'
 import { runAllNoReplyFlows } from '@/lib/flows-engine'
 import { purgeDueAccounts } from '@/lib/account-deletion'
 import { refreshExpiringTokens } from '@/lib/instagram'
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     runNpsRequests(),
     runReengagement(),
     runAutoCloseInactiveChats(),
-    runAllNoReplyAutomations(),
+    runAllNoReplyAutomations().then(async (n) => n + (await runAllStuckAutomations())),
     runAllNoReplyFlows(),
     purgeDueAccounts().catch((e) => {
       console.error('purgeDueAccounts failed:', e)
