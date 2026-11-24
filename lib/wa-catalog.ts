@@ -107,12 +107,13 @@ export async function connectCatalog(companyId: string, existingCatalogId?: stri
   try {
     await graph(account, 'POST', `${account.wabaId}/product_catalogs`, { catalog_id: catalogId })
   } catch (e) {
-    const linked = (await graph(account, 'GET', `${account.wabaId}/product_catalogs`).catch(() => ({}))) as { data?: { id: string }[] }
+    const linked = (await graph(account, 'GET', `${account.wabaId}/product_catalogs`).catch(() => ({}))) as { data?: { id: string; name?: string }[] }
     if (!linked.data?.some((c) => c.id === catalogId)) {
-      if (e instanceof CatalogError && e.code === 'permission') {
-        throw new CatalogError('permission', `Привяжите каталог ${catalogId} к номеру вручную: WhatsApp Manager → ваш аккаунт → «Каталог» → выбрать этот каталог, затем нажмите «Подключить» здесь ещё раз. (${e.message})`)
-      }
-      throw e
+      // Диагностика: видит ли ключ Wabio этот каталог и что уже привязано к номеру — по этому сразу понятно, что чинить.
+      const visible = await graph(account, 'GET', catalogId, { fields: 'id,name' }).then((c) => `да («${(c as { name?: string }).name ?? ''}»)`).catch((err) => `нет — ${err instanceof Error ? err.message : err}`)
+      const linkedList = linked.data?.length ? linked.data.map((c) => `${c.id}${c.name ? ` «${c.name}»` : ''}`).join(', ') : 'ничего'
+      const base = e instanceof Error ? e.message : String(e)
+      throw new CatalogError(e instanceof CatalogError ? e.code : 'meta', `${base}. Проверка: Wabio видит каталог ${catalogId}: ${visible}. К номеру сейчас привязано: ${linkedList}.`)
     }
   }
   await graph(account, 'POST', `${account.phoneNumberId}/whatsapp_commerce_settings`, { is_catalog_visible: true, is_cart_enabled: true })
