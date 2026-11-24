@@ -94,12 +94,21 @@ export async function connectCatalog(companyId: string, existingCatalogId?: stri
   const account = await primaryAccount(companyId)
   let catalogId = existingCatalogId?.trim()
   if (catalogId && !/^\d{5,25}$/.test(catalogId)) throw new CatalogError('meta', 'ID каталога — это число из Commerce Manager')
+  // Каталог уже привязан к номеру в WhatsApp Manager — просто берём его (доступ к самому каталогу для этого не нужен).
+  if (!catalogId) {
+    const linked = (await graph(account, 'GET', `${account.wabaId}/product_catalogs`).catch(() => ({}))) as { data?: { id: string }[] }
+    if (linked.data?.[0]?.id) catalogId = linked.data[0].id
+  }
   if (!catalogId) {
     const waba = (await graph(account, 'GET', account.wabaId, { fields: 'owner_business_info' })) as { owner_business_info?: { id?: string } }
     const businessId = waba.owner_business_info?.id
     if (!businessId) throw new CatalogError('meta', 'Не удалось узнать бизнес-аккаунт Meta этого номера')
     const company = await db.company.findUnique({ where: { id: companyId }, select: { name: true } })
-    const created = (await graph(account, 'POST', `${businessId}/owned_product_catalogs`, { name: `${company?.name ?? 'Каталог'} — WhatsApp` })) as { id?: string }
+    const created = (await graph(account, 'POST', `${businessId}/owned_product_catalogs`, { name: `${company?.name ?? 'Каталог'} — WhatsApp` }).catch((e) => {
+      // Ключ подключения номера — не администратор бизнеса, создать каталог через API Meta не даёт.
+      if (e instanceof CatalogError && e.code === 'permission') throw new CatalogError('permission', `Meta не разрешает Wabio создать каталог сама. Создайте каталог в Commerce Manager, привяжите его к номеру в WhatsApp Manager («Инструменты аккаунта» → «Каталог») и нажмите «Подключить» здесь с пустым полем — Wabio найдёт его сам.`)
+      throw e
+    })) as { id?: string }
     catalogId = created.id
     if (!catalogId) throw new CatalogError('meta', 'Meta не вернула id каталога')
   }
@@ -161,7 +170,10 @@ export async function syncCatalog(companyId: string) {
     })
   }
   for (let i = 0; i < requests.length; i += 1000) {
-    await graph(account, 'POST', `${account.catalogId}/items_batch`, { item_type: 'PRODUCT_ITEM', allow_upsert: true, requests: requests.slice(i, i + 1000) })
+    await graph(account, 'POST', `${account.catalogId}/items_batch`, { item_type: 'PRODUCT_ITEM', allow_upsert: true, requests: requests.slice(i, i + 1000) }).catch((e) => {
+      // Каталог создан вручную, и у ключа Wabio нет доступа на запись — товары тогда заводят в Commerce Manager руками.
+      throw new CatalogError(e instanceof CatalogError ? e.code : 'meta', `Wabio не может сама загрузить товары в этот каталог (${e instanceof Error ? e.message : e}). Добавьте товары в Commerce Manager вручную и в поле «ID контента» укажите артикул из Wabio — карточки из чата и заказы будут работать.`)
+    })
   }
   const now = new Date()
   await db.$transaction([
@@ -181,8 +193,9 @@ export async function sendProducts(companyId: string, contactId: string, product
   if (!last || Date.now() - last.createdAt.getTime() > 24 * 3_600_000) throw new CatalogError('meta', 'Клиент писал больше суток назад — карточки можно отправить только в открытом окне 24 часа')
   const account = await db.whatsAppAccount.findUnique({ where: { id: last.whatsappAccountId! } })
   if (!account?.catalogId) throw new CatalogError('not_found', 'К номеру не подключён каталог (Настройки → Каталог)')
-  const products = (await db.product.findMany({ where: { companyId, id: { in: productIds }, active: true, waStatus: 'synced' } })).slice(0, 30)
-  if (!products.length) throw new CatalogError('meta', 'Выберите товары, выгруженные в каталог WhatsApp')
+  // Выгруженные Wabio или заведённые в Commerce Manager вручную с артикулом как ID контента (Meta сама отбросит те, которых нет).
+  const products = (await db.product.findMany({ where: { companyId, id: { in: productIds }, active: true, OR: [{ waStatus: 'synced' }, { sku: { not: '' } }] } })).slice(0, 30)
+  if (!products.length) throw new CatalogError('meta', 'Выберите товары из каталога WhatsApp (выгруженные Wabio или с артикулом)')
   const body = text.trim().slice(0, 1000) || (products.length === 1 ? products[0].name : 'Подобрали для вас')
   const interactive =
     products.length === 1

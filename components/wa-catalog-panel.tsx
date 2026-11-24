@@ -57,11 +57,11 @@ export function WaCatalogPanel() {
               <ol className="mt-1 list-decimal space-y-0.5 pl-4">
                 <li>business.facebook.com → Commerce Manager → «Создать каталог» → «Электронная коммерция» → загрузка вручную.</li>
                 <li>WhatsApp Manager → ваш аккаунт → «Каталог» → выберите этот каталог.</li>
-                <li>Скопируйте ID каталога (цифры в Commerce Manager) и вставьте ниже.</li>
+                <li>Нажмите «Подключить» с пустым полем — Wabio найдёт привязанный каталог сам. ID можно не вводить.</li>
               </ol>
               <div className="mt-2 flex gap-2">
-                <input value={catalogId} onChange={(e) => setCatalogId(e.target.value.replace(/\D/g, ''))} placeholder="ID каталога" className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />
-                <button onClick={() => post({ action: 'connect', catalogId }, 'connect')} disabled={!catalogId || !!busy} className="h-9 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50">Подключить</button>
+                <input value={catalogId} onChange={(e) => setCatalogId(e.target.value.replace(/\D/g, ''))} placeholder="ID каталога (необязательно)" className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />
+                <button onClick={() => post({ action: 'connect', catalogId }, 'connect')} disabled={!!busy} className="h-9 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50">Подключить</button>
               </div>
             </div>
           )}
@@ -75,6 +75,7 @@ export function WaCatalogPanel() {
             <button onClick={() => post({ action: 'visibility', visible: !st.visible, cart: true }, 'vis')} disabled={!!busy} className="h-10 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50">{st.visible ? 'Скрыть каталог в профиле' : 'Показать каталог в профиле'}</button>
           </div>
           {st.visible === false && <p className="text-xs text-amber-800">Каталог сейчас скрыт в профиле — клиенты его не видят.</p>}
+          <p className="text-xs text-muted-foreground">Если выгрузка недоступна (каталог создан вручную), заведите товары в Commerce Manager и в поле «ID контента» укажите артикул из Wabio — тогда кнопка «Товары» в чате и заказы из корзины работают так же.</p>
         </div>
       )}
       {msg && <p className="mt-3 text-sm text-emerald-700">{msg}</p>}

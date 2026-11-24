@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { X, Loader2, Package, Send } from 'lucide-react'
 
-type Product = { id: string; name: string; price: number; unit: string; imageUrl: string | null; waStatus: string; category: string }
+type Product = { id: string; name: string; price: number; unit: string; imageUrl: string | null; waStatus: string; category: string; sku: string }
 
 // Карточки товаров из каталога WhatsApp в чат: клиент открывает товар, кладёт в корзину и отправляет заказ.
 export function SendProductsModal({ contactId, onClose, onSent }: { contactId: string; onClose: () => void; onSent: () => void }) {
@@ -15,7 +15,7 @@ export function SendProductsModal({ contactId, onClose, onSent }: { contactId: s
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch('/api/products').then((r) => (r.ok ? r.json() : null)).then((d) => setProducts((d?.products ?? []).filter((p: Product) => p.waStatus === 'synced'))).catch(() => setProducts([]))
+    fetch('/api/products').then((r) => (r.ok ? r.json() : null)).then((d) => setProducts((d?.products ?? []).filter((p: Product) => p.waStatus === 'synced' || !!p.sku))).catch(() => setProducts([]))
   }, [])
 
   async function send() {
