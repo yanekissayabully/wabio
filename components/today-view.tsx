@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { MessageCircleWarning, BellRing, ListTodo, Hourglass, RefreshCw, ChevronRight, PartyPopper, Wallet } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { OnboardingChecklist } from '@/components/onboarding-checklist'
 
 type Item = { kind: 'waiting' | 'followUp' | 'task' | 'stuck' | 'payment'; contactId: string | null; dealId: string | null; title: string; detail: string; since: string; assigneeName: string | null }
 type Data = { waiting: Item[]; followUp: Item[]; tasks: Item[]; stuck: Item[]; payments: Item[]; counts: Record<'waiting' | 'followUp' | 'tasks' | 'stuck' | 'payments', number> }
@@ -93,6 +94,8 @@ export function TodayView({ onOpenChat }: { onOpenChat: (contactId: string) => v
           {tx.refresh}
         </button>
       </div>
+
+      <OnboardingChecklist />
 
       {data && total === 0 && (
         <div className="flex items-center gap-3 rounded-[28px] border border-border bg-card p-6 text-sm"><PartyPopper className="size-5 text-primary" />{tx.empty}</div>
