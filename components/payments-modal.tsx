@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { X, Wallet, Loader2, Check, Ban, Plus } from 'lucide-react'
+import { priceProblem } from '@/components/catalog-panel'
 
 type Method = 'CASH' | 'TRANSFER' | 'KASPI' | 'CARD' | 'OTHER'
 type Payment = { id: string; amount: number; kind: 'PAYMENT' | 'REFUND'; method: Method; status: 'PENDING' | 'CONFIRMED' | 'REJECTED'; source: string; receiptNo: string | null; note: string; check: { sellerBinMatch: boolean | null } | null; createdAt: string }
@@ -31,7 +32,8 @@ export function PaymentsModal({ contactId, onClose }: { contactId: string; onClo
 
   async function saveBudget() {
     if (!s?.dealId) return
-    const v = Math.round(Number(budget))
+    if (priceProblem(budget)) { setError(priceProblem(budget)); return }
+    const v = Number(budget.replace(/\s/g, ''))
     await fetch(`/api/deals/${s.dealId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ budget: Number.isFinite(v) && v > 0 ? v : null }) }).catch(() => null)
     load()
   }
@@ -39,7 +41,7 @@ export function PaymentsModal({ contactId, onClose }: { contactId: string; onClo
   async function add() {
     setBusy(true)
     setError('')
-    const res = await fetch('/api/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId, amount: Number(amount), method, kind: refund ? 'REFUND' : 'PAYMENT', note }) }).catch(() => null)
+    const res = await fetch('/api/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contactId, amount: Number(amount.replace(/\s/g, '')), method, kind: refund ? 'REFUND' : 'PAYMENT', note }) }).catch(() => null)
     const data = res ? await res.json().catch(() => ({})) : {}
     if (res?.ok) {
       setAdding(false)
@@ -79,7 +81,7 @@ export function PaymentsModal({ contactId, onClose }: { contactId: string; onClo
               <div className="rounded-2xl border border-border p-3">
                 <p className="text-xs text-muted-foreground">Сумма сделки</p>
                 {s.dealId ? (
-                  <input value={budget} onChange={(e) => setBudget(e.target.value.replace(/\D/g, ''))} onBlur={saveBudget} inputMode="numeric" placeholder="—" className="mt-1 w-full bg-transparent text-center text-base font-semibold outline-none" />
+                  <input value={budget} onChange={(e) => { setBudget(e.target.value); setError('') }} onBlur={saveBudget} inputMode="numeric" placeholder="—" aria-invalid={!!priceProblem(budget)} className={`mt-1 w-full bg-transparent text-center text-base font-semibold outline-none ${priceProblem(budget) ? 'text-red-600' : ''}`} />
                 ) : <p className="mt-1 font-semibold">—</p>}
               </div>
               <div className="rounded-2xl border border-border p-3"><p className="text-xs text-muted-foreground">Оплачено</p><p className="mt-1 text-base font-semibold text-emerald-700">{kzt(s.paid)}</p></div>
@@ -91,16 +93,17 @@ export function PaymentsModal({ contactId, onClose }: { contactId: string; onClo
             ) : (
               <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-border p-4 text-sm">
                 <div className="flex flex-wrap gap-2">
-                  <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Сумма ₸" className={`${input} w-32`} />
+                  <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="numeric" placeholder="Сумма ₸" aria-invalid={!!priceProblem(amount)} className={`${input} w-32 ${priceProblem(amount) ? 'border-red-400' : ''}`} />
                   <select value={method} onChange={(e) => setMethod(e.target.value as Method)} className={input}>
                     {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                   <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={refund} onChange={(e) => setRefund(e.target.checked)} />Возврат</label>
                 </div>
                 <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Комментарий (необязательно)" className={input} />
+                {priceProblem(amount) && <p className="text-xs text-red-600">{priceProblem(amount)}</p>}
                 {error && <p className="text-xs text-red-600">{error}</p>}
                 <div className="flex gap-2">
-                  <button onClick={add} disabled={busy || !amount} className="h-9 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">Сохранить</button>
+                  <button onClick={add} disabled={busy || !amount.trim() || !!priceProblem(amount)} className="h-9 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">Сохранить</button>
                   <button onClick={() => setAdding(false)} className="h-9 rounded-xl border border-border px-4 text-sm font-semibold">Отмена</button>
                 </div>
               </div>

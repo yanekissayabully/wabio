@@ -74,6 +74,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (key in body) data[key] = body[key]
   }
   if (data.preorderAt) data.preorderAt = new Date(data.preorderAt as string)
+  // Сумма сделки — целое число тенге от 0, либо пусто. Минус и дроби не принимаем (возврат — отдельной оплатой).
+  if ('budget' in data && data.budget !== null) {
+    const b = Number(data.budget)
+    if (!Number.isFinite(b) || !Number.isInteger(b) || b < 0 || b > 100_000_000_000) {
+      return Response.json({ error: 'invalid_budget', message: 'Сумма сделки — целое число тенге, не меньше нуля' }, { status: 400 })
+    }
+    data.budget = b
+  }
   // Метка времени назначения — только когда ответственный реально сменился,
   // используется для уведомления "вам назначена заявка".
   if ('assigneeId' in data && data.assigneeId !== deal.assigneeId) {

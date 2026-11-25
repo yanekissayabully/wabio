@@ -12,8 +12,9 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice
 export function sanitizeProduct(raw: Record<string, unknown>): ProductInput | string {
   const name = str(raw.name, 200)
   if (!name) return 'Укажите название'
-  const price = Math.round(Number(raw.price))
-  if (!Number.isFinite(price) || price < 0 || price > 10_000_000_000) return 'Укажите цену в тенге'
+  const price = Number(typeof raw.price === 'string' ? raw.price.replace(/\s/g, '') : raw.price)
+  if (!Number.isFinite(price) || price < 0 || price > 10_000_000_000) return 'Укажите цену в тенге — число от 0'
+  if (!Number.isInteger(price)) return 'Цена — целое число тенге, без копеек'
   const image = str(raw.imageUrl, 1000)
   return {
     name,
@@ -35,9 +36,9 @@ export function sanitizeItems(raw: unknown): ItemInput[] | string {
     const name = str(r?.name, 300)
     if (!name) continue
     const qty = Number(r.qty)
-    const price = Math.round(Number(r.price))
+    const price = Number(r.price)
     if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) return `Проверьте количество у «${name}»`
-    if (!Number.isFinite(price) || price < 0) return `Проверьте цену у «${name}»`
+    if (!Number.isFinite(price) || price < 0 || !Number.isInteger(price)) return `Цена у «${name}» — целое число тенге от 0`
     items.push({ productId: typeof r.productId === 'string' && r.productId ? r.productId : null, name, qty: Math.round(qty * 1000) / 1000, unit: str(r.unit, 20) || 'шт', price })
   }
   return items

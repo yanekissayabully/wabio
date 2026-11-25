@@ -9,7 +9,7 @@ type Kpi = {
   conversionRate: number | null; revenue: number; dealsCreated: number; dealsWon: number; dealsLost: number
 }
 type VolumePoint = { date: string; inbound: number; outbound: number }
-type FunnelStage = { id: string; name: string; count: number; isWon: boolean; isLost: boolean }
+type FunnelStage = { id: string; name: string; pipeline?: string; count: number; isWon: boolean; isLost: boolean }
 type LeaderRow = { id: string; name: string; sent: number; won: number; active: number }
 type Summary = { days: number; kpi: Kpi; volume: VolumePoint[]; funnel: FunnelStage[]; leaderboard: LeaderRow[] }
 
@@ -112,18 +112,24 @@ function VolumeChart({ data }: { data: VolumePoint[] }) {
 function FunnelChart({ stages }: { stages: FunnelStage[] }) {
   const { t } = useLocale()
   const max = Math.max(1, ...stages.map((s) => s.count))
+  // Несколько воронок — подписываем группы, иначе одноимённые этапы («Новая заявка») не различить.
+  const multi = new Set(stages.map((s) => s.pipeline ?? '')).size > 1
   return (
     <div className="flex flex-col gap-2">
-      {stages.map((s) => {
+      {stages.map((s, i) => {
+        const header = multi && (i === 0 || stages[i - 1].pipeline !== s.pipeline) ? <p key={`h-${s.id}`} className={`text-[11px] font-semibold uppercase tracking-wider text-muted-foreground ${i ? 'mt-2' : ''}`}>{s.pipeline}</p> : null
         const color = s.isWon ? 'var(--primary)' : s.isLost ? '#d03b3b' : COLOR_INBOUND
         const pct = Math.max(4, (s.count / max) * 100)
         return (
-          <div key={s.id} className="flex items-center gap-2 text-xs">
+          <div key={s.id} className="flex flex-col gap-2">
+          {header}
+          <div className="flex items-center gap-2 text-xs">
             <span className="w-28 shrink-0 truncate text-muted-foreground" title={s.name}>{s.name}</span>
             <div className="h-4 flex-1 overflow-hidden rounded bg-muted">
               <div className="h-full rounded" style={{ width: `${pct}%`, background: color }} />
             </div>
             <span className="w-6 shrink-0 text-right font-semibold tabular-nums">{s.count}</span>
+          </div>
           </div>
         )
       })}

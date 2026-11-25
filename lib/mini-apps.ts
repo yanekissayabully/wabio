@@ -137,7 +137,7 @@ export async function runRpc(opts: {
   switch (method) {
     case 'context': {
       const company = await db.company.findUnique({ where: { id: app.companyId }, select: { name: true } })
-      return { mode, app: { name: app.name }, company: { name: company?.name ?? '' }, user: actor ? { name: actor.name || actor.email } : null }
+      return { mode, app: { name: app.name, isPublic: app.isPublic }, company: { name: company?.name ?? '' }, user: actor ? { name: actor.name || actor.email } : null }
     }
 
     case 'db.list': {

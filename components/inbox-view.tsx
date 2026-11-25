@@ -397,12 +397,22 @@ export function InboxView({
     await fetch(`/api/deals/${selected.dealId}/notes/${noteId}`, { method: 'DELETE' })
   }
 
+  // Окно 24 ч WhatsApp: считаем от последнего сообщения клиента. Вне окна обычный текст Meta не доставит.
+  const lastInboundAt = selected?.messages.filter((m) => m.direction === 'INBOUND').at(-1)?.createdAt
+  const waMsLeft = lastInboundAt ? 24 * 3_600_000 - (Date.now() - new Date(lastInboundAt).getTime()) : -1
+  const waWindowClosed = selected?.channel === 'WHATSAPP' && waMsLeft <= 0
+  const waHoursLeft = Math.max(1, Math.ceil(waMsLeft / 3_600_000))
+
   async function send() {
     if (sendLock.current) return
     sendLock.current = true
     try {
       if (draftTemplate && draft === draftTemplate.rendered) await sendTemplateNow(draftTemplate.template, draftTemplate.variables)
-      else await sendPlain()
+      else if (waWindowClosed) {
+        // Обычный текст вне окна 24 ч WhatsApp не доставит — сразу объясняем и открываем шаблоны, а не молча ждём ошибку.
+        setError(t('inbox.windowClosed'))
+        setQuickOpen(true)
+      } else await sendPlain()
     } finally {
       sendLock.current = false
     }
@@ -1007,16 +1017,24 @@ export function InboxView({
                 placeholder={t('inbox.writeMessage')}
                 className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-border bg-background px-4 py-3 text-sm leading-5 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
               />
-              <button onClick={send} disabled={sending || templateSending || !draft.trim()} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
+              <button onClick={send} disabled={sending || templateSending || !draft.trim()} aria-label={t('inbox.sendLabel')} title={t('inbox.sendLabel')} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
                 <Send className="size-4" />
               </button>
             </div>
           )}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p title={t('inbox.windowHint')} className="flex min-w-0 flex-1 items-center gap-1 text-[11px] text-muted-foreground">
-              <Info className="size-3 shrink-0" />
-              <span className="truncate">{selected.channel === 'INSTAGRAM' ? t('inbox.windowHintInstagram') : selected.channel === 'TELEGRAM' ? t('inbox.windowHintTelegram') : t('inbox.windowHintShort')}</span>
-            </p>
+            {selected.channel === 'WHATSAPP' ? (
+              <p title={t('inbox.windowHint')} className={`flex min-w-0 flex-1 items-center gap-1 text-[11px] ${waWindowClosed ? 'font-semibold text-amber-700' : 'text-muted-foreground'}`}>
+                <Info className="size-3 shrink-0" />
+                <span className="truncate">{waWindowClosed ? t('inbox.windowClosed') : t('inbox.windowOpen', { hours: waHoursLeft })}</span>
+                {waWindowClosed && <button onClick={() => setQuickOpen(true)} className="shrink-0 underline">{t('inbox.pickTemplate')}</button>}
+              </p>
+            ) : (
+              <p title={t('inbox.windowHint')} className="flex min-w-0 flex-1 items-center gap-1 text-[11px] text-muted-foreground">
+                <Info className="size-3 shrink-0" />
+                <span className="truncate">{selected.channel === 'INSTAGRAM' ? t('inbox.windowHintInstagram') : t('inbox.windowHintTelegram')}</span>
+              </p>
+            )}
             <button
               onClick={toggleWorkingChat}
               disabled={!selected.dealId}

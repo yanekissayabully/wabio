@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
     db.deal.count({ where: { companyId, createdAt: { gte: since } } }),
     db.deal.findMany({ where: { companyId, wonAt: { gte: since } }, select: { budget: true } }),
     db.deal.count({ where: { companyId, lostAt: { gte: since } } }),
-    db.pipelineStage.findMany({ where: { companyId }, orderBy: { order: 'asc' }, include: { _count: { select: { deals: true } } } }),
+    db.pipelineStage.findMany({ where: { companyId }, orderBy: [{ pipeline: { order: 'asc' } }, { order: 'asc' }], include: { _count: { select: { deals: true } }, pipeline: { select: { name: true } } } }),
     db.user.findMany({ where: { companyId }, select: { id: true, name: true, email: true } }),
     db.message.groupBy({ by: ['senderId'], where: { companyId, direction: 'OUTBOUND', createdAt: { gte: since }, senderId: { not: null } }, _count: { _all: true } }),
   ])
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
       dealsLost,
     },
     volume,
-    funnel: stages.map((s) => ({ id: s.id, name: s.name, count: s._count.deals, isWon: s.isWon, isLost: s.isLost })),
+    funnel: stages.map((s) => ({ id: s.id, name: s.name, pipeline: s.pipeline.name, count: s._count.deals, isWon: s.isWon, isLost: s.isLost })),
     leaderboard,
   })
 }

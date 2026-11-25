@@ -75,6 +75,7 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<Draft>) => setD({ ...d, ...patch })
+  const priceError = priceProblem(d.price)
 
   async function upload(file: File) {
     setUploading(true)
@@ -91,7 +92,7 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
   async function save() {
     setBusy(true)
     setError('')
-    const res = await fetch(id ? `/api/products/${id}` : '/api/products', { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, price: Number(d.price) }) }).catch(() => null)
+    const res = await fetch(id ? `/api/products/${id}` : '/api/products', { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, price: Number(d.price.replace(/\s/g, '')) }) }).catch(() => null)
     const j = res ? await res.json().catch(() => ({})) : {}
     setBusy(false)
     if (res?.ok) onSaved()
@@ -119,7 +120,7 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <input value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Название" className={field} />
             <div className="flex gap-2">
-              <input value={d.price} onChange={(e) => set({ price: e.target.value.replace(/[^\d]/g, '') })} inputMode="numeric" placeholder="Цена ₸" className={`${field} min-w-0 flex-1`} />
+              <input value={d.price} onChange={(e) => set({ price: e.target.value })} inputMode="numeric" placeholder="Цена ₸" aria-invalid={!!priceError} className={`${field} min-w-0 flex-1 ${priceError ? 'border-red-400' : ''}`} />
               <input value={d.unit} onChange={(e) => set({ unit: e.target.value })} placeholder="шт" className={`${field} w-20`} />
             </div>
           </div>
@@ -131,12 +132,23 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
         </div>
         <textarea value={d.description} onChange={(e) => set({ description: e.target.value })} rows={3} placeholder="Описание: размеры, материал, что входит" className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={d.active} onChange={(e) => set({ active: e.target.checked })} className="size-4" />Показывать (скрытые не видят AI и клиенты)</label>
+        {priceError && <p className="mt-2 text-sm text-red-600">{priceError}</p>}
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         <div className="mt-4 flex items-center gap-2">
-          <button onClick={save} disabled={busy || uploading || !d.name.trim() || !d.price} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 className="size-4 animate-spin" />}Сохранить</button>
+          <button onClick={save} disabled={busy || uploading || !d.name.trim() || !d.price.trim() || !!priceError} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 className="size-4 animate-spin" />}Сохранить</button>
           {id && <button onClick={remove} className="ml-auto flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="size-4" />Удалить</button>}
         </div>
       </div>
     </div>
   )
+}
+
+// Цена — целое число тенге: «12,50», «12.5» и «-500» не исправляем молча (раньше получалось 1250 и 500), а объясняем.
+export function priceProblem(raw: string) {
+  const v = raw.replace(/\s/g, '')
+  if (!v) return ''
+  if (v.startsWith('-')) return 'Цена не может быть меньше нуля'
+  if (/[.,]/.test(v)) return 'Цена — целое число тенге, без копеек'
+  if (!/^\d+$/.test(v)) return 'В цене могут быть только цифры'
+  return ''
 }

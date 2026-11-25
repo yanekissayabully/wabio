@@ -210,7 +210,7 @@ function render() {
     h = '<h1>' + esc(c.title) + '</h1>' + (c.address ? '<p class="mut">📍 ' + esc(c.address) + '</p>' : '');
     h += S.services.length ? formHtml() : '<div class="card"><p class="mut">Онлайн-запись скоро откроется.</p></div>';
   } else {
-    h = '<h1>' + esc(c.title) + '</h1><p class="mut">Записи клиентов. Ссылку для клиентов включите кнопкой «Включить страницу для клиентов» над приложением.</p>' +
+    h = '<h1>' + esc(c.title) + '</h1><p class="mut">' + (S.isPublic ? 'Записи клиентов. Страница для клиентов включена — ссылка над приложением.' : 'Записи клиентов. Чтобы клиенты записывались сами, включите «Страницу для клиентов» над приложением.') + '</p>' +
       '<div class="tabs">' + [['list', 'Записи'], ['new', 'Новая запись'], ['settings', 'Настройки']].map(function (t) { return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-act="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (S.tab === 'list') h += S.services.length ? listHtml() : '<div class="card"><h2>Начните с настроек</h2><p class="mut">Добавьте услуги, цены и часы работы во вкладке «Настройки» — после этого клиенты смогут записываться.</p><button class="btn wide" data-act="tab" data-v="settings">Открыть настройки</button></div>';
     if (S.tab === 'new') h += S.services.length ? formHtml() : '<div class="card"><p class="mut">Сначала добавьте услуги в «Настройки».</p></div>';
@@ -259,6 +259,7 @@ function collect() {
 }
 
 (async function () {
+  try { var ctx = await W.context(); S.isPublic = !!(ctx && ctx.app && ctx.app.isPublic); } catch (e) { S.isPublic = false; }
   try { await loadAll(); } catch (e) { $app.innerHTML = '<div class="card"><p class="err">' + esc(e.message) + '</p></div>'; return; }
   S.form = newForm();
   if (W.mode === 'public') render(); else openDay(today());

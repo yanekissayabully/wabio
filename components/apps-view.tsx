@@ -234,7 +234,7 @@ function AppScreen(props: {
         {canManage && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {hasPublicPage(app.manifest) && (
-              <button onClick={() => patch({ isPublic: !app.isPublic })} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${app.isPublic ? 'bg-emerald-600 text-white' : 'border border-border hover:bg-muted'}`}>
+              <button onClick={() => patch({ isPublic: !app.isPublic }, true)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${app.isPublic ? 'bg-emerald-600 text-white' : 'border border-border hover:bg-muted'}`}>
                 <Globe className="size-3.5" />{app.isPublic ? 'Страница для клиентов включена' : 'Включить страницу для клиентов'}
               </button>
             )}

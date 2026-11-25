@@ -69,6 +69,13 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
 
   useEffect(() => { load() }, [dealId])
 
+  // Esc закрывает карточку (если фокус не в раскрытом списке выбора).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   async function patchDeal(data: Record<string, unknown>) {
     setDeal((prev) => (prev ? { ...prev, ...data } as Deal : prev))
     const res = await fetch(`/api/deals/${dealId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -107,7 +114,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
             <h3 className="font-display text-lg font-semibold">{deal.title}</h3>
             <p className="text-xs text-muted-foreground">{phoneLabel(deal.contact.waId)} · <span className="font-mono">{deal.code}</span></p>
           </div>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <button onClick={onClose} aria-label={t('common.close')} title={t('common.close')} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         <div className="flex flex-col gap-4 text-sm">
@@ -147,7 +154,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
           </Field>
 
           <Field label={t('dealEditor.budget')}>
-            <input key={`budget-${deal.budget ?? 'none'}`} type="number" defaultValue={deal.budget ?? ''} onBlur={(e) => patchDeal({ budget: e.target.value ? Number(e.target.value) : null })} className={inp} />
+            <input key={`budget-${deal.budget ?? 'none'}`} type="number" min={0} step={1} inputMode="numeric" defaultValue={deal.budget ?? ''} onBlur={(e) => patchDeal({ budget: e.target.value ? Number(e.target.value) : null })} className={inp} />
           </Field>
 
           {deal.pipelineStage?.isLost && (

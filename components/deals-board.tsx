@@ -155,6 +155,17 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     return [...list].sort(SORTS[sortBy])
   }, [deals, search, assigneeFilter, stageFilter, tagFilter, sortBy, pipelineStageIds])
 
+  // Сменился фильтр, поиск или воронка — выбранные, но теперь скрытые сделки снимаем с выбора: массовое действие
+  // (в том числе удаление) должно касаться только того, что видно на экране.
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev
+      const visible = new Set(filteredDeals.map((d) => d.id))
+      const next = new Set([...prev].filter((id) => visible.has(id)))
+      return next.size === prev.size ? prev : next
+    })
+  }, [filteredDeals])
+
   // Нативный HTML5 drag делает скриншот элемента для "призрака" под курсором.
   // Наши цвета завязаны на CSS-переменные (oklch) — некоторые браузеры не
   // успевают их разрешить в момент снимка и рисуют пустой белый прямоугольник.
@@ -302,13 +313,13 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
             >
               {p.name}
               {pipelineId === p.id && isAdmin && (
-                <span role="button" title="Настроить воронку" onClick={(e) => { e.stopPropagation(); setPipelineSettingsFor(p.id) }} className="-mr-1.5 grid size-6 place-items-center rounded-full hover:bg-white/15"><Settings2 className="size-3.5" /></span>
+                <span role="button" title={t('deals.pipelineSettings')} aria-label={t('deals.pipelineSettings')} onClick={(e) => { e.stopPropagation(); setPipelineSettingsFor(p.id) }} className="-mr-1.5 grid size-6 place-items-center rounded-full hover:bg-white/15"><Settings2 className="size-3.5" /></span>
               )}
             </button>
           ))}
           {isAdmin && (
             <button onClick={addPipeline} className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-3 text-xs font-semibold text-muted-foreground hover:border-primary/40 hover:text-primary">
-              <Plus className="size-3.5" />Воронка
+              <Plus className="size-3.5" />{t('deals.addPipeline')}
             </button>
           )}
         </div>
@@ -401,7 +412,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                   {renamingId === stage.id ? (
                     <InlineInput initial={stage.name} placeholder={t('deals.stageNamePlaceholder')} saveOnOutside onSave={(v) => renameStage(stage.id, v)} onCancel={() => setRenamingId(null)} />
                   ) : (
-                    <h4 onDoubleClick={() => setRenamingId(stage.id)} title="Дважды нажмите, чтобы переименовать" className="cursor-text truncate text-sm font-semibold">{stage.name}</h4>
+                    <h4 onDoubleClick={() => setRenamingId(stage.id)} title={t('deals.renameHint')} className="cursor-text truncate text-sm font-semibold">{stage.name}</h4>
                   )}
                   <button
                     onClick={(e) => { e.stopPropagation(); setHintOpenFor(hintOpenFor === stage.id ? null : stage.id) }}
@@ -414,6 +425,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                 <div className="flex items-center gap-1">
                   <span className="text-xs text-muted-foreground">{stageDeals.length}</span>
                   <StageMenu
+                    labels={{ actions: t('deals.stageActions'), rename: t('deals.rename'), hint: t('deals.hintAndRequired'), del: t('deals.deleteStage') }}
                     onRename={() => setRenamingId(stage.id)}
                     onHint={() => setHintOpenFor(stage.id)}
                     onDelete={() => removeStage(stage.id)}
@@ -431,7 +443,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                   />
                   {isAdmin && !stage.isLost && (
                     <div className="mt-2 border-t border-primary/15 pt-2">
-                      <p className="text-[11px] font-semibold text-muted-foreground">Перевести сюда можно, только если заполнено:</p>
+                      <p className="text-[11px] font-semibold text-muted-foreground">{t('deals.requiredTitle')}</p>
                       <div className="mt-1 flex flex-col gap-1">
                         {[...REQUIREMENTS, ...dealFields.map((f) => [`field:${f.id}`, f.name] as [string, string])].map(([key, label]) => (
                           <label key={key} className="flex items-center gap-1.5 text-[11px]">
@@ -503,12 +515,13 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
             {addingAfter === stage.id ? (
               <div className="ml-4 w-64 shrink-0 rounded-2xl border border-dashed border-primary/40 p-2">
                 <InlineInput placeholder={t('deals.stageNamePlaceholder')} onSave={(v) => addStage(v)} onCancel={() => setAddingAfter(null)} />
-                <p className="mt-1 px-1 text-[10px] text-muted-foreground">Enter — добавить, Esc — отмена</p>
+                <p className="mt-1 px-1 text-[10px] text-muted-foreground">{t('deals.enterAdd')}</p>
               </div>
             ) : (
               <button
                 onClick={() => { setAddingAfter(stage.id); setNewStageName('') }}
-                title="Добавить этап после этого"
+                title={t('deals.addStageAfter')}
+                aria-label={t('deals.addStageAfter')}
                 className="mx-1 mt-2 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground/40 transition hover:bg-primary/10 hover:text-primary"
               >
                 <Plus className="size-4" />
@@ -522,7 +535,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
           {addingAfter === 'end' ? (
             <div className="rounded-2xl border border-dashed border-primary/40 p-2">
               <InlineInput placeholder={t('deals.stageNamePlaceholder')} onSave={(v) => addStage(v)} onCancel={() => setAddingAfter(null)} />
-              <p className="mt-1 px-1 text-[10px] text-muted-foreground">Enter — добавить, Esc — отмена</p>
+              <p className="mt-1 px-1 text-[10px] text-muted-foreground">{t('deals.enterAdd')}</p>
             </div>
           ) : (
             <button onClick={() => { setAddingAfter('end'); setNewStageName('') }} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border p-3 text-xs font-semibold text-muted-foreground transition hover:border-primary/40 hover:text-primary">
@@ -746,7 +759,7 @@ function InlineInput({ initial = '', placeholder, saveOnOutside = false, onSave,
 }
 
 // Меню этапа вместо крестика: переименовать, подсказка и обязательные поля, удалить (с подтверждением).
-function StageMenu({ onRename, onHint, onDelete }: { onRename: () => void; onHint: () => void; onDelete: () => void }) {
+function StageMenu({ labels, onRename, onHint, onDelete }: { labels: { actions: string; rename: string; hint: string; del: string }; onRename: () => void; onHint: () => void; onDelete: () => void }) {
   // Меню рисуется поверх страницы (position: fixed у кнопки): доска прокручивается по горизонтали и обрезала бы его.
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   const open = !!pos
@@ -779,17 +792,18 @@ function StageMenu({ onRename, onHint, onDelete }: { onRename: () => void; onHin
           const r = e.currentTarget.getBoundingClientRect()
           setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
         }}
-        title="Действия с этапом"
+        title={labels.actions}
+        aria-label={labels.actions}
         className="grid size-6 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-muted hover:text-foreground"
       >
         <MoreHorizontal className="size-4" />
       </button>
       {pos && (
         <div style={{ top: pos.top, right: pos.right }} className="fixed z-50 w-56 overflow-hidden rounded-xl border border-border bg-card shadow-lg" onClick={(e) => e.stopPropagation()}>
-          <button onClick={pick(onRename)} className={item}><Pencil className="size-3.5 text-muted-foreground" />Переименовать</button>
-          <button onClick={pick(onHint)} className={item}><Info className="size-3.5 text-muted-foreground" />Подсказка и обязательные поля</button>
+          <button onClick={pick(onRename)} className={item}><Pencil className="size-3.5 text-muted-foreground" />{labels.rename}</button>
+          <button onClick={pick(onHint)} className={item}><Info className="size-3.5 text-muted-foreground" />{labels.hint}</button>
           <div className="border-t border-border" />
-          <button onClick={pick(onDelete)} className={`${item} text-red-600 hover:bg-red-50`}><Trash2 className="size-3.5" />Удалить этап</button>
+          <button onClick={pick(onDelete)} className={`${item} text-red-600 hover:bg-red-50`}><Trash2 className="size-3.5" />{labels.del}</button>
         </div>
       )}
     </div>

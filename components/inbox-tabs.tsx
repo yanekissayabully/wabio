@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ListTodo, Send as SendIcon, MessageCircle, IdCard, Settings as SettingsIcon, LayoutGrid } from 'lucide-react'
 import { InboxView } from '@/components/inbox-view'
@@ -32,9 +32,30 @@ export function InboxTabs({
 }) {
   // ?tab=settings — например, возврат из Instagram после подключения.
   const tabParam = useSearchParams().get('tab')
-  const initialTab: Tab = tabParam === 'settings' ? 'settings' : tabParam === 'today' ? 'today' : tabParam === 'apps' ? 'apps' : 'chats'
-  const [tab, setTab] = useState<Tab>(initialTab)
+  const TABS: Tab[] = ['today', 'chats', 'deals', 'tasks', 'templates', 'apps', 'settings']
+  const parseTab = (v: string | null): Tab => (TABS.includes(v as Tab) ? (v as Tab) : 'chats')
+  const [tab, setTab] = useState<Tab>(parseTab(tabParam))
   const router = useRouter()
+
+  // Текущая вкладка — в адресе (?tab=…): обновление страницы, «Назад/Вперёд» и скопированная ссылка открывают её же.
+  // Раздел настроек (?section=) сохраняем только на вкладке «Настройки», открытый чат (?chat=) — только в «Чатах».
+  function changeTab(next: Tab) {
+    setTab(next)
+    try {
+      const cur = new URL(window.location.href)
+      const params = new URLSearchParams()
+      if (next !== 'chats') params.set('tab', next)
+      if (next === 'settings' && cur.searchParams.get('tab') === 'settings' && cur.searchParams.get('section')) params.set('section', cur.searchParams.get('section')!)
+      if (next === 'chats' && cur.searchParams.get('chat')) params.set('chat', cur.searchParams.get('chat')!)
+      const url = `/inbox${params.toString() ? `?${params}` : ''}`
+      if (url !== `${cur.pathname}${cur.search}`) window.history.pushState(null, '', url)
+    } catch { /* адрес не обновился — вкладка всё равно переключена */ }
+  }
+  useEffect(() => {
+    const onPop = () => setTab(parseTab(new URL(window.location.href).searchParams.get('tab')))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // Из «Сегодня» — сразу в нужный чат (открытый чат живёт в ?chat=id, см. inbox-view.tsx).
   const openChat = (contactId: string) => {
     setTab('chats')
@@ -92,7 +113,7 @@ export function InboxTabs({
           {DESKTOP_TABS.map(([key, label]) => (
             <button
               key={key}
-              onClick={() => setTab(key)}
+              onClick={() => changeTab(key)}
               className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${tab === key ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
             >
               {label}
@@ -111,7 +132,7 @@ export function InboxTabs({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
             <span>{isAdmin ? t('inbox.noChannelsBanner') : t('inbox.noChannelsBannerAgent')}</span>
             {isAdmin && tab !== 'settings' && (
-              <button onClick={() => setTab('settings')} className="shrink-0 rounded-full bg-amber-900 px-4 py-1.5 text-xs font-semibold text-amber-50">
+              <button onClick={() => changeTab('settings')} className="shrink-0 rounded-full bg-amber-900 px-4 py-1.5 text-xs font-semibold text-amber-50">
                 {t('inbox.noChannelsConnect')}
               </button>
             )}
@@ -224,7 +245,7 @@ export function InboxTabs({
         {MOBILE_TABS.map(([key, label, Icon]) => (
           <button
             key={key}
-            onClick={() => setTab(key)}
+            onClick={() => changeTab(key)}
             className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition ${tab === key ? 'text-primary' : 'text-muted-foreground'}`}
           >
             <Icon className="size-5" />

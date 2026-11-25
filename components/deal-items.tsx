@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Trash2, Loader2 } from 'lucide-react'
 import { ProductPicker } from '@/components/product-picker'
+import { priceProblem } from '@/components/catalog-panel'
 
 type Item = { productId: string | null; name: string; qty: string; unit: string; price: string }
 const kzt = (n: number) => `${n.toLocaleString('ru-RU')} ₸`
@@ -39,7 +40,7 @@ export function DealItems({ dealId, onBudget }: { dealId: string; onBudget?: (bu
         <div key={i} className="grid grid-cols-[1fr_52px_72px_auto] items-center gap-1.5">
           <input value={it.name} onChange={(e) => change(items.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className={input} />
           <input value={it.qty} onChange={(e) => change(items.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} inputMode="decimal" title="Количество" className={input} />
-          <input value={it.price} onChange={(e) => change(items.map((x, j) => (j === i ? { ...x, price: e.target.value.replace(/[^\d]/g, '') } : x)))} inputMode="numeric" title="Цена ₸" className={input} />
+          <input value={it.price} onChange={(e) => change(items.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} inputMode="numeric" title={priceProblem(it.price) || 'Цена ₸'} aria-invalid={!!priceProblem(it.price)} className={`${input} ${priceProblem(it.price) ? 'border-red-400' : ''}`} />
           <button onClick={() => change(items.filter((_, j) => j !== i))} className="rounded-lg p-1 text-muted-foreground hover:bg-muted"><Trash2 className="size-3.5" /></button>
         </div>
       ))}
@@ -48,11 +49,12 @@ export function DealItems({ dealId, onBudget }: { dealId: string; onBudget?: (bu
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">Итого: {kzt(total)}</span>
         {dirty && (
-          <button onClick={save} disabled={saving} className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+          <button onClick={save} disabled={saving || items.some((i) => !!priceProblem(i.price))} className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
             {saving && <Loader2 className="size-3.5 animate-spin" />}Сохранить и пересчитать сумму
           </button>
         )}
       </div>
+      {items.some((i) => !!priceProblem(i.price)) && <p className="text-xs text-red-600">Цена — целое число тенге от 0, без копеек</p>}
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   )
