@@ -88,7 +88,8 @@ export async function catalogStatus(companyId: string) {
   } catch (e) {
     error = e instanceof Error ? e.message : String(e)
   }
-  return { accountId: account.id, catalogId: connected, visible, cart, syncedAt: account.catalogSyncedAt, error }
+  const numbers = await db.whatsAppAccount.findMany({ where: { companyId, status: 'ACTIVE' }, select: { displayPhoneNumber: true, catalogId: true } })
+  return { accountId: account.id, catalogId: connected, visible, cart, syncedAt: account.catalogSyncedAt, error, numbers: numbers.map((n) => ({ phone: n.displayPhoneNumber, hasCatalog: !!n.catalogId })) }
 }
 
 // Создать каталог и привязать к номеру (нужен catalog_management). Если каталог уже создан в Commerce Manager —
@@ -135,7 +136,15 @@ export async function connectCatalog(companyId: string, existingCatalogId?: stri
   await graph(account, 'POST', `${account.phoneNumberId}/whatsapp_commerce_settings`, { is_catalog_visible: true, is_cart_enabled: true }).catch((e) => {
     if (!warning) throw e
   })
-  await db.whatsAppAccount.updateMany({ where: { companyId, wabaId: account.wabaId }, data: { catalogId } })
+  // ID ввели руками (Meta не показывает каталог ключу) — у компании может быть несколько номеров, а каталог привязан
+  // к нужному в WhatsApp Manager: сохраняем ID на все активные номера и включаем показ каталога на каждом.
+  if (warning) {
+    const others = await db.whatsAppAccount.findMany({ where: { companyId, status: 'ACTIVE', id: { not: account.id } } })
+    for (const o of others) await graph(o, 'POST', `${o.phoneNumberId}/whatsapp_commerce_settings`, { is_catalog_visible: true, is_cart_enabled: true }).catch(() => null)
+    await db.whatsAppAccount.updateMany({ where: { companyId, status: 'ACTIVE' }, data: { catalogId } })
+  } else {
+    await db.whatsAppAccount.updateMany({ where: { companyId, wabaId: account.wabaId }, data: { catalogId } })
+  }
   return { catalogId, warning }
 }
 
@@ -201,7 +210,7 @@ export async function sendProducts(companyId: string, contactId: string, product
   const last = await db.message.findFirst({ where: { contactId, direction: 'INBOUND', whatsappAccountId: { not: null } }, orderBy: { createdAt: 'desc' } })
   if (!last || Date.now() - last.createdAt.getTime() > 24 * 3_600_000) throw new CatalogError('meta', 'Клиент писал больше суток назад — карточки можно отправить только в открытом окне 24 часа')
   const account = await db.whatsAppAccount.findUnique({ where: { id: last.whatsappAccountId! } })
-  if (!account?.catalogId) throw new CatalogError('not_found', 'К номеру не подключён каталог (Настройки → Каталог)')
+  if (!account?.catalogId) throw new CatalogError('not_found', `Клиент пишет на номер ${account?.displayPhoneNumber ?? ''}, а к нему в Wabio не подключён каталог (Настройки → Каталог → «Подключить» с ID каталога)`)
   // Выгруженные Wabio или заведённые в Commerce Manager вручную с артикулом как ID контента (Meta сама отбросит те, которых нет).
   const products = (await db.product.findMany({ where: { companyId, id: { in: productIds }, active: true, OR: [{ waStatus: 'synced' }, { sku: { not: '' } }] } })).slice(0, 30)
   if (!products.length) throw new CatalogError('meta', 'Выберите товары из каталога WhatsApp (выгруженные Wabio или с артикулом)')

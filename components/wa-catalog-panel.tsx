@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Loader2, RefreshCw, Store } from 'lucide-react'
 
 type State = {
-  status: { catalogId: string | null; visible: boolean | null; cart: boolean | null; syncedAt: string | null; error: string } | null
+  status: { catalogId: string | null; visible: boolean | null; cart: boolean | null; syncedAt: string | null; error: string; numbers?: { phone: string | null; hasCatalog: boolean }[] } | null
   counts: { synced: number; noPhoto: number; active: number }
   message?: string
 }
@@ -69,6 +69,9 @@ export function WaCatalogPanel() {
       ) : (
         <div className="mt-4 flex flex-col gap-3 text-sm">
           <p>Каталог подключён · ID <span className="font-mono text-xs">{st.catalogId}</span>{st.syncedAt ? ` · выгружали ${new Date(st.syncedAt).toLocaleString('ru-RU')}` : ''}</p>
+          {st.numbers && st.numbers.length > 1 && (
+            <p className="text-xs text-muted-foreground">Номера: {st.numbers.map((n) => `${n.phone ?? '—'} ${n.hasCatalog ? '✓ каталог' : '— без каталога'}`).join(' · ')}. Чтобы привязать ко всем, вставьте ID каталога и нажмите «Подключить».</p>
+          )}
           <p className="text-xs text-muted-foreground">В каталоге WhatsApp: {s.counts.synced} из {s.counts.active} товаров{s.counts.noPhoto ? ` · без фото ${s.counts.noPhoto} — WhatsApp показывает только товары с фото` : ''}.</p>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => post({ action: 'sync' }, 'sync')} disabled={!!busy} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy === 'sync' ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}Выгрузить товары в WhatsApp</button>
@@ -76,6 +79,10 @@ export function WaCatalogPanel() {
           </div>
           {st.visible === false && <p className="text-xs text-amber-800">Каталог сейчас скрыт в профиле — клиенты его не видят.</p>}
           <p className="text-xs text-muted-foreground">Если выгрузка недоступна (каталог создан вручную), заведите товары в Commerce Manager и в поле «ID контента» укажите артикул из Wabio — тогда кнопка «Товары» в чате и заказы из корзины работают так же.</p>
+          <div className="flex gap-2">
+            <input value={catalogId} onChange={(e) => setCatalogId(e.target.value.replace(/\D/g, ''))} placeholder="ID каталога — подключить заново ко всем номерам" className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />
+            <button onClick={() => post({ action: 'connect', catalogId }, 'connect')} disabled={!catalogId || !!busy} className="h-9 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50">{busy === 'connect' ? '…' : 'Подключить'}</button>
+          </div>
         </div>
       )}
       {msg && <p className="mt-3 text-sm text-emerald-700">{msg}</p>}
