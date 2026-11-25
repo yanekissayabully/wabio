@@ -67,6 +67,27 @@ export function NotificationCenter() {
     function bumpBaseline() {
       sinceRef.current = new Date().toISOString()
     }
+    // Перерисовка инбокса с сервера — не чаще раза в 10 с при новых сообщениях и раз в 30 с при прочих изменениях:
+    // при сотнях сообщений в час каждый опрос (5 с) вызывал полную перезагрузку данных — отсюда лаги.
+    let lastRefresh = 0
+    let pendingTimer: ReturnType<typeof setTimeout> | null = null
+    function scheduleRefresh(minGap: number) {
+      const wait = Math.max(0, lastRefresh + minGap - Date.now())
+      if (wait === 0) {
+        lastRefresh = Date.now()
+        router.refresh()
+        markLiveUpdate()
+        return
+      }
+      if (pendingTimer) return
+      pendingTimer = setTimeout(() => {
+        pendingTimer = null
+        if (cancelled) return
+        lastRefresh = Date.now()
+        router.refresh()
+        markLiveUpdate()
+      }, wait)
+    }
     window.addEventListener(SELF_ACTION_EVENT, bumpBaseline)
 
     async function poll() {
@@ -96,10 +117,8 @@ export function NotificationCenter() {
           // чатов, доску сделок и т.д.), без сброса локального состояния
           // открытых client-компонентов. Дёргаем только когда есть реальные
           // изменения — не на каждый тик, чтобы не мигать зря.
-          if (data.messages.length || data.assignedDeals.length || data.assignedTasks.length || data.slaAlerts.length || data.hasOtherChanges) {
-            router.refresh()
-            markLiveUpdate()
-          }
+          if (data.messages.length || data.assignedDeals.length || data.assignedTasks.length || data.slaAlerts.length) scheduleRefresh(10_000)
+          else if (data.hasOtherChanges) scheduleRefresh(30_000)
           sinceRef.current = data.now
         }
       } catch {
@@ -111,7 +130,7 @@ export function NotificationCenter() {
     // Вернулись на вкладку — сразу подтягиваем накопившееся, не ждём следующего тика.
     const onVisible = () => { if (!document.hidden) poll() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => { cancelled = true; clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(SELF_ACTION_EVENT, bumpBaseline) }
+    return () => { cancelled = true; clearInterval(interval); if (pendingTimer) clearTimeout(pendingTimer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(SELF_ACTION_EVENT, bumpBaseline) }
   }, [t, router])
 
   if (toasts.length === 0) return null

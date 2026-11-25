@@ -15,6 +15,7 @@ import { NotificationCenter } from '@/components/notification-center'
 import { SupportWidget } from '@/components/support-widget'
 import { InboxHeader } from '@/components/inbox-header'
 import { useLocale } from '@/lib/i18n/context'
+import { useIsDesktop } from '@/lib/use-is-desktop'
 
 type Tab = 'today' | 'chats' | 'deals' | 'tasks' | 'templates' | 'apps' | 'settings'
 
@@ -35,6 +36,8 @@ export function InboxTabs({
   const TABS: Tab[] = ['today', 'chats', 'deals', 'tasks', 'templates', 'apps', 'settings']
   const parseTab = (v: string | null): Tab => (TABS.includes(v as Tab) ? (v as Tab) : 'chats')
   const [tab, setTab] = useState<Tab>(parseTab(tabParam))
+  // null — ещё не знаем ширину экрана (сервер/гидратация); дальше рисуем инбокс один раз, под нужный экран.
+  const isDesktop = useIsDesktop()
   const router = useRouter()
 
   // Текущая вкладка — в адресе (?tab=…): обновление страницы, «Назад/Вперёд» и скопированная ссылка открывают её же.
@@ -148,9 +151,11 @@ export function InboxTabs({
             {/* Мобильный/планшетный вид — карточка с отступами. Задачи и
                 шаблоны больше не стоят стопкой под перепиской — переехали в
                 нижнюю панель (вкладки "Задачи"/"Шаблоны"). */}
+            {isDesktop !== true && (
             <div className="p-5 pt-0 md:p-10 md:pt-0 lg:hidden">
-              <InboxView companies={companies} teamMembers={teamMembers} isAdmin={isAdmin} initialFolders={folders} />
+              <InboxView companies={companies} teamMembers={teamMembers} isAdmin={isAdmin} initialFolders={folders} layout="mobile" />
             </div>
+            )}
 
             {/* Десктоп — во всю ширину и высоту экрана под хедером: рельс
                 папок + список чатов + переписка (все внутри InboxView)
@@ -158,8 +163,9 @@ export function InboxTabs({
                 у правого края. Полоска — сворачиваемая: обычно ~64px с
                 иконками, при наведении "выезжает" поверх переписки (не
                 толкает её — position:absolute, layout не дёргается). */}
+            {isDesktop !== false && (
             <div className="hidden lg:flex lg:h-full">
-              <InboxView companies={companies} teamMembers={teamMembers} isAdmin={isAdmin} initialFolders={folders} />
+              <InboxView companies={companies} teamMembers={teamMembers} isAdmin={isAdmin} initialFolders={folders} layout="desktop" />
               <div className="relative w-16 shrink-0">
                 <aside className="group absolute inset-y-0 right-0 z-30 flex w-16 flex-col overflow-hidden border-l border-border bg-card transition-[width] duration-200 ease-out hover:w-[400px] hover:shadow-2xl">
                   <div className="flex flex-1 flex-col items-center gap-4 overflow-hidden py-4 group-hover:hidden">
@@ -174,6 +180,7 @@ export function InboxTabs({
                 </aside>
               </div>
             </div>
+            )}
           </>
         )}
 

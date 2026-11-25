@@ -2,7 +2,8 @@ import { NextRequest, after } from 'next/server'
 import { db } from '@/lib/db'
 import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
-import { dealCode, rankByGroup } from '@/lib/ids'
+import { dealCode } from '@/lib/ids'
+import { companySeq as getCompanySeq, contactRanks, dealRanks } from '@/lib/chat-list'
 import { dispatchStageEvent } from '@/lib/capi'
 import { firstStageFor } from '@/lib/pipelines'
 import { onDealCreated } from '@/lib/deal-events'
@@ -31,7 +32,9 @@ export async function GET() {
   // считаем по ВСЕМ сделкам компании, а не только по тем, что видны этому
   // пользователю (иначе у Менеджера с ограниченным доступом номера бы не
   // совпадали с тем, что видит Владелец).
-  const [deals, allContacts, allDeals, company] = await Promise.all([
+  // Номера (W-0001-C-0012-D-0001) считаем в базе только для этих сделок — раньше ради них грузились все контакты
+  // и все сделки компании (у крупных клиентов это тысячи строк на каждое обновление доски).
+  const [deals, companySeq] = await Promise.all([
     db.deal.findMany({
       where,
       orderBy: { updatedAt: 'desc' },
@@ -45,13 +48,12 @@ export async function GET() {
         _count: { select: { tasks: { where: { done: false } } } },
       },
     }),
-    db.contact.findMany({ where: { companyId: dbUser.companyId }, select: { id: true, createdAt: true, companyId: true } }),
-    db.deal.findMany({ where: { companyId: dbUser.companyId }, select: { id: true, contactId: true, createdAt: true } }),
-    db.company.findUnique({ where: { id: dbUser.companyId }, select: { createdAt: true } }),
+    getCompanySeq(dbUser.companyId),
   ])
-  const companySeq = company ? (await db.company.count({ where: { createdAt: { lt: company.createdAt } } })) + 1 : 0
-  const contactSeqById = rankByGroup(allContacts, (c) => c.companyId)
-  const dealSeqById = rankByGroup(allDeals, (d) => d.contactId)
+  const [contactSeqById, dealSeqById] = await Promise.all([
+    contactRanks(dbUser.companyId, [...new Set(deals.map((d) => d.contactId))]),
+    dealRanks(dbUser.companyId, deals.map((d) => d.id)),
+  ])
 
   return Response.json({
     deals: deals.map((d) => ({

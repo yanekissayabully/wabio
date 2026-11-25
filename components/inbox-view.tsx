@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature, Wallet, Package } from 'lucide-react'
 import { DealEditor } from '@/components/deal-editor'
@@ -59,7 +59,11 @@ type CompanyGroup = {
   id: string
   name: string
   contacts: Contact[]
+  hasMore?: boolean // есть чаты дальше первой порции (догружаются кнопкой, /api/chats/list)
+  nextOffset?: number
 }
+
+const RENDER_STEP = 80 // сколько строк списка рисовать за раз; дальше — по мере прокрутки
 
 type DealNote = {
   id: string
@@ -118,12 +122,41 @@ function MediaBubble({ m, t }: { m: Message; t: (key: string) => string }) {
 }
 
 export function InboxView({
-  companies, teamMembers, isAdmin, initialFolders,
-}: { companies: CompanyGroup[]; teamMembers: TeamMember[]; isAdmin: boolean; initialFolders: Folder[] }) {
+  companies, teamMembers, isAdmin, initialFolders, layout,
+}: { companies: CompanyGroup[]; teamMembers: TeamMember[]; isAdmin: boolean; initialFolders: Folder[]; layout?: 'mobile' | 'desktop' }) {
   const router = useRouter()
   const { t, locale } = useLocale()
   const STATUS_LABELS = statusLabels(t)
-  const allContactsRaw = companies.flatMap((c) => c.contacts.map((contact) => ({ ...contact, companyName: c.name })))
+  // Чаты, догруженные кнопкой «Загрузить ещё» или найденные поиском (их нет в первой порции с сервера).
+  const [moreRows, setMoreRows] = useState<Record<string, Contact>>({})
+  const [nextOffset, setNextOffset] = useState(companies[0]?.nextOffset ?? 0)
+  const [hasMoreChats, setHasMoreChats] = useState(companies[0]?.hasMore ?? false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const companyName = companies[0]?.name ?? ''
+  const allContactsRaw = useMemo(() => {
+    const base = companies.flatMap((c) => c.contacts.map((contact) => ({ ...contact, companyName: c.name })))
+    const seen = new Set(base.map((c) => c.id))
+    // Свежие данные с сервера (первая порция) важнее ранее догруженных копий тех же чатов.
+    return [...base, ...Object.values(moreRows).filter((c) => !seen.has(c.id)).map((c) => ({ ...c, companyName }))]
+  }, [companies, moreRows, companyName])
+
+  const loadingMoreRef = useRef(false)
+  async function loadMoreChats() {
+    if (loadingMoreRef.current || !hasMoreChats) return
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    try {
+      const d = await fetch(`/api/chats/list?offset=${nextOffset}`).then((r) => (r.ok ? r.json() : null))
+      if (d) {
+        setMoreRows((prev) => { const next = { ...prev }; for (const r of d.rows as Contact[]) next[r.id] = r; return next })
+        setNextOffset(d.nextOffset)
+        setHasMoreChats(d.hasMore)
+      }
+    } finally {
+      loadingMoreRef.current = false
+      setLoadingMore(false)
+    }
+  }
   // Единый выбор "вида" списка — раньше Клиенты/Рабочие чаты были отдельным
   // переключателем над папками, пользователь попросил объединить их в один
   // список: "Все чаты" / "Клиенты" / "Рабочие чаты" / <папка> — как в
@@ -136,7 +169,12 @@ export function InboxView({
     const q = search.trim()
     if (q.length < 2) { setSearchHits(null); return }
     const timer = setTimeout(() => {
-      fetch(`/api/chats/search?q=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : null)).then((d) => setSearchHits(d ? new Set<string>(d.contactIds) : null)).catch(() => null)
+      fetch(`/api/chats/search?q=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (!d) { setSearchHits(null); return }
+        setSearchHits(new Set<string>(d.contactIds))
+        // Найденные старые чаты, которых ещё нет в загруженной части списка, — показываем тоже.
+        if (Array.isArray(d.rows) && d.rows.length) setMoreRows((prev) => { const next = { ...prev }; for (const r of d.rows as Contact[]) if (!next[r.id]) next[r.id] = r; return next })
+      }).catch(() => null)
     }, 300)
     return () => clearTimeout(timer)
   }, [search])
@@ -234,15 +272,22 @@ export function InboxView({
   const searchParams = useSearchParams()
   const selectedId = searchParams.get('chat')
 
+  // Открыть чат — только сменить адрес (pushState): Next обновит ?chat= без запроса страницы на сервер, переписка
+  // подгружается отдельным лёгким запросом (/api/chats/:id/messages). Раньше router.push перестраивал на сервере
+  // весь инбокс со всеми чатами на каждый клик.
   function openChat(id: string) {
     const params = new URLSearchParams(searchParams.toString())
     params.set('chat', id)
-    router.push(`${pathname}?${params.toString()}`, { scroll: false })
+    window.history.pushState(null, '', `${pathname}?${params.toString()}`)
   }
 
   function closeChat() {
-    if (selectedId) router.back()
+    if (selectedId) window.history.back()
   }
+
+  // Сколько строк списка рисуем: сначала RENDER_STEP, дальше — по мере прокрутки (обработчик прокрутки списка).
+  const [renderCount, setRenderCount] = useState(RENDER_STEP)
+  useEffect(() => { setRenderCount(RENDER_STEP) }, [view, search, statusFilter, assigneeFilter, sortBy])
 
   const [draft, setDraft] = useState('')
   const [docsOpen, setDocsOpen] = useState(false)
@@ -1094,9 +1139,39 @@ export function InboxView({
     </div>
   }
 
+  // Прокрутка списка к концу: дорисовать следующие строки, а когда нарисовано всё — догрузить следующую порцию с сервера.
+  function onListScroll(e: UIEvent<HTMLElement>) {
+    const el = e.currentTarget
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 600) return
+    if (renderCount < visibleContacts.length) setRenderCount((n) => Math.min(n + RENDER_STEP, visibleContacts.length))
+    else if (hasMoreChats) loadMoreChats()
+  }
+
+  // Конец списка: кнопка «Загрузить ещё» и «ничего не найдено». следующих строк при прокрутке, кнопка «Загрузить ещё» и «ничего не найдено».
+  function renderListTail() {
+    const moreToRender = renderCount < visibleContacts.length
+    return (
+      <>
+        {visibleContacts.length === 0 && !hasMoreChats && <p className="p-4 text-sm text-muted-foreground">{t('inbox.nothingFound')}</p>}
+        {(moreToRender || hasMoreChats) && (
+          <div
+            className="p-3 text-center"
+          >
+            {!moreToRender && hasMoreChats && (
+              <button onClick={loadMoreChats} disabled={loadingMore} className="rounded-full border border-border px-4 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted disabled:opacity-60">
+                {loadingMore ? t('inbox.loadingOlder') : t('inbox.loadMoreChats')}
+              </button>
+            )}
+          </div>
+        )}
+      </>
+    )
+  }
+
   return (
     <>
       {/* ============ Мобильный/планшетный вид (<lg) — без изменений ============ */}
+      {layout !== 'desktop' && (
       <div className="min-w-0 lg:hidden">
         {renderListToolbar(false)}
 
@@ -1141,9 +1216,9 @@ export function InboxView({
             одновременно) карточка остаётся — там это по-прежнему читается
             как единый виджет, а не как список на весь экран. */}
         <div className="grid h-[calc(100dvh-420px)] min-h-[400px] grid-cols-1 overflow-hidden md:h-[calc(100dvh-300px)] md:rounded-[28px] md:border md:border-border md:bg-card md:grid-cols-[280px_1fr]">
-          <aside className={`overflow-y-auto border-border md:block md:border-r ${selectedId ? 'hidden' : 'block'}`}>
-            {visibleContacts.map((c) => renderContactRow(c, true))}
-            {visibleContacts.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t('inbox.nothingFound')}</p>}
+          <aside onScroll={onListScroll} className={`overflow-y-auto border-border md:block md:border-r ${selectedId ? 'hidden' : 'block'}`}>
+            {visibleContacts.slice(0, renderCount).map((c) => renderContactRow(c, true))}
+            {renderListTail()}
           </aside>
           {/* На телефоне (<md) открытый чат — НЕ ячейка этой карточки, а
               полноэкранный оверлей (fixed inset-0) поверх вообще всего,
@@ -1159,10 +1234,13 @@ export function InboxView({
         </div>
       </div>
 
+      )}
+
       {/* ============ Десктоп (lg+) — во весь экран под хедером:
           рельс папок | список чатов | переписка. Ни карточки, ни отступов —
           окно диалога начинается сразу под общей шапкой и тянется до низа
           экрана, ровно как просил пользователь ("как мессенджер"). ============ */}
+      {layout !== 'mobile' && (
       <div className="hidden lg:flex lg:h-full lg:min-w-0 lg:flex-1">
         <nav className="flex w-[68px] shrink-0 flex-col border-r border-border">
           <div className="flex flex-1 flex-col items-center gap-1 overflow-y-auto px-1.5 py-3">
@@ -1214,9 +1292,9 @@ export function InboxView({
 
         <aside className="flex w-[300px] shrink-0 flex-col overflow-hidden border-r border-border">
           <div className="shrink-0 p-3">{renderListToolbar(true)}</div>
-          <div className="flex-1 overflow-y-auto">
-            {visibleContacts.map((c) => renderContactRow(c, false))}
-            {visibleContacts.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t('inbox.nothingFound')}</p>}
+          <div onScroll={onListScroll} className="flex-1 overflow-y-auto">
+            {visibleContacts.slice(0, renderCount).map((c) => renderContactRow(c, false))}
+            {renderListTail()}
           </div>
         </aside>
 
@@ -1224,6 +1302,7 @@ export function InboxView({
           {renderConversation()}
         </div>
       </div>
+      )}
 
       {payOpen && selected && <PaymentsModal contactId={selected.id} onClose={() => setPayOpen(false)} />}
       {productsOpen && selected && <SendProductsModal contactId={selected.id} onClose={() => setProductsOpen(false)} onSent={() => router.refresh()} />}

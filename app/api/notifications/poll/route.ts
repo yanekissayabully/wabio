@@ -9,6 +9,17 @@ export const runtime = 'nodejs'
 
 const SLA_MINUTES = 12
 
+// Тяжёлые проверки (правила «нет ответа», «стоит на этапе», бот-цепочки, Kaspi) — не на каждый опрос (каждые 5 с
+// из каждой открытой вкладки), а не чаще раза в минуту на компанию в пределах одного экземпляра функции.
+const HEAVY_EVERY_MS = 60_000
+const lastHeavy = new Map<string, number>()
+function heavyDue(companyId: string, now: number) {
+  const prev = lastHeavy.get(companyId) ?? 0
+  if (now - prev < HEAVY_EVERY_MS) return false
+  lastHeavy.set(companyId, now)
+  return true
+}
+
 // GET /api/notifications/poll?since=<ISO> — лёгкий поллинг для звуковых/визуальных
 // уведомлений в инбоксе: новые входящие сообщения (с учётом прав AGENT — как
 // и в /inbox), новые заявки (сделки), назначенные текущему пользователю, новые
@@ -42,6 +53,7 @@ export async function GET(req: NextRequest) {
   // Neon это складывалось в заметные просадки. Ни один из запросов ниже не
   // зависит от результата другого — параллелим через Promise.all.
   const slaCutoff = new Date(now.getTime() - SLA_MINUTES * 60 * 1000)
+  const heavy = heavyDue(dbUser.companyId, now.getTime())
   const [messages, assignedDeals, assignedTasks, slaCandidates, , , otherChanges] = await Promise.all([
     db.message.findMany({
       where: {
@@ -88,8 +100,8 @@ export async function GET(req: NextRequest) {
     // что и у SLA-чека выше (крону на Vercel Hobby нельзя доверить минутную
     // точность). Дедуп от повторного срабатывания — внутри самих движков.
     // + «сделка стоит на этапе N дней» — та же частота проверки.
-    runNoReplyAutomations(dbUser.companyId, now).then(async (n) => { maybeSyncKaspi(dbUser.companyId); return n + (await runStuckAutomations(dbUser.companyId, now)) }),
-    runNoReplyFlows(dbUser.companyId, now),
+    heavy ? runNoReplyAutomations(dbUser.companyId, now).then(async (n) => { maybeSyncKaspi(dbUser.companyId); return n + (await runStuckAutomations(dbUser.companyId, now)) }) : Promise.resolve(0),
+    heavy ? runNoReplyFlows(dbUser.companyId, now) : Promise.resolve(0),
     // Живой сигнал "что-то ещё изменилось" (не входящее сообщение — те уже
     // ловятся выше отдельно) — сделка перетащена на другой этап, тег
     // добавлен, задача закрыта и т.д. Journal action-log (ActivityLog,

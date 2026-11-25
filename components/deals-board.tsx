@@ -15,6 +15,8 @@ type Stage = { id: string; name: string; order: number; isWon: boolean; isLost: 
 type Pipeline = { id: string; name: string; isDefault: boolean }
 
 const PIPELINE_KEY = 'wabio.deals.pipeline'
+const COL_STEP = 40 // карточек в колонке за раз
+const LIST_STEP = 150 // строк в списке за раз
 const REQUIREMENTS: [string, string][] = [['budget', 'Сумма сделки'], ['assignee', 'Ответственный'], ['contactName', 'Имя клиента']]
 type Deal = {
   id: string
@@ -77,6 +79,10 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban')
   const [hintOpenFor, setHintOpenFor] = useState<string | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
+  // Сколько карточек рисовать: по колонке и в списке. При тысяче с лишним сделок доска рисовала всё сразу и тормозила.
+  const [colLimit, setColLimit] = useState<Record<string, number>>({})
+  const [listLimit, setListLimit] = useState(LIST_STEP)
+  const lastLoadRef = useRef(0)
 
   // Массовые действия — режим множественного выбора карточек/строк. Пока он
   // включён, клик по сделке выбирает её вместо открытия карточки, а
@@ -90,6 +96,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   const [bulkBusy, setBulkBusy] = useState(false)
 
   async function load() {
+    lastLoadRef.current = Date.now()
     const [dealsRes, stagesRes, teamRes, tagsRes, fieldsRes] = await Promise.all([fetch('/api/deals'), fetch('/api/stages', { cache: 'no-store' }), fetch('/api/team'), fetch('/api/tags'), fetch('/api/deal-fields')])
     if (dealsRes.ok) setDeals((await dealsRes.json()).deals)
     if (stagesRes.ok) {
@@ -116,7 +123,8 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   // не перезапускаем только пока идёт перетаскивание карточки: замена всего
   // списка deals прямо посреди drag'а сорвала бы взаимодействие.
   useEffect(() => {
-    function onLiveUpdate() { if (!dragId) load() }
+    // Живое обновление доски — не чаще раза в 30 с: полная перезагрузка сделок на каждое событие тормозила работу.
+    function onLiveUpdate() { if (!dragId && Date.now() - lastLoadRef.current > 30_000) load() }
     window.addEventListener(LIVE_UPDATE_EVENT, onLiveUpdate)
     return () => window.removeEventListener(LIVE_UPDATE_EVENT, onLiveUpdate)
   }, [dragId])
@@ -462,7 +470,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                 </div>
               )}
               <div className="flex flex-col gap-2 px-2 pb-2">
-                {stageDeals.map((deal) => {
+                {stageDeals.slice(0, colLimit[stage.id] ?? COL_STEP).map((deal) => {
                   const stale = isStaleDeal(deal, stage)
                   const noTask = hasNoOpenTask(deal, stage)
                   return (
@@ -508,6 +516,11 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                     </div>
                   )
                 })}
+                {stageDeals.length > (colLimit[stage.id] ?? COL_STEP) && (
+                  <button onClick={() => setColLimit((m) => ({ ...m, [stage.id]: (m[stage.id] ?? COL_STEP) + COL_STEP }))} className="rounded-2xl border border-dashed border-border p-2 text-xs font-semibold text-muted-foreground transition hover:border-primary/40 hover:text-primary">
+                    {t('deals.showMore', { count: stageDeals.length - (colLimit[stage.id] ?? COL_STEP) })}
+                  </button>
+                )}
                 {stageDeals.length === 0 && <div className="rounded-2xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">{t('deals.empty')}</div>}
               </div>
             </div>
@@ -558,7 +571,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
               </tr>
             </thead>
             <tbody>
-              {filteredDeals.map((deal) => {
+              {filteredDeals.slice(0, listLimit).map((deal) => {
                 const stage = stages.find((s) => s.id === deal.stageId)
                 const stale = isStaleDeal(deal, stage)
                 const noTask = hasNoOpenTask(deal, stage)
@@ -617,6 +630,11 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
               )}
             </tbody>
           </table>
+          {filteredDeals.length > listLimit && (
+            <button onClick={() => setListLimit((n) => n + LIST_STEP)} className="mx-auto my-3 block rounded-full border border-border px-4 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted">
+              {t('deals.showMore', { count: filteredDeals.length - listLimit })}
+            </button>
+          )}
         </div>
       )}
 
