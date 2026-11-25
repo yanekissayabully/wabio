@@ -29,7 +29,7 @@ export function WaCatalogPanel() {
     const j = res ? await res.json().catch(() => ({})) : {}
     if (res?.ok) {
       if (label === 'sync') setMsg(`Выгружено: ${j.sent}${j.removed ? `, убрано: ${j.removed}` : ''}${j.skipped ? `, без фото пропущено: ${j.skipped}` : ''}. Meta проверяет товары — в профиле появятся в течение нескольких минут.`)
-      else setMsg('Готово')
+      else setMsg(j.warning || 'Готово')
       await load()
     } else {
       setError(j.message || 'Не получилось')
@@ -57,7 +57,7 @@ export function WaCatalogPanel() {
               <ol className="mt-1 list-decimal space-y-0.5 pl-4">
                 <li>business.facebook.com → Commerce Manager → «Создать каталог» → «Электронная коммерция» → загрузка вручную.</li>
                 <li>WhatsApp Manager → ваш аккаунт → «Каталог» → выберите этот каталог.</li>
-                <li>Нажмите «Подключить» с пустым полем — Wabio найдёт привязанный каталог сам. ID можно не вводить.</li>
+                <li>Нажмите «Подключить» с пустым полем — Wabio попробует найти привязанный каталог сам. Не нашёл — вставьте ID каталога (число в адресе Commerce Manager после catalogs/).</li>
               </ol>
               <div className="mt-2 flex gap-2">
                 <input value={catalogId} onChange={(e) => setCatalogId(e.target.value.replace(/\D/g, ''))} placeholder="ID каталога (необязательно)" className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />

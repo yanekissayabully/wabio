@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   if (!isAdmin(user.role)) return Response.json({ error: 'forbidden' }, { status: 403 })
   const body = await req.json().catch(() => null)
   try {
-    if (body?.action === 'connect') return Response.json({ catalogId: await connectCatalog(user.companyId, typeof body.catalogId === 'string' ? body.catalogId : undefined) })
+    if (body?.action === 'connect') return Response.json(await connectCatalog(user.companyId, typeof body.catalogId === 'string' && body.catalogId ? body.catalogId : undefined))
     if (body?.action === 'sync') return Response.json(await syncCatalog(user.companyId))
     if (body?.action === 'visibility') {
       await setCatalogVisibility(user.companyId, body.visible !== false, body.cart !== false)

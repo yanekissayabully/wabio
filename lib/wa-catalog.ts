@@ -77,8 +77,11 @@ export async function catalogStatus(companyId: string) {
   let error = ''
   try {
     const cats = (await graph(account, 'GET', `${account.wabaId}/product_catalogs`)) as { data?: { id: string }[] }
-    connected = cats.data?.[0]?.id ?? null
-    if (connected !== account.catalogId) await db.whatsAppAccount.update({ where: { id: account.id }, data: { catalogId: connected } })
+    // Meta показывает привязанный каталог только если у ключа Wabio есть к нему доступ. Пустой ответ при сохранённом
+    // вручную ID — не повод его стирать: карточкам и заказам нужен только ID и привязка в WhatsApp Manager.
+    const fromMeta = cats.data?.[0]?.id ?? null
+    connected = fromMeta ?? account.catalogId
+    if (fromMeta && fromMeta !== account.catalogId) await db.whatsAppAccount.update({ where: { id: account.id }, data: { catalogId: fromMeta } })
     const settings = (await graph(account, 'GET', `${account.phoneNumberId}/whatsapp_commerce_settings`)) as { data?: { is_catalog_visible?: boolean; is_cart_enabled?: boolean }[] }
     visible = settings.data?.[0]?.is_catalog_visible ?? null
     cart = settings.data?.[0]?.is_cart_enabled ?? null
@@ -90,7 +93,8 @@ export async function catalogStatus(companyId: string) {
 
 // Создать каталог и привязать к номеру (нужен catalog_management). Если каталог уже создан в Commerce Manager —
 // можно передать его id: тогда только привязываем.
-export async function connectCatalog(companyId: string, existingCatalogId?: string) {
+export async function connectCatalog(companyId: string, existingCatalogId?: string): Promise<{ catalogId: string; warning: string }> {
+  let warning = ''
   const account = await primaryAccount(companyId)
   let catalogId = existingCatalogId?.trim()
   if (catalogId && !/^\d{5,25}$/.test(catalogId)) throw new CatalogError('meta', 'ID каталога — это число из Commerce Manager')
@@ -122,12 +126,17 @@ export async function connectCatalog(companyId: string, existingCatalogId?: stri
       const visible = await graph(account, 'GET', catalogId, { fields: 'id,name' }).then((c) => `да («${(c as { name?: string }).name ?? ''}»)`).catch((err) => `нет — ${err instanceof Error ? err.message : err}`)
       const linkedList = linked.data?.length ? linked.data.map((c) => `${c.id}${c.name ? ` «${c.name}»` : ''}`).join(', ') : 'ничего'
       const base = e instanceof Error ? e.message : String(e)
-      throw new CatalogError(e instanceof CatalogError ? e.code : 'meta', `${base}. Проверка: Wabio видит каталог ${catalogId}: ${visible}. К номеру сейчас привязано: ${linkedList}.`)
+      // ID ввели руками: каталог мог быть привязан в WhatsApp Manager, просто ключ Wabio его не видит. Сохраняем —
+      // для карточек в чате и заказов из корзины этого достаточно; выгрузка товаров тогда будет недоступна.
+      if (!existingCatalogId) throw new CatalogError(e instanceof CatalogError ? e.code : 'meta', `${base}. Проверка: Wabio видит каталог ${catalogId}: ${visible}. К номеру сейчас привязано: ${linkedList}.`)
+      warning = `Сохранил ID ${catalogId}, но Meta не показывает этот каталог ключу Wabio. Если каталог привязан к номеру в WhatsApp Manager — карточки товаров в чате и заказы работают. Товары тогда заводите в Commerce Manager вручную: «ID контента» = артикул из Wabio.`
     }
   }
-  await graph(account, 'POST', `${account.phoneNumberId}/whatsapp_commerce_settings`, { is_catalog_visible: true, is_cart_enabled: true })
+  await graph(account, 'POST', `${account.phoneNumberId}/whatsapp_commerce_settings`, { is_catalog_visible: true, is_cart_enabled: true }).catch((e) => {
+    if (!warning) throw e
+  })
   await db.whatsAppAccount.updateMany({ where: { companyId, wabaId: account.wabaId }, data: { catalogId } })
-  return catalogId
+  return { catalogId, warning }
 }
 
 export async function setCatalogVisibility(companyId: string, visible: boolean, cart: boolean) {
