@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { put, del } from '@vercel/blob'
+import { putPublicFile, deletePublicFile } from '@/lib/public-files'
 import { requireAnyUser } from '@/lib/auth/bearer'
 import { sendInstagramMediaFromForm } from '@/lib/channel-media'
 
@@ -14,8 +14,9 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null)
   if (!form) return Response.json({ error: 'missing_fields', message: 'Нужна форма с файлом' }, { status: 400 })
   const out = await sendInstagramMediaFromForm(user, form, {
-    put: async (path, body, opts) => put(path, body, { access: 'public', addRandomSuffix: true, contentType: opts.contentType }),
-    del: (url) => del(url),
+    // Хранилище приватное: файл кладём приватно и отдаём Instagram по нашей публичной ссылке /api/files/…
+    put: async (path, body, opts) => putPublicFile(path, body, opts.contentType),
+    del: (url) => deletePublicFile(url),
   })
   return Response.json(out.body, { status: out.status })
 }
