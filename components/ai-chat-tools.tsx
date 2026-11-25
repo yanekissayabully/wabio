@@ -85,7 +85,8 @@ export function AiSummaryBar({ contactId }: { contactId: string }) {
           <button onClick={() => setOpen(false)} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="size-3.5" /></button>
         </div>
       </div>
-      {loading ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : error ? <p className="text-xs text-red-600">{error}</p> : <p className="whitespace-pre-wrap leading-6">{summary}</p>}
+      {/* Закреплена вверху чата — ограничиваем высоту, чтобы не закрывала переписку. */}
+      {loading ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : error ? <p className="text-xs text-red-600">{error}</p> : <p className="max-h-[30vh] overflow-y-auto whitespace-pre-wrap leading-6">{summary}</p>}
     </div>
   )
 }
@@ -158,7 +159,7 @@ export function AiAgentBar({ contactId }: { contactId: string }) {
   if (!st?.agentEnabled) return null
   const until = st.pausedUntil ? new Date(st.pausedUntil).toLocaleString(kk ? 'kk-KZ' : 'ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
   return (
-    <div className={`mx-auto mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs ${st.paused ? 'bg-muted text-muted-foreground' : 'bg-emerald-50 text-emerald-800'}`}>
+    <div className={`mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs ${st.paused ? 'bg-muted text-muted-foreground' : 'bg-emerald-50 text-emerald-800'}`}>
       <Bot className="size-3.5" />
       {st.paused
         ? until ? (kk ? `AI-сатушы ${until} дейін үнсіз` : `AI-продавец молчит до ${until}`) : kk ? 'AI-сатушы бұл чатта өшірулі' : 'AI-продавец выключен в этом чате'

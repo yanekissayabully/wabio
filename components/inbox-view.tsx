@@ -851,9 +851,12 @@ export function InboxView({
           onScroll={(e) => { const el = e.currentTarget; stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 200 }}
           className="flex-1 space-y-3 overflow-y-auto p-5"
         >
-          {/* AI-сводка переписки — по кнопке, не тратит запросы сама по себе */}
-          <AiAgentBar contactId={selected.id} />
-          {selected.messages.length > 0 && <AiSummaryBar contactId={selected.id} />}
+          {/* AI-продавец и AI-сводка закреплены вверху переписки (sticky) — видны при любой прокрутке, а не только
+              в самом начале диалога. Сводка — по кнопке, сама запросы не тратит. */}
+          <div className="sticky -top-5 z-10 -mx-5 -mt-5 space-y-2 bg-card/90 px-5 pb-2 pt-3 backdrop-blur-sm">
+            <AiAgentBar contactId={selected.id} />
+            {selected.messages.length > 0 && <AiSummaryBar contactId={selected.id} />}
+          </div>
           {hasOlder && (
             <button onClick={loadOlder} disabled={loadingOlder} className="mx-auto block rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-muted disabled:opacity-60">
               {loadingOlder ? t('inbox.loadingOlder') : t('inbox.loadOlder')}
