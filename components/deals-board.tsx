@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Plus, X, Search, LayoutGrid, Rows3, Info, CheckSquare, Square, Clock, AlertCircle, Settings2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Plus, Search, LayoutGrid, Rows3, Info, CheckSquare, Square, Clock, AlertCircle, Settings2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { money } from '@/lib/deal-constants'
 import { DealEditor } from '@/components/deal-editor'
 import { CreateDealModal } from '@/components/create-deal-modal'
@@ -76,6 +76,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   const [sortBy, setSortBy] = useState<keyof typeof SORTS>('recent')
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban')
   const [hintOpenFor, setHintOpenFor] = useState<string | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
 
   // Массовые действия — режим множественного выбора карточек/строк. Пока он
   // включён, клик по сделке выбирает её вместо открытия карточки, а
@@ -230,15 +231,24 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     }
   }
 
-  async function addStage() {
-    if (!newStageName.trim()) return
+  async function addStage(name = newStageName) {
+    if (!name.trim()) return
     await fetch('/api/stages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newStageName, pipelineId: pipelineId || undefined, afterStageId: addingAfter === 'end' || !addingAfter ? undefined : addingAfter }),
+      body: JSON.stringify({ name, pipelineId: pipelineId || undefined, afterStageId: addingAfter === 'end' || !addingAfter ? undefined : addingAfter }),
     })
     setNewStageName('')
     setAddingAfter(null)
+    load()
+  }
+
+  async function renameStage(id: string, name: string) {
+    setRenamingId(null)
+    const clean = name.trim()
+    if (!clean || stages.find((s) => s.id === id)?.name === clean) return
+    setStages((prev) => prev.map((s) => (s.id === id ? { ...s, name: clean } : s)))
+    await fetch(`/api/stages/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: clean }) })
     load()
   }
 
@@ -365,14 +375,14 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
       </div>
 
       {viewMode === 'kanban' ? (
-      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div className="flex items-start gap-0 overflow-x-auto pb-2">
         {sortedStages.map((stage) => {
           const stageDeals = filteredDeals.filter((d) => d.stageId === stage.id)
           const isDragOver = dragOverStage === stage.id
           return (
+            <div key={stage.id} className="flex shrink-0 items-start">
             <div
-              key={stage.id}
-              draggable
+              draggable={renamingId !== stage.id}
               onDragStart={(e) => { e.stopPropagation(); setDragStageId(stage.id) }}
               onDragOver={(e) => { e.preventDefault(); setDragOverStage(stage.id) }}
               onDragLeave={() => setDragOverStage((s) => (s === stage.id ? null : s))}
@@ -387,8 +397,12 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
               className={`w-64 shrink-0 rounded-2xl transition ${isDragOver ? 'bg-primary/10 ring-2 ring-primary/40' : ''}`}
             >
               <div className="mb-1.5 flex cursor-grab items-center justify-between px-2 pt-2 active:cursor-grabbing">
-                <div className="flex min-w-0 items-center gap-1">
-                  <h4 className="truncate text-sm font-semibold">{stage.name}</h4>
+                <div className="flex min-w-0 flex-1 items-center gap-1">
+                  {renamingId === stage.id ? (
+                    <InlineInput initial={stage.name} placeholder={t('deals.stageNamePlaceholder')} saveOnOutside onSave={(v) => renameStage(stage.id, v)} onCancel={() => setRenamingId(null)} />
+                  ) : (
+                    <h4 onDoubleClick={() => setRenamingId(stage.id)} title="Дважды нажмите, чтобы переименовать" className="cursor-text truncate text-sm font-semibold">{stage.name}</h4>
+                  )}
                   <button
                     onClick={(e) => { e.stopPropagation(); setHintOpenFor(hintOpenFor === stage.id ? null : stage.id) }}
                     title={t('deals.stageHint')}
@@ -397,11 +411,13 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                     <Info className="size-3.5" />
                   </button>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <span className="text-xs text-muted-foreground">{stageDeals.length}</span>
-                  <button onClick={() => removeStage(stage.id)} className="grid size-5 place-items-center rounded text-muted-foreground/60 transition hover:bg-red-50 hover:text-red-600">
-                    <X className="size-3" />
-                  </button>
+                  <StageMenu
+                    onRename={() => setRenamingId(stage.id)}
+                    onHint={() => setHintOpenFor(stage.id)}
+                    onDelete={() => removeStage(stage.id)}
+                  />
                 </div>
               </div>
               {hintOpenFor === stage.id && (
@@ -481,27 +497,32 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                   )
                 })}
                 {stageDeals.length === 0 && <div className="rounded-2xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">{t('deals.empty')}</div>}
-
-                {addingAfter === stage.id ? (
-                  <div className="flex gap-1">
-                    <input autoFocus value={newStageName} onChange={(e) => setNewStageName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addStage()} placeholder={t('deals.stageNamePlaceholder')} className="h-9 flex-1 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary" />
-                    <button onClick={addStage} className="rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground">OK</button>
-                  </div>
-                ) : (
-                  <button onClick={() => { setAddingAfter(stage.id); setNewStageName('') }} className="flex items-center justify-center gap-1 rounded-2xl border border-dashed border-border p-2 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-primary">
-                    <Plus className="size-3.5" />{t('deals.stage')}
-                  </button>
-                )}
               </div>
+            </div>
+            {/* «+» между колонками: новый этап сразу после этого */}
+            {addingAfter === stage.id ? (
+              <div className="ml-4 w-64 shrink-0 rounded-2xl border border-dashed border-primary/40 p-2">
+                <InlineInput placeholder={t('deals.stageNamePlaceholder')} onSave={(v) => addStage(v)} onCancel={() => setAddingAfter(null)} />
+                <p className="mt-1 px-1 text-[10px] text-muted-foreground">Enter — добавить, Esc — отмена</p>
+              </div>
+            ) : (
+              <button
+                onClick={() => { setAddingAfter(stage.id); setNewStageName('') }}
+                title="Добавить этап после этого"
+                className="mx-1 mt-2 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground/40 transition hover:bg-primary/10 hover:text-primary"
+              >
+                <Plus className="size-4" />
+              </button>
+            )}
             </div>
           )
         })}
 
         <div className="w-64 shrink-0 pt-2">
           {addingAfter === 'end' ? (
-            <div className="flex gap-1">
-              <input autoFocus value={newStageName} onChange={(e) => setNewStageName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addStage()} placeholder={t('deals.stageNamePlaceholder')} className="h-9 flex-1 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary" />
-              <button onClick={addStage} className="rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground">OK</button>
+            <div className="rounded-2xl border border-dashed border-primary/40 p-2">
+              <InlineInput placeholder={t('deals.stageNamePlaceholder')} onSave={(v) => addStage(v)} onCancel={() => setAddingAfter(null)} />
+              <p className="mt-1 px-1 text-[10px] text-muted-foreground">Enter — добавить, Esc — отмена</p>
             </div>
           ) : (
             <button onClick={() => { setAddingAfter('end'); setNewStageName('') }} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border p-3 text-xs font-semibold text-muted-foreground transition hover:border-primary/40 hover:text-primary">
@@ -684,6 +705,92 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
           onClose={() => setCreatingOpen(false)}
           onCreated={() => { setCreatingOpen(false); load() }}
         />
+      )}
+    </div>
+  )
+}
+
+// Поле ввода названия этапа: Enter — сохранить, Esc — отмена, клик мимо — отмена (или сохранить при переименовании).
+function InlineInput({ initial = '', placeholder, saveOnOutside = false, onSave, onCancel }: { initial?: string; placeholder: string; saveOnOutside?: boolean; onSave: (v: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial)
+  const ref = useRef<HTMLInputElement>(null)
+  const latest = useRef({ value, onSave, onCancel, saveOnOutside })
+  latest.current = { value, onSave, onCancel, saveOnOutside }
+  useEffect(() => {
+    ref.current?.focus()
+    ref.current?.select()
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        const l = latest.current
+        if (l.saveOnOutside && l.value.trim()) l.onSave(l.value)
+        else l.onCancel()
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [])
+  return (
+    <input
+      ref={ref}
+      value={value}
+      onChange={(e) => setValue(e.target.value.slice(0, 60))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && value.trim()) onSave(value)
+        if (e.key === 'Escape') onCancel()
+      }}
+      onClick={(e) => e.stopPropagation()}
+      placeholder={placeholder}
+      className="h-8 w-full min-w-0 rounded-lg border border-primary bg-background px-2 text-sm font-semibold outline-none"
+    />
+  )
+}
+
+// Меню этапа вместо крестика: переименовать, подсказка и обязательные поля, удалить (с подтверждением).
+function StageMenu({ onRename, onHint, onDelete }: { onRename: () => void; onHint: () => void; onDelete: () => void }) {
+  // Меню рисуется поверх страницы (position: fixed у кнопки): доска прокручивается по горизонтали и обрезала бы его.
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
+  const open = !!pos
+  const setOpen = (v: boolean) => { if (!v) setPos(null) }
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setPos(null) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPos(null) }
+    const onScroll = () => setPos(null)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [open])
+  const item = 'flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium transition hover:bg-muted'
+  const pick = (fn: () => void) => () => { setOpen(false); fn() }
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={(e) => {
+          e.stopPropagation()
+          if (pos) { setPos(null); return }
+          const r = e.currentTarget.getBoundingClientRect()
+          setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
+        }}
+        title="Действия с этапом"
+        className="grid size-6 place-items-center rounded-full text-muted-foreground/70 transition hover:bg-muted hover:text-foreground"
+      >
+        <MoreHorizontal className="size-4" />
+      </button>
+      {pos && (
+        <div style={{ top: pos.top, right: pos.right }} className="fixed z-50 w-56 overflow-hidden rounded-xl border border-border bg-card shadow-lg" onClick={(e) => e.stopPropagation()}>
+          <button onClick={pick(onRename)} className={item}><Pencil className="size-3.5 text-muted-foreground" />Переименовать</button>
+          <button onClick={pick(onHint)} className={item}><Info className="size-3.5 text-muted-foreground" />Подсказка и обязательные поля</button>
+          <div className="border-t border-border" />
+          <button onClick={pick(onDelete)} className={`${item} text-red-600 hover:bg-red-50`}><Trash2 className="size-3.5" />Удалить этап</button>
+        </div>
       )}
     </div>
   )
