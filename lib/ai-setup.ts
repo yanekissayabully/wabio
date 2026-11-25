@@ -4,11 +4,13 @@ import { defaultPipeline } from '@/lib/pipelines'
 import { AiError, TEXT_MODEL, guard, record, textCost } from '@/lib/ai'
 
 // «AI собирает CRM»: владелец описывает бизнес своими словами, AI предлагает воронку, поля сделки, теги и быстрые
-// ответы. План сначала показывается человеку и применяется только по кнопке; существующее не удаляется, если
-// в компании уже есть сделки (только добавляется недостающее).
+// ответы. План сначала показывается человеку и применяется только по кнопке. Этапы никогда не подмешиваются к
+// существующим: либо новая воронка, либо полная замена этапов в воронке без сделок (иначе повторные запуски
+// накладывали этапы друг на друга).
 
 export type SetupPlan = {
   summary: string
+  pipelineName: string
   stages: { name: string; kind: 'open' | 'won' | 'lost' }[]
   dealFields: { name: string; type: 'TEXT' | 'NUMBER' | 'DATE' | 'SELECT'; options: string[]; description: string }[]
   tags: { name: string }[]
@@ -21,9 +23,10 @@ const LIMITS = { stages: 12, dealFields: 20, tags: 20, quickReplies: 15 }
 const PLAN_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['summary', 'stages', 'dealFields', 'tags', 'quickReplies'],
+  required: ['summary', 'pipelineName', 'stages', 'dealFields', 'tags', 'quickReplies'],
   properties: {
     summary: { type: 'string', description: 'Одно-два предложения: как устроены продажи этого бизнеса' },
+    pipelineName: { type: 'string', description: 'Короткое название воронки, 1–3 слова, например «Продажи мебели»' },
     stages: {
       type: 'array',
       items: { type: 'object', additionalProperties: false, required: ['name', 'kind'], properties: { name: { type: 'string' }, kind: { type: 'string', enum: ['open', 'won', 'lost'] } } },
@@ -102,7 +105,7 @@ export function normalizePlan(raw: unknown): SetupPlan {
     .filter((q) => q.body)
     .slice(0, LIMITS.quickReplies)
 
-  return { summary: clean(r.summary, 400), stages, dealFields, tags, quickReplies }
+  return { summary: clean(r.summary, 400), pipelineName: clean(r.pipelineName, 60) || 'Воронка от AI', stages, dealFields, tags, quickReplies }
 }
 
 export async function buildSetupPlan(companyId: string, description: string): Promise<SetupPlan> {
@@ -139,43 +142,37 @@ export async function buildSetupPlan(companyId: string, description: string): Pr
   }
 }
 
-export type ApplyReport = { stagesMode: 'replaced' | 'appended'; stages: number; dealFields: number; tags: number; quickReplies: number }
+export type ApplyReport = { stagesMode: 'replaced' | 'created' | 'skipped'; pipelineId: string | null; pipelineName: string; stages: number; dealFields: number; tags: number; quickReplies: number }
+export type ApplyTarget = { pipelineId?: string | null; newName?: string }
 
-// Применение плана. Без сделок в компании этапы заменяются целиком; если сделки есть — только добавляются
-// недостающие рабочие этапы перед финальными, чтобы не сломать существующие сделки. Поля, теги и быстрые ответы
-// создаются, только если такого названия ещё нет.
-export async function applySetupPlan(companyId: string, rawPlan: unknown, parts: { stages: boolean; dealFields: boolean; tags: boolean; quickReplies: boolean }): Promise<ApplyReport> {
+// Применение плана. Этапы: target.pipelineId — заменить этапы этой воронки целиком (только если в ней нет сделок
+// и её этапы не используются в автоматизациях), иначе — создать новую воронку с этапами плана. Поля, теги и
+// быстрые ответы создаются, только если такого названия ещё нет.
+export async function applySetupPlan(companyId: string, rawPlan: unknown, parts: { stages: boolean; dealFields: boolean; tags: boolean; quickReplies: boolean }, target: ApplyTarget = {}): Promise<ApplyReport> {
   const plan = normalizePlan(rawPlan)
-  const report: ApplyReport = { stagesMode: 'appended', stages: 0, dealFields: 0, tags: 0, quickReplies: 0 }
+  const report: ApplyReport = { stagesMode: 'skipped', pipelineId: null, pipelineName: '', stages: 0, dealFields: 0, tags: 0, quickReplies: 0 }
   const lower = (s: string) => s.toLowerCase()
+  const stageRows = (pipelineId: string) => plan.stages.map((s, i) => ({ companyId, pipelineId, name: s.name, order: (i + 1) * 100, isWon: s.kind === 'won', isLost: s.kind === 'lost' }))
 
   if (parts.stages) {
-    // AI настраивает основную воронку; остальные воронки компании не трогаем.
-    const pipeline = await defaultPipeline(companyId)
-    const dealCount = await db.deal.count({ where: { companyId, pipelineStage: { pipelineId: pipeline.id } } })
-    if (dealCount === 0) {
-      await db.$transaction([
-        db.pipelineStage.deleteMany({ where: { pipelineId: pipeline.id } }),
-        db.pipelineStage.createMany({
-          data: plan.stages.map((s, i) => ({ companyId, pipelineId: pipeline.id, name: s.name, order: (i + 1) * 100, isWon: s.kind === 'won', isLost: s.kind === 'lost' })),
-        }),
-      ])
-      report.stagesMode = 'replaced'
-      report.stages = plan.stages.length
+    if (target.pipelineId) {
+      const pipeline = await db.pipeline.findFirst({ where: { id: target.pipelineId, companyId } })
+      if (!pipeline) throw new AiError('not_found', 'Воронка не найдена')
+      const dealCount = await db.deal.count({ where: { companyId, pipelineStage: { pipelineId: pipeline.id } } })
+      if (dealCount > 0) throw new AiError('unsupported', `В воронке «${pipeline.name}» уже есть сделки (${dealCount}) — её этапы нельзя заменить. Выберите «Новая воронка».`)
+      const stageIds = (await db.pipelineStage.findMany({ where: { pipelineId: pipeline.id }, select: { id: true } })).map((s) => s.id)
+      const rules = await db.automation.findMany({ where: { companyId }, select: { name: true, actions: true, triggerConfig: true } })
+      const used = rules.filter((a) => stageIds.some((id) => JSON.stringify(a.actions).includes(id) || JSON.stringify(a.triggerConfig).includes(id)))
+      if (used.length) throw new AiError('unsupported', `Этапы воронки «${pipeline.name}» используются в автоматизациях (${used.map((a) => `«${a.name}»`).join(', ')}) — замена их сломает. Выберите «Новая воронка».`)
+      await db.$transaction([db.pipelineStage.deleteMany({ where: { pipelineId: pipeline.id } }), db.pipelineStage.createMany({ data: stageRows(pipeline.id) })])
+      Object.assign(report, { stagesMode: 'replaced', pipelineId: pipeline.id, pipelineName: pipeline.name, stages: plan.stages.length })
     } else {
-      const existing = await db.pipelineStage.findMany({ where: { pipelineId: pipeline.id }, orderBy: { order: 'asc' } })
-      const names = new Set(existing.map((s) => lower(s.name)))
-      const firstFinal = existing.find((s) => s.isWon || s.isLost)
-      const lastOpen = [...existing].reverse().find((s) => !s.isWon && !s.isLost)
-      const toAdd = plan.stages.filter((s) => s.kind === 'open' && !names.has(lower(s.name)))
-      // Новые этапы встают между последним рабочим и первым финальным.
-      const start = lastOpen?.order ?? 0
-      const end = firstFinal?.order ?? start + (toAdd.length + 1) * 100
-      const step = (end - start) / (toAdd.length + 1)
-      if (toAdd.length) {
-        await db.pipelineStage.createMany({ data: toAdd.map((s, i) => ({ companyId, pipelineId: pipeline.id, name: s.name, order: Math.round(start + step * (i + 1)) })) })
-      }
-      report.stages = toAdd.length
+      await defaultPipeline(companyId) // у старых компаний без воронок сначала появится основная
+      const name = (target.newName ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || plan.pipelineName
+      const last = await db.pipeline.findFirst({ where: { companyId }, orderBy: { order: 'desc' } })
+      const pipeline = await db.pipeline.create({ data: { companyId, name, order: (last?.order ?? 0) + 100 } })
+      await db.pipelineStage.createMany({ data: stageRows(pipeline.id) })
+      Object.assign(report, { stagesMode: 'created', pipelineId: pipeline.id, pipelineName: name, stages: plan.stages.length })
     }
   }
 

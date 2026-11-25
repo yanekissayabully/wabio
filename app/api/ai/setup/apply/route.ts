@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server'
 import { requireAnyUser } from '@/lib/auth/bearer'
 import { applySetupPlan } from '@/lib/ai-setup'
+import { aiErrorResponse } from '@/lib/ai'
 
 export const runtime = 'nodejs'
 
-// POST { plan, parts } → { report }: применить план (то, что человек проверил и отметил). Без вызова AI.
+// POST { plan, parts, target: { pipelineId? | newName? } } → { report }: применить план (то, что человек проверил и отметил).
+// Без вызова AI. Этапы — в новую воронку или вместо этапов пустой воронки.
 export async function POST(req: NextRequest) {
   const user = await requireAnyUser(req)
   if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 })
@@ -13,5 +15,11 @@ export async function POST(req: NextRequest) {
   if (!body?.plan) return Response.json({ error: 'missing_plan' }, { status: 400 })
   const p = body.parts ?? {}
   const parts = { stages: p.stages !== false, dealFields: p.dealFields !== false, tags: p.tags !== false, quickReplies: p.quickReplies !== false }
-  return Response.json({ report: await applySetupPlan(user.companyId, body.plan, parts) })
+  const t = body.target ?? {}
+  const target = { pipelineId: typeof t.pipelineId === 'string' && t.pipelineId ? t.pipelineId : null, newName: typeof t.newName === 'string' ? t.newName : undefined }
+  try {
+    return Response.json({ report: await applySetupPlan(user.companyId, body.plan, parts, target) })
+  } catch (e) {
+    return aiErrorResponse(e)
+  }
 }

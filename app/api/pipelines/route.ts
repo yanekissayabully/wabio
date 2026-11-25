@@ -16,12 +16,13 @@ export async function GET(req: NextRequest) {
     db.instagramAccount.findMany({ where: { companyId: user.companyId }, select: { id: true, username: true } }),
     db.telegramAccount.findMany({ where: { companyId: user.companyId }, select: { id: true, username: true } }),
   ])
+  const dealCounts = await Promise.all(pipelines.map((p) => db.deal.count({ where: { companyId: user.companyId, pipelineStage: { pipelineId: p.id } } })))
   const sources = [
     ...wa.map((a) => ({ id: a.id, label: `WhatsApp ${a.displayPhoneNumber ?? ''}`.trim() })),
     ...ig.map((a) => ({ id: a.id, label: `Instagram @${a.username ?? ''}` })),
     ...tg.map((a) => ({ id: a.id, label: `Telegram @${a.username ?? ''}` })),
   ]
-  return Response.json({ pipelines, sources })
+  return Response.json({ pipelines: pipelines.map((p, i) => ({ ...p, dealCount: dealCounts[i] })), sources })
 }
 
 // POST { name }: новая воронка со стартовыми этапами (Новая заявка → В работе → Успешно / Отказ).
