@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, Loader2, Package, Send } from 'lucide-react'
 
@@ -33,7 +34,7 @@ export function SendProductsModal({ contactId, onClose, onSent }: { contactId: s
       <div className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Package className="size-5 text-primary" />Товары в чат</h3>
-          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
         </div>
         {!products ? (
           <Loader2 className="mt-4 size-4 animate-spin text-muted-foreground" />

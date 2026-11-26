@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { requireAnyUser } from '@/lib/auth/bearer'
 import { canSeeContact } from '@/lib/chat-access'
 import { createDocument, documentUrl, normalizeItems, signPhrase } from '@/lib/documents'
+import { binProblem, normalizeBin } from '@/lib/item-input'
 
 export const runtime = 'nodejs'
 
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
   if (!contactId || !(await canSeeContact(user, contactId))) return Response.json({ error: 'forbidden' }, { status: 403 })
   const type = TYPES.includes(body?.type) ? (body.type as DocumentType) : null
   if (!type) return Response.json({ error: 'invalid_type' }, { status: 400 })
+  const binError = binProblem(String(body?.clientBin ?? ''))
+  if (binError) return Response.json({ error: 'invalid_bin', message: binError }, { status: 400 })
   const items = normalizeItems(body?.items)
   if (!items.length) return Response.json({ error: 'no_items', message: 'Добавьте хотя бы одну позицию с количеством' }, { status: 400 })
   const deal = await db.deal.findFirst({ where: { contactId }, orderBy: { createdAt: 'desc' }, select: { id: true } })
@@ -44,7 +47,7 @@ export async function POST(req: NextRequest) {
     type,
     items,
     clientName: String(body?.clientName ?? '').trim(),
-    clientBin: String(body?.clientBin ?? '').trim(),
+    clientBin: normalizeBin(body?.clientBin),
     clientAddress: String(body?.clientAddress ?? '').trim(),
     note: String(body?.note ?? '').trim(),
   })

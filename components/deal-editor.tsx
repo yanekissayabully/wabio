@@ -1,5 +1,6 @@
 'use client'
 
+import { useEscapeClose } from '@/components/escape-close'
 import { DealItems } from '@/components/deal-items'
 
 import { useEffect, useState } from 'react'
@@ -70,11 +71,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
   useEffect(() => { load() }, [dealId])
 
   // Esc закрывает карточку (если фокус не в раскрытом списке выбора).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscapeClose(onClose)
 
   async function patchDeal(data: Record<string, unknown>) {
     setDeal((prev) => (prev ? { ...prev, ...data } as Deal : prev))

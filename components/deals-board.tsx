@@ -9,7 +9,7 @@ import { PipelineSettings } from '@/components/pipeline-settings'
 import { TagT } from '@/components/tag-picker'
 import { useLocale } from '@/lib/i18n/context'
 import { LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
-import { phoneLabel } from '@/lib/phone'
+import { phoneLabel, phoneMatches } from '@/lib/phone'
 
 type Stage = { id: string; name: string; order: number; isWon: boolean; isLost: boolean; description: string | null; pipelineId: string; requiredFields: string[] }
 type Pipeline = { id: string; name: string; isDefault: boolean }
@@ -159,7 +159,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     if (assigneeFilter) list = list.filter((d) => (assigneeFilter === 'none' ? !d.assignee : d.assignee?.id === assigneeFilter))
     if (stageFilter) list = list.filter((d) => d.stageId === stageFilter)
     if (tagFilter) list = list.filter((d) => d.tags.some((t) => t.id === tagFilter))
-    if (q) list = list.filter((d) => d.title.toLowerCase().includes(q) || (d.contact.name ?? '').toLowerCase().includes(q) || d.contact.waId.includes(q))
+    if (q) list = list.filter((d) => d.title.toLowerCase().includes(q) || (d.contact.name ?? '').toLowerCase().includes(q) || phoneMatches(d.contact.waId, q))
     return [...list].sort(SORTS[sortBy])
   }, [deals, search, assigneeFilter, stageFilter, tagFilter, sortBy, pipelineStageIds])
 
@@ -250,13 +250,19 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     }
   }
 
+  // Название уже занято другим этапом этой воронки (сравниваем без регистра и пробелов по краям).
+  const stageNameTaken = (name: string, pipelineStages: Stage[], exceptId?: string) =>
+    pipelineStages.some((s) => s.id !== exceptId && s.name.trim().toLowerCase() === name.trim().toLowerCase())
+
   async function addStage(name = newStageName) {
     if (!name.trim()) return
-    await fetch('/api/stages', {
+    if (stageNameTaken(name, stages.filter((s) => pipelineStageIds.has(s.id)))) { alert(t('deals.stageExists')); return }
+    const res = await fetch('/api/stages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, pipelineId: pipelineId || undefined, afterStageId: addingAfter === 'end' || !addingAfter ? undefined : addingAfter }),
     })
+    if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.message || t('deals.stageExists')); return }
     setNewStageName('')
     setAddingAfter(null)
     load()
@@ -265,9 +271,12 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   async function renameStage(id: string, name: string) {
     setRenamingId(null)
     const clean = name.trim()
-    if (!clean || stages.find((s) => s.id === id)?.name === clean) return
+    const current = stages.find((s) => s.id === id)
+    if (!clean || current?.name === clean) return
+    if (current && stageNameTaken(clean, stages.filter((s) => s.pipelineId === current.pipelineId), id)) { alert(t('deals.stageExists')); return }
     setStages((prev) => prev.map((s) => (s.id === id ? { ...s, name: clean } : s)))
-    await fetch(`/api/stages/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: clean }) })
+    const res = await fetch(`/api/stages/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: clean }) })
+    if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.message || t('deals.renameFailed')) }
     load()
   }
 

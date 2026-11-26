@@ -70,6 +70,22 @@ const MODEL_LABELS: Record<string, { ru: string; kk: string }> = {
   MiniAppRecord: { ru: 'Запись в приложении', kk: 'Қосымшадағы жазба' },
   Product: { ru: 'Товар или услуга', kk: 'Тауар немесе қызмет' },
   DealItem: { ru: 'Позиция сделки', kk: 'Мәміле позициясы' },
+  // Служебные записи: сейчас в журнал не пишутся (lib/activity-log.ts), но старые строки остались — подписываем по-человечески.
+  AiUsage: { ru: 'Расход AI', kk: 'AI шығыны' },
+  MiniAppJob: { ru: 'Сборка приложения AI', kk: 'AI қосымшасын құрастыру' },
+  MiniAppVersion: { ru: 'Версия приложения', kk: 'Қосымша нұсқасы' },
+  AutomationRun: { ru: 'Запуск автоматизации', kk: 'Автоматтандыруды іске қосу' },
+  FlowRun: { ru: 'Запуск сценария', kk: 'Сценарийді іске қосу' },
+  ConversationScore: { ru: 'AI-оценка диалога', kk: 'Диалогтың AI-бағасы' },
+  ScoringInsight: { ru: 'AI-аналитика диалогов', kk: 'Диалогтардың AI-талдауы' },
+  KaspiShop: { ru: 'Подключение Kaspi Магазина', kk: 'Kaspi Дүкенін қосу' },
+  KaspiOrder: { ru: 'Заказ Kaspi', kk: 'Kaspi тапсырысы' },
+  BroadcastRecipient: { ru: 'Получатель рассылки', kk: 'Тарату алушысы' },
+  CapiEvent: { ru: 'Событие для рекламы Meta', kk: 'Meta жарнамасына оқиға' },
+  WebhookEvent: { ru: 'Входящее событие канала', kk: 'Арнаның кіріс оқиғасы' },
+  Message: { ru: 'Сообщение', kk: 'Хабарлама' },
+  PushToken: { ru: 'Устройство для уведомлений', kk: 'Хабарландыру құрылғысы' },
+  RateLimitHit: { ru: 'Ограничение частоты', kk: 'Жиілік шектеуі' },
 }
 
 const ACTION_LABELS: Record<string, { ru: string; kk: string }> = {

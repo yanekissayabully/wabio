@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, Trash2, Star } from 'lucide-react'
 
@@ -47,7 +48,7 @@ export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineI
       <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">Настройка воронки</h3>
-          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         <label className="mt-4 block text-xs font-semibold text-muted-foreground">Название</label>

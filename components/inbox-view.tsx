@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature, Wallet, Package } from 'lucide-react'
@@ -13,6 +14,7 @@ import { QuickRepliesPicker, type QuickReplyPick, type TemplateT } from '@/compo
 import { TemplateVariablesForm } from '@/components/template-variables-form'
 import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
 import { MAX_UPLOAD_BYTES, compressImage } from '@/lib/client-image'
+import { phoneMatches } from '@/lib/phone'
 import { AiAgentBar, AiDraftButton, AiSummaryBar, VoiceTranscript } from '@/components/ai-chat-tools'
 import { DocumentsModal } from '@/components/documents-modal'
 import { PaymentsModal } from '@/components/payments-modal'
@@ -165,16 +167,19 @@ export function InboxView({
   const [search, setSearch] = useState('')
   // Поиск по тексту сообщений выполняет сервер (в браузере истории всех чатов больше нет).
   const [searchHits, setSearchHits] = useState<Set<string> | null>(null)
+  // Пока сервер ищет — не пишем «Ничего не найдено» (найденное придёт через долю секунды).
+  const [searchPending, setSearchPending] = useState(false)
   useEffect(() => {
     const q = search.trim()
-    if (q.length < 2) { setSearchHits(null); return }
+    if (q.length < 2) { setSearchHits(null); setSearchPending(false); return }
+    setSearchPending(true)
     const timer = setTimeout(() => {
       fetch(`/api/chats/search?q=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (!d) { setSearchHits(null); return }
         setSearchHits(new Set<string>(d.contactIds))
         // Найденные старые чаты, которых ещё нет в загруженной части списка, — показываем тоже.
         if (Array.isArray(d.rows) && d.rows.length) setMoreRows((prev) => { const next = { ...prev }; for (const r of d.rows as Contact[]) if (!next[r.id]) next[r.id] = r; return next })
-      }).catch(() => null)
+      }).catch(() => null).finally(() => setSearchPending(false))
     }, 300)
     return () => clearTimeout(timer)
   }, [search])
@@ -248,7 +253,7 @@ export function InboxView({
     if (assigneeFilter) list = list.filter((c) => c.assigneeId === assigneeFilter)
     if (q) {
       list = list.filter((c) => {
-        if ((c.name ?? '').toLowerCase().includes(q) || c.waId.includes(q)) return true
+        if ((c.name ?? '').toLowerCase().includes(q) || phoneMatches(c.waId, q)) return true
         if (searchHits?.has(c.id)) return true
         return c.messages.some((m) => m.body?.toLowerCase().includes(q))
       })
@@ -1152,7 +1157,7 @@ export function InboxView({
     const moreToRender = renderCount < visibleContacts.length
     return (
       <>
-        {visibleContacts.length === 0 && !hasMoreChats && <p className="p-4 text-sm text-muted-foreground">{t('inbox.nothingFound')}</p>}
+        {visibleContacts.length === 0 && !hasMoreChats && !searchPending && <p className="p-4 text-sm text-muted-foreground">{t('inbox.nothingFound')}</p>}
         {(moreToRender || hasMoreChats) && (
           <div
             className="p-3 text-center"
@@ -1380,7 +1385,7 @@ function ForwardModal({ message, allContacts, onClose, onDone }: {
       <div className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{t('inbox.forwardMessage')}</h3>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
         <div className="mb-3 rounded-xl bg-muted p-3 text-xs text-muted-foreground">{MEDIA_TYPES.has(message.type) ? `📎 ${t('inbox.attachment')}` : message.body}</div>
         <p className="mb-2 text-xs text-muted-foreground">{t('inbox.forwardTo')}</p>
@@ -1417,7 +1422,7 @@ function FolderPopover({ contactId, folders, onToggle, onCreate, onClose }: {
     <div className="absolute right-3 top-10 z-20 w-56 rounded-2xl border border-border bg-card p-3 shadow-xl" onClick={(e) => e.stopPropagation()}>
       <div className="mb-2 flex items-center justify-between">
         <p className="text-xs font-semibold text-muted-foreground">{t('inbox.folders')}</p>
-        <button onClick={onClose} className="grid size-5 place-items-center rounded-full hover:bg-muted"><X className="size-3" /></button>
+        <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-5 place-items-center rounded-full hover:bg-muted"><X className="size-3" /></button>
       </div>
       <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
         {folders.length === 0 && <p className="text-xs text-muted-foreground">{t('inbox.noFoldersYet')}</p>}
@@ -1468,7 +1473,7 @@ function ManageFoldersModal({ folders, onCreate, onRename, onDelete, onClose }: 
       <div className="w-full max-w-sm rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{t('inbox.chatFolders')}</h3>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
         <div className="flex flex-col gap-1.5">
           {folders.map((f) => (

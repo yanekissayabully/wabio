@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { markWaitingClient } from '@/lib/chat-status'
+import { markDocumentsSent } from '@/lib/document-sent'
 import { TG_MAX_TEXT, chatIdFromWaId, sendMessage, tgMessageKey } from '@/lib/telegram'
 
 export const runtime = 'nodejs'
@@ -57,5 +58,6 @@ export async function POST(req: NextRequest) {
   })
   await db.contact.update({ where: { id: contactId }, data: { lastMessageAt: new Date() } })
   await markWaitingClient(contactId)
+  await markDocumentsSent(account.companyId, contactId, text)
   return Response.json({ ok: true, messageId: message.id })
 }

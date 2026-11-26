@@ -39,6 +39,10 @@ export async function POST(req: NextRequest) {
   const requested = typeof body?.pipelineId === 'string' ? await db.pipeline.findUnique({ where: { id: body.pipelineId } }) : null
   const pipeline = requested && requested.companyId === dbUser.companyId ? requested : await defaultPipeline(dbUser.companyId)
   const stages = await db.pipelineStage.findMany({ where: { pipelineId: pipeline.id }, orderBy: { order: 'asc' } })
+  // Два одинаковых этапа в одной воронке нельзя различить ни на доске, ни в фильтрах и отчётах.
+  if (stages.some((s) => s.name.trim().toLowerCase() === name.toLowerCase())) {
+    return Response.json({ error: 'duplicate_name', message: 'Этап с таким названием уже есть в этой воронке' }, { status: 409 })
+  }
 
   let order: number
   if (body?.afterStageId) {

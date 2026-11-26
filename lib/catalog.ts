@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client'
+import { parseQty } from '@/lib/item-input'
 import { db } from '@/lib/db'
 
 // Каталог товаров и услуг компании и позиции сделки. Сумма сделки (Deal.budget) считается из позиций,
@@ -34,8 +35,13 @@ export function sanitizeItems(raw: unknown): ItemInput[] | string {
   const items: ItemInput[] = []
   for (const r of raw as Record<string, unknown>[]) {
     const name = str(r?.name, 300)
-    if (!name) continue
-    const qty = Number(r.qty)
+    // Строка без названия: совсем пустую пропускаем, а с ценой или количеством — ошибка (раньше она молча терялась).
+    if (!name) {
+      const blank = !String(r?.price ?? '').trim() && [undefined, null, '', 1, '1'].includes(r?.qty as never)
+      if (blank) continue
+      return 'У позиции нет названия — заполните его или удалите строку'
+    }
+    const qty = parseQty(r.qty)
     const price = Number(r.price)
     if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) return `Проверьте количество у «${name}»`
     if (!Number.isFinite(price) || price < 0 || !Number.isInteger(price)) return `Цена у «${name}» — целое число тенге от 0`

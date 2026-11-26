@@ -1,9 +1,10 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, UserPlus, Search } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
-import { phoneLabel } from '@/lib/phone'
+import { phoneLabel, phoneMatches } from '@/lib/phone'
 
 type ContactOption = { id: string; name: string | null; waId: string }
 type Stage = { id: string; name: string }
@@ -37,7 +38,7 @@ export function CreateDealModal({
   const filteredContacts = contacts.filter((c) => {
     const q = search.trim().toLowerCase()
     if (!q) return true
-    return (c.name ?? '').toLowerCase().includes(q) || c.waId.includes(q)
+    return (c.name ?? '').toLowerCase().includes(q) || phoneMatches(c.waId, q)
   })
 
   function pickContact(c: ContactOption) {
@@ -88,7 +89,7 @@ export function CreateDealModal({
       <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{t('createDeal.title')}</h3>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         <div className="flex flex-col gap-4 text-sm">

@@ -1,5 +1,6 @@
 'use client'
 
+import { labelStages } from '@/lib/stage-labels'
 import { useEffect, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import { ImportModal } from '@/components/import-modal'
@@ -65,7 +66,7 @@ export function ImportExportPanel() {
       fetch('/api/deal-fields').then((r) => (r.ok ? r.json() : null)),
       fetch('/api/tags').then((r) => (r.ok ? r.json() : null)),
     ]).then(([s, team, f, tg]) => {
-      if (s) setStages(s.stages)
+      if (s) setStages(labelStages(s.stages, s.pipelines))
       if (team) setMembers(team.users)
       if (f) setCustomFields(f.fields)
       if (tg) setTags(tg.tags)

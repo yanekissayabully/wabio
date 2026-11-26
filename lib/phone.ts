@@ -15,6 +15,15 @@ export function normalizeWaId(raw: string): string {
   return digits
 }
 
+// Совпадает ли номер контакта с тем, что набрали в поиске: «+7 (700) 123-45-67», «8 700 123 4567» и «7001234567»
+// находят один и тот же контакт. Раньше сравнивалась строка как есть, и номер с плюсом или скобками не находился.
+export function phoneMatches(waId: string, query: string): boolean {
+  const digits = query.replace(/\D/g, '')
+  if (digits.length < 3) return false
+  if (waId.includes(digits)) return true
+  return digits.length >= 10 && waId.includes(normalizeWaId(digits))
+}
+
 // Подпись контакта по waId: телефон с плюсом, для Instagram/Telegram-контакта (waId вида ig_.../tg_...) — название канала.
 export function phoneLabel(waId: string): string {
   if (waId.startsWith('ig_')) return 'Instagram'

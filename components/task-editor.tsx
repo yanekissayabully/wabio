@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useRef, useState } from 'react'
 import { X, Plus, Trash2, Check, Paperclip, FileText } from 'lucide-react'
 import { markSelfAction } from '@/lib/notify-bus'
@@ -195,7 +196,7 @@ export function TaskEditor({
       <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{taskId ? t('taskEditor.task') : t('taskEditor.newTask')}</h3>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         <div className="flex flex-col gap-4 text-sm">

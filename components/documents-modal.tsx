@@ -1,8 +1,11 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, Plus, Trash2, Copy, ExternalLink, MessageSquarePlus, Loader2, FileSignature } from 'lucide-react'
 import { ProductPicker } from '@/components/product-picker'
+import { priceProblem } from '@/components/catalog-panel'
+import { binProblem, parseQty, qtyProblem } from '@/lib/item-input'
 
 type DocType = 'QUOTE' | 'INVOICE' | 'CONTRACT' | 'ACT'
 type Doc = { id: string; type: DocType; number: number; status: 'DRAFT' | 'SENT' | 'SIGNED' | 'CANCELLED'; total: number; url: string; signPhrase: string; signedAt: string | null; createdAt: string }
@@ -48,15 +51,21 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
     }).catch(() => null)
   }, [creating, contactId])
 
-  const total = items.reduce((s, i) => s + Math.round((Number(i.qty) || 0) * (Number(i.price) || 0)), 0)
+  const total = items.reduce((s, i) => s + Math.round((parseQty(i.qty) || 0) * (Number(i.price) || 0)), 0)
+  // Совсем пустая строка (как при открытии формы) не мешает; заполненная частично — ошибка, а не молчаливая потеря.
+  const isBlank = (i: Item) => !i.name.trim() && !i.price.trim() && ['', '1'].includes(i.qty.trim())
+  const rowProblem = (i: Item) => (isBlank(i) ? '' : !i.name.trim() ? 'Укажите название позиции или удалите строку' : qtyProblem(i.qty) || priceProblem(i.price))
+  const filled = items.filter((i) => !isBlank(i))
+  const formProblem = binProblem(clientBin) || items.map(rowProblem).find(Boolean) || (filled.length ? '' : 'Добавьте хотя бы одну позицию')
 
   async function create() {
+    if (formProblem) { setError(formProblem); return }
     setBusy(true)
     setError('')
     const res = await fetch('/api/documents', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contactId, type, clientName, clientBin, clientAddress, note, items: items.map((i) => ({ name: i.name, qty: Number(i.qty), unit: i.unit, price: Number(i.price) })) }),
+      body: JSON.stringify({ contactId, type, clientName, clientBin, clientAddress, note, items: filled.map((i) => ({ name: i.name, qty: parseQty(i.qty), unit: i.unit, price: Number(i.price) })) }),
     }).catch(() => null)
     const data = res ? await res.json().catch(() => ({})) : {}
     if (res?.ok) {
@@ -68,10 +77,10 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
     setBusy(false)
   }
 
-  async function insert(d: Doc) {
+  function insert(d: Doc) {
     const needsSign = d.type === 'CONTRACT' || d.type === 'ACT'
+    // Только вставка в черновик. «Отправлен» сервер ставит сам, когда сообщение со ссылкой реально ушло (lib/document-sent.ts).
     onInsert(`${LABELS[d.type]} № ${d.number}: ${d.url}${needsSign ? '\nЧтобы подписать, откройте ссылку и нажмите «Подписать».' : ''}`)
-    if (d.status === 'DRAFT') await fetch(`/api/documents/${d.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'SENT' }) }).catch(() => null)
     onClose()
   }
 
@@ -86,7 +95,7 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
       <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px] sm:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><FileSignature className="size-5 text-primary" />Документы клиента</h3>
-          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         {!creating && (
@@ -125,7 +134,7 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Клиент (ТОО, ИП или ФИО)" className={`${input} sm:col-span-2`} />
-              <input value={clientBin} onChange={(e) => setClientBin(e.target.value)} placeholder="БИН / ИИН" className={input} />
+              <input value={clientBin} onChange={(e) => setClientBin(e.target.value)} placeholder="БИН / ИИН (12 цифр)" aria-label="БИН / ИИН" inputMode="numeric" maxLength={15} aria-invalid={!!binProblem(clientBin)} title={binProblem(clientBin) || undefined} className={`${input} ${binProblem(clientBin) ? 'border-red-400' : ''}`} />
               <input value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} placeholder="Адрес клиента (необязательно)" className={`${input} sm:col-span-3`} />
             </div>
             {type === 'QUOTE' && <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Что сделаем, сроки, условия" className="rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-primary" />}
@@ -134,11 +143,11 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
             <ProductPicker onPick={(p) => setItems((s) => [...s.filter((x) => x.name.trim()), { name: p.name, qty: '1', unit: p.unit, price: String(p.price) }])} />
             {items.map((it, i) => (
               <div key={i} className="grid grid-cols-[1fr_64px_64px_96px_auto] gap-1.5">
-                <input value={it.name} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Наименование" className={input} />
-                <input value={it.qty} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} inputMode="decimal" className={input} />
-                <input value={it.unit} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} className={input} />
-                <input value={it.price} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} inputMode="numeric" placeholder="Цена ₸" className={input} />
-                <button onClick={() => setItems((s) => (s.length > 1 ? s.filter((_, j) => j !== i) : s))} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><Trash2 className="size-4" /></button>
+                <input value={it.name} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Наименование" aria-label="Наименование" className={input} />
+                <input value={it.qty} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} inputMode="decimal" aria-label="Количество" aria-invalid={!isBlank(it) && !!qtyProblem(it.qty)} className={`${input} ${!isBlank(it) && qtyProblem(it.qty) ? 'border-red-400' : ''}`} />
+                <input value={it.unit} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} aria-label="Единица" className={input} />
+                <input value={it.price} onChange={(e) => setItems((s) => s.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} inputMode="numeric" placeholder="Цена ₸" aria-label="Цена" aria-invalid={!!priceProblem(it.price)} className={`${input} ${priceProblem(it.price) ? 'border-red-400' : ''}`} />
+                <button onClick={() => setItems((s) => (s.length > 1 ? s.filter((_, j) => j !== i) : s))} aria-label="Удалить позицию" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><Trash2 className="size-4" /></button>
               </div>
             ))}
             <div className="flex items-center justify-between">
@@ -147,9 +156,9 @@ export function DocumentsModal({ contactId, contactName, onClose, onInsert }: { 
               </span>
               <p className="font-semibold">Итого: {kzt(total)}</p>
             </div>
-            {error && <p className="text-xs text-red-600">{error}</p>}
+            {(error || (formProblem && formProblem !== 'Добавьте хотя бы одну позицию' ? formProblem : '')) && <p className="text-xs text-red-600">{error || formProblem}</p>}
             <div className="flex gap-2">
-              <button onClick={create} disabled={busy} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 className="size-4 animate-spin" />}Создать</button>
+              <button onClick={create} disabled={busy || !!formProblem} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 className="size-4 animate-spin" />}Создать</button>
               <button onClick={() => setCreating(false)} className="h-10 rounded-xl border border-border px-4 text-sm font-semibold">Назад</button>
             </div>
           </div>

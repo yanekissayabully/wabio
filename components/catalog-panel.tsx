@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useRef, useState } from 'react'
 import { Package, Plus, Search, Loader2, ImagePlus, Trash2, X } from 'lucide-react'
 
@@ -110,7 +111,7 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
       <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{id ? 'Товар или услуга' : 'Новая позиция'}</h3>
-          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
         </div>
         <div className="mt-4 flex gap-3">
           <button onClick={() => fileRef.current?.click()} className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-dashed border-border bg-muted text-muted-foreground" title="Фото">

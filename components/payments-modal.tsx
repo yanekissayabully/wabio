@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, Wallet, Loader2, Check, Ban, Plus } from 'lucide-react'
 import { priceProblem } from '@/components/catalog-panel'
@@ -70,7 +71,7 @@ export function PaymentsModal({ contactId, onClose }: { contactId: string; onClo
       <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px] sm:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Wallet className="size-5 text-primary" />Оплата</h3>
-          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         {!s ? (

@@ -22,7 +22,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const body = await req.json().catch(() => null)
   const data: Record<string, unknown> = {}
-  if (typeof body?.name === 'string' && body.name.trim()) data.name = body.name.trim()
+  if (typeof body?.name === 'string' && body.name.trim()) {
+    const name = body.name.trim()
+    // Переименование в название, которое уже есть у другого этапа этой воронки, — запрещаем (иначе две одинаковые колонки).
+    const clash = await db.pipelineStage.findFirst({ where: { pipelineId: stage.pipelineId, id: { not: stage.id }, name: { equals: name, mode: 'insensitive' } }, select: { id: true } })
+    if (clash) return Response.json({ error: 'duplicate_name', message: 'Этап с таким названием уже есть в этой воронке' }, { status: 409 })
+    data.name = name
+  }
   if (typeof body?.order === 'number') data.order = body.order
   // Подсказка менеджеру по этапу (как в amoCRM) — необязательное поле,
   // пустая строка снимает подсказку.

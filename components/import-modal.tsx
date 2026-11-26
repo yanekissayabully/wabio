@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useMemo, useState } from 'react'
 import Papa from 'papaparse'
 import { X, Upload } from 'lucide-react'
@@ -120,7 +121,7 @@ export function ImportModal({
       <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{kind === 'contacts' ? t('importModal.titleContacts') : t('importModal.titleDeals')}</h3>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         {result ? (

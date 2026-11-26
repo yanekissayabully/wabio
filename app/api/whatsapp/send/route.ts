@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { markWaitingClient } from '@/lib/chat-status'
+import { markDocumentsSent } from '@/lib/document-sent'
 
 export const runtime = 'nodejs'
 
@@ -70,6 +71,7 @@ export async function POST(req: NextRequest) {
     },
   })
   await markWaitingClient(contact.id)
+  await markDocumentsSent(account.companyId, contact.id, text)
 
   return Response.json({ ok: true, messageId: message.id, waMessageId })
 }

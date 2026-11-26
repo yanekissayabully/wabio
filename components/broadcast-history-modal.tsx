@@ -1,5 +1,6 @@
 'use client'
 
+import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, ChevronLeft, Download } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
@@ -90,7 +91,7 @@ export function BroadcastHistoryModal({ initialBroadcastId, onClose }: { initial
                 <Download className="size-4" />
               </a>
             )}
-            <button onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+            <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
           </div>
         </div>
 

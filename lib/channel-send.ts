@@ -3,6 +3,7 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { TG_MAX_TEXT, chatIdFromWaId, sendMessage as sendTelegram, tgMessageKey } from '@/lib/telegram'
 import { IG_WINDOW_MS, igsidFromWaId, sendInstagramText } from '@/lib/instagram'
 import { markWaitingClient } from '@/lib/chat-status'
+import { markDocumentsSent } from '@/lib/document-sent'
 
 // Отправить текст клиенту в его канал (WhatsApp, Telegram или Instagram) — с того номера/бота/аккаунта,
 // куда он писал последним. Используется AI-продавцом; сотрудники отправляют через свои маршруты /api/*/send.
@@ -90,5 +91,6 @@ export async function sendTextToContact(opts: { companyId: string; contactId: st
 
   await db.contact.update({ where: { id: contact.id }, data: { lastMessageAt: new Date() } })
   await markWaitingClient(contact.id)
+  await markDocumentsSent(opts.companyId, contact.id, text)
   return { ok: true, messageIds: ids }
 }

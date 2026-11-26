@@ -1,9 +1,11 @@
 'use client'
 
+import { labelStages } from '@/lib/stage-labels'
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Send, X, Search, History } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
 import { extractTemplateVariables, guessSourceForLabel, type BroadcastVarBinding } from '@/lib/templates'
+import { phoneMatches } from '@/lib/phone'
 import { BroadcastHistoryModal } from '@/components/broadcast-history-modal'
 
 type Template = { id: string; name: string; displayName: string | null; language: string; category: string; status: string; body: string | null; variableLabels: string[]; displayPhoneNumber: string }
@@ -130,7 +132,7 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
     if (cRes.ok) setContacts((await cRes.json()).contacts)
     if (fRes.ok) setContactFields((await fRes.json()).fields)
     if (dRes.ok) setDealFields((await dRes.json()).fields)
-    if (sRes.ok) setStages((await sRes.json()).stages)
+    if (sRes.ok) { const sj = await sRes.json(); setStages(labelStages(sj.stages, sj.pipelines)) }
     if (mRes.ok) setMembers((await mRes.json()).users)
     if (tRes.ok) setAllTags((await tRes.json()).tags)
   }
@@ -151,7 +153,7 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
         if (fromTs !== null && dealTs < fromTs) return false
         if (toTs !== null && dealTs >= toTs) return false
       }
-      if (q && !((c.name ?? '').toLowerCase().includes(q) || c.waId.includes(q))) return false
+      if (q && !((c.name ?? '').toLowerCase().includes(q) || phoneMatches(c.waId, q))) return false
       return true
     })
   }, [contacts, recipientSearch, recipientTagFilter, recipientStageFilter, recipientAssigneeFilter, recipientDealFrom, recipientDealTo])

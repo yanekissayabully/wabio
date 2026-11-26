@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import { parseQty } from '@/lib/item-input'
 import type { DocumentType, Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { evaluateEventTriggers } from '@/lib/automations-engine'
@@ -101,7 +102,7 @@ export function normalizeItems(raw: unknown): DocItem[] {
       const o = (r ?? {}) as Record<string, unknown>
       return {
         name: String(o.name ?? '').trim().slice(0, 300),
-        qty: Math.max(0, Math.round((Number(o.qty) || 0) * 1000) / 1000),
+        qty: Math.max(0, Math.round((parseQty(o.qty) || 0) * 1000) / 1000),
         unit: String(o.unit ?? 'шт').trim().slice(0, 20) || 'шт',
         price: Math.max(0, Math.round(Number(o.price) || 0)),
       }
