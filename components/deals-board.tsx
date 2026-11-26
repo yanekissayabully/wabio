@@ -183,9 +183,16 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   // Наши цвета завязаны на CSS-переменные (oklch) — некоторые браузеры не
   // успевают их разрешить в момент снимка и рисуют пустой белый прямоугольник.
   // Подсовываем свой лёгкий клон с обычными инлайн-цветами вместо этого.
+  // Колонка под пальцем: сначала точное попадание, иначе — по горизонтали (палец ниже последней карточки короткой колонки).
   function stageUnder(x: number, y: number) {
     const el = document.elementFromPoint(x, y) as HTMLElement | null
-    return el?.closest<HTMLElement>('[data-stage-col]')?.dataset.stageCol ?? null
+    const hit = el?.closest<HTMLElement>('[data-stage-col]')?.dataset.stageCol
+    if (hit) return hit
+    for (const col of boardRef.current?.querySelectorAll<HTMLElement>('[data-stage-col]') ?? []) {
+      const r = col.getBoundingClientRect()
+      if (x >= r.left && x <= r.right && y >= r.top) return col.dataset.stageCol ?? null
+    }
+    return null
   }
 
   function endTouchDrag(commit: boolean) {
@@ -256,7 +263,6 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     // Не даём событию всплыть до колонки: колонку тоже можно перетаскивать, и раньше она принимала перенос карточки
     // за перенос самой колонки — сделка не переезжала на другой этап.
     e.stopPropagation()
-    e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', deal.id)
     setDragId(deal.id)
     setDragStageId(null)
@@ -482,7 +488,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
       </div>
 
       {viewMode === 'kanban' ? (
-      <div ref={boardRef} className="flex items-start gap-0 overflow-x-auto pb-2">
+      <div ref={boardRef} className="flex items-stretch gap-0 overflow-x-auto pb-2">
         {sortedStages.map((stage) => {
           const stageDeals = filteredDeals.filter((d) => d.stageId === stage.id)
           const isDragOver = dragOverStage === stage.id
@@ -498,17 +504,24 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
               }}
               onDragEnd={() => setDragStageId(null)}
               data-stage-col={stage.id}
-              onDragOver={(e) => { e.preventDefault(); setDragOverStage(stage.id) }}
+              onDragOver={(e) => {
+                // Явно говорим браузеру «сюда можно переместить»: иначе Chrome на Windows показывал 🚫 и бросок не срабатывал.
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'move'
+                setDragOverStage(stage.id)
+              }}
               onDragLeave={() => setDragOverStage((s) => (s === stage.id ? null : s))}
               onDrop={(e) => {
                 e.preventDefault()
                 setDragOverStage(null)
                 if (dragStageId) { dropStage(stage.id); return }
+                // id сделки — из данных переноса, а если браузер их не отдал — из состояния доски.
+                const id = e.dataTransfer.getData('text/plain') || dragId
                 setDragId(null)
-                const id = e.dataTransfer.getData('text/plain')
-                if (id) patchDeal(id, { stageId: stage.id })
+                const deal = id ? deals.find((d) => d.id === id) : null
+                if (deal && deal.stageId !== stage.id) patchDeal(deal.id, { stageId: stage.id })
               }}
-              className={`w-64 shrink-0 rounded-2xl transition ${isDragOver ? 'bg-primary/10 ring-2 ring-primary/40' : ''}`}
+              className={`w-64 shrink-0 self-stretch rounded-2xl transition ${isDragOver ? 'bg-primary/10 ring-2 ring-primary/40' : ''}`}
             >
               <div className="mb-1.5 flex cursor-grab items-center justify-between px-2 pt-2 active:cursor-grabbing">
                 <div className="flex min-w-0 flex-1 items-center gap-1">
