@@ -83,6 +83,11 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   const [colLimit, setColLimit] = useState<Record<string, number>>({})
   const [listLimit, setListLimit] = useState(LIST_STEP)
   const lastLoadRef = useRef(0)
+  // Перенос пальцем: на телефоне стандартное перетаскивание браузера почти не работает — держим карточку ~0,35 с,
+  // ведём над нужной колонкой и отпускаем. Состояние в ref, чтобы не перерисовывать доску на каждое движение пальца.
+  const touchRef = useRef<{ id: string; fromStage: string; x: number; y: number; timer: number; active: boolean; ghost: HTMLDivElement | null; over: string | null; move: (e: TouchEvent) => void } | null>(null)
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  const suppressClickRef = useRef(false)
 
   // Массовые действия — режим множественного выбора карточек/строк. Пока он
   // включён, клик по сделке выбирает её вместо открытия карточки, а
@@ -178,9 +183,83 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   // Наши цвета завязаны на CSS-переменные (oklch) — некоторые браузеры не
   // успевают их разрешить в момент снимка и рисуют пустой белый прямоугольник.
   // Подсовываем свой лёгкий клон с обычными инлайн-цветами вместо этого.
+  function stageUnder(x: number, y: number) {
+    const el = document.elementFromPoint(x, y) as HTMLElement | null
+    return el?.closest<HTMLElement>('[data-stage-col]')?.dataset.stageCol ?? null
+  }
+
+  function endTouchDrag(commit: boolean) {
+    const t = touchRef.current
+    if (!t) return
+    window.clearTimeout(t.timer)
+    document.removeEventListener('touchmove', t.move)
+    t.ghost?.remove()
+    touchRef.current = null
+    if (t.active) {
+      suppressClickRef.current = true
+      window.setTimeout(() => { suppressClickRef.current = false }, 400)
+      setDragId(null)
+      setDragOverStage(null)
+      if (commit && t.over && t.over !== t.fromStage) patchDeal(t.id, { stageId: t.over })
+    }
+  }
+
+  // Слушатель на документе (не через React): только так можно отменить прокрутку страницы, пока карточку ведут пальцем.
+  function onTouchMoveDoc(e: TouchEvent) {
+    const t = touchRef.current
+    const p = e.touches[0]
+    if (!t || !p) return
+    if (!t.active) {
+      // Палец сдвинулся до срабатывания долгого нажатия — это прокрутка, а не перенос.
+      if (Math.hypot(p.clientX - t.x, p.clientY - t.y) > 10) endTouchDrag(false)
+      return
+    }
+    e.preventDefault()
+    if (t.ghost) t.ghost.style.transform = `translate(${p.clientX - 20}px, ${p.clientY - 20}px)`
+    const over = stageUnder(p.clientX, p.clientY)
+    if (over !== t.over) { t.over = over; setDragOverStage(over) }
+    // У края экрана доска прокручивается сама — чтобы дотянуться до дальних колонок.
+    const board = boardRef.current
+    if (board) {
+      const r = board.getBoundingClientRect()
+      if (p.clientX < r.left + 40) board.scrollLeft -= 14
+      else if (p.clientX > r.right - 40) board.scrollLeft += 14
+    }
+  }
+
+  function onCardTouchStart(e: React.TouchEvent, deal: Deal) {
+    if (selectMode || e.touches.length !== 1) return
+    endTouchDrag(false)
+    const p = e.touches[0]
+    const t = { id: deal.id, fromStage: deal.stageId, x: p.clientX, y: p.clientY, timer: 0, active: false, ghost: null as HTMLDivElement | null, over: deal.stageId as string | null, move: onTouchMoveDoc }
+    t.timer = window.setTimeout(() => {
+      if (touchRef.current !== t) return
+      t.active = true
+      navigator.vibrate?.(20)
+      const ghost = document.createElement('div')
+      ghost.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;pointer-events:none;max-width:220px;padding:10px 14px;border-radius:14px;background:#ffffff;border:1px solid #e2e2e2;font:600 13px system-ui,sans-serif;color:#111;box-shadow:0 10px 24px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis'
+      ghost.style.transform = `translate(${t.x - 20}px, ${t.y - 20}px)`
+      ghost.textContent = deal.title
+      document.body.appendChild(ghost)
+      t.ghost = ghost
+      setDragId(deal.id)
+    }, 350)
+    touchRef.current = t
+    document.addEventListener('touchmove', t.move, { passive: false })
+  }
+
+  useEffect(() => () => endTouchDrag(false), []) // eslint-disable-line react-hooks/exhaustive-deps
+
   function handleDragStart(e: React.DragEvent, deal: Deal) {
+    // Палец уже ведёт карточку нашим способом — родной перенос браузера (на Android включается тем же долгим нажатием) отменяем.
+    if (touchRef.current) { e.preventDefault(); return }
+    // Не даём событию всплыть до колонки: колонку тоже можно перетаскивать, и раньше она принимала перенос карточки
+    // за перенос самой колонки — сделка не переезжала на другой этап.
+    e.stopPropagation()
+    e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', deal.id)
     setDragId(deal.id)
+    setDragStageId(null)
 
     const ghost = document.createElement('div')
     ghost.style.cssText = 'position:fixed;top:-1000px;left:-1000px;max-width:220px;padding:10px 14px;border-radius:14px;background:#ffffff;border:1px solid #e2e2e2;font:600 13px system-ui,sans-serif;color:#111;box-shadow:0 10px 24px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis'
@@ -403,7 +482,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
       </div>
 
       {viewMode === 'kanban' ? (
-      <div className="flex items-start gap-0 overflow-x-auto pb-2">
+      <div ref={boardRef} className="flex items-start gap-0 overflow-x-auto pb-2">
         {sortedStages.map((stage) => {
           const stageDeals = filteredDeals.filter((d) => d.stageId === stage.id)
           const isDragOver = dragOverStage === stage.id
@@ -411,7 +490,14 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
             <div key={stage.id} className="flex shrink-0 items-start">
             <div
               draggable={renamingId !== stage.id}
-              onDragStart={(e) => { e.stopPropagation(); setDragStageId(stage.id) }}
+              onDragStart={(e) => {
+                // Колонку тащим только за саму колонку (заголовок), а не когда тащат карточку внутри неё.
+                if (e.target !== e.currentTarget) return
+                e.stopPropagation()
+                setDragStageId(stage.id)
+              }}
+              onDragEnd={() => setDragStageId(null)}
+              data-stage-col={stage.id}
               onDragOver={(e) => { e.preventDefault(); setDragOverStage(stage.id) }}
               onDragLeave={() => setDragOverStage((s) => (s === stage.id ? null : s))}
               onDrop={(e) => {
@@ -488,8 +574,12 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                       draggable={!selectMode}
                       onDragStart={(e) => handleDragStart(e, deal)}
                       onDragEnd={() => setDragId(null)}
-                      onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))}
-                      className={`relative rounded-2xl border p-3 text-left text-sm transition hover:shadow-[0_12px_28px_-16px_var(--primary)] ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${selectedIds.has(deal.id) ? 'border-primary bg-primary/5' : 'border-border bg-background hover:border-primary/40'} ${stale ? 'border-l-[3px] !border-l-amber-400' : ''} ${dragId === deal.id ? 'opacity-40' : ''}`}
+                      onTouchStart={(e) => onCardTouchStart(e, deal)}
+                      onTouchEnd={() => endTouchDrag(true)}
+                      onTouchCancel={() => endTouchDrag(false)}
+                      onContextMenu={(e) => { if (touchRef.current) e.preventDefault() }}
+                      onClick={() => { if (suppressClickRef.current) return; if (selectMode) toggleSelected(deal.id); else setOpenId(deal.id) }}
+                      className={`relative select-none rounded-2xl border p-3 text-left text-sm transition [-webkit-touch-callout:none] hover:shadow-[0_12px_28px_-16px_var(--primary)] ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${selectedIds.has(deal.id) ? 'border-primary bg-primary/5' : 'border-border bg-background hover:border-primary/40'} ${stale ? 'border-l-[3px] !border-l-amber-400' : ''} ${dragId === deal.id ? 'opacity-40' : ''}`}
                     >
                       {selectMode && (
                         <span className={`absolute right-2 top-2 grid size-5 place-items-center rounded-md border ${selectedIds.has(deal.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>
