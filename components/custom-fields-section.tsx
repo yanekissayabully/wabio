@@ -123,11 +123,11 @@ export function CustomFieldsSection({
           <div className="mt-1.5 flex flex-col gap-1.5 rounded-lg border border-primary/30 bg-primary/5 p-2">
             <input value={editHint} onChange={(e) => setEditHint(e.target.value)} placeholder={t('customFields.hintPlaceholder')} className={inp} />
             <div className="flex gap-1.5">
-              <select value={editGroupId} onChange={(e) => setEditGroupId(e.target.value)} className={`${inp} flex-1`}>
+              <select value={editGroupId} onChange={(e) => setEditGroupId(e.target.value)} className={`${inpBase} min-w-0 flex-1`}>
                 <option value="">{t('customFields.noGroup')}</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
-              <button onClick={() => saveFieldSettings(field.id)} className="rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">OK</button>
+              <button onClick={() => saveFieldSettings(field.id)} className="shrink-0 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">OK</button>
             </div>
           </div>
         )}
@@ -147,25 +147,27 @@ export function CustomFieldsSection({
 
       {addingGroup && (
         <div className="flex gap-2 rounded-xl border border-dashed border-border p-3">
-          <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && createGroup()} placeholder={t('customFields.groupNamePlaceholder')} className={`${inp} flex-1`} />
-          <button onClick={createGroup} className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">OK</button>
+          <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && createGroup()} placeholder={t('customFields.groupNamePlaceholder')} className={`${inpBase} min-w-0 flex-1`} />
+          <button onClick={createGroup} className="shrink-0 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">OK</button>
         </div>
       )}
 
       {addingField && (
         <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border p-3">
+          {/* Название — отдельной строкой во всю ширину. Раньше оно стояло в ряд со списком типа, у которого было сразу
+              w-full и w-28: побеждал w-full, и поле названия сжималось в узкую полоску. */}
+          <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && createField()} placeholder={t('customFields.fieldNamePlaceholder')} aria-label={t('customFields.fieldNamePlaceholder')} className={inp} />
           <div className="flex gap-2">
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('customFields.fieldNamePlaceholder')} className={`${inp} flex-1`} />
-            <select value={newType} onChange={(e) => setNewType(e.target.value as FieldType)} className={`${inp} w-28`}>
+            <select value={newType} onChange={(e) => setNewType(e.target.value as FieldType)} aria-label="Тип поля" className={`${inpBase} w-32 shrink-0`}>
               <option value="TEXT">{t('customFields.typeText')}</option>
               <option value="NUMBER">{t('customFields.typeNumber')}</option>
               <option value="DATE">{t('customFields.typeDate')}</option>
             </select>
+            <select value={newGroupId} onChange={(e) => setNewGroupId(e.target.value)} aria-label={t('customFields.noGroup')} className={`${inpBase} min-w-0 flex-1`}>
+              <option value="">{t('customFields.noGroup')}</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
           </div>
-          <select value={newGroupId} onChange={(e) => setNewGroupId(e.target.value)} className={inp}>
-            <option value="">{t('customFields.noGroup')}</option>
-            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
           <input value={newHint} onChange={(e) => setNewHint(e.target.value)} placeholder={t('customFields.hintOptionalPlaceholder')} className={inp} />
           <button onClick={createField} className="self-start rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground">OK</button>
         </div>
@@ -200,4 +202,5 @@ export function CustomFieldsSection({
   )
 }
 
-const inp = 'h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30'
+const inpBase = 'h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30'
+const inp = `${inpBase} w-full`
