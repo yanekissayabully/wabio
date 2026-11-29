@@ -19,7 +19,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ messageI
   return new Response(media.res.body, {
     headers: {
       'Content-Type': media.mime,
-      'Cache-Control': 'private, max-age=300',
+      // Файл сообщения никогда не меняется — браузер хранит его у себя, и повторный просмотр чата не гоняет картинки
+      // и голосовые заново через сервер (раньше кеш жил 5 минут). private: только в браузере пользователя, не на CDN.
+      'Cache-Control': 'private, max-age=31536000, immutable',
       ...(media.filename ? { 'Content-Disposition': `inline; filename="${encodeURIComponent(media.filename)}"` } : {}),
     },
   })

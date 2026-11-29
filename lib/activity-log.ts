@@ -88,22 +88,33 @@ const SYSTEM_ACTOR: Actor = { companyId: null, actorUserId: null, actorPlatformU
 // работает и из вложенных вызовов, не только из тела роута) — поэтому не
 // нужно нигде руками прокидывать "кто сейчас действует": расширение само
 // узнаёт это на каждую запись.
+// Кто действует — нужно только для подписи в журнале, а ищется запросом в базу на КАЖДУЮ запись (одно действие
+// пользователя часто пишет 2–4 строки). Держим найденного автора минуту в памяти экземпляра функции.
+const actorCache = new Map<string, { actor: Actor; at: number }>()
 async function resolveActor(basePrisma: PrismaClient): Promise<Actor> {
   try {
     const { data: session } = await auth.getSession()
     const email = session?.user?.email
     if (!email) return SYSTEM_ACTOR
-
-    const user = await basePrisma.user.findUnique({ where: { email } })
-    if (user) return { companyId: user.companyId, actorUserId: user.id, actorPlatformUserId: null, actorName: user.name || user.email, actorEmail: user.email }
-
-    const platformUser = await basePrisma.platformUser.findUnique({ where: { email } })
-    if (platformUser) return { companyId: null, actorUserId: null, actorPlatformUserId: platformUser.id, actorName: platformUser.name || platformUser.email, actorEmail: platformUser.email }
-
-    return { ...SYSTEM_ACTOR, actorName: email, actorEmail: email }
+    const hit = actorCache.get(email)
+    if (hit && Date.now() - hit.at < 60_000) return hit.actor
+    const actor = await findActor(basePrisma, email)
+    if (actorCache.size > 1000) actorCache.clear()
+    actorCache.set(email, { actor, at: Date.now() })
+    return actor
   } catch {
     return SYSTEM_ACTOR
   }
+}
+
+async function findActor(basePrisma: PrismaClient, email: string): Promise<Actor> {
+  const user = await basePrisma.user.findUnique({ where: { email } })
+  if (user) return { companyId: user.companyId, actorUserId: user.id, actorPlatformUserId: null, actorName: user.name || user.email, actorEmail: user.email }
+
+  const platformUser = await basePrisma.platformUser.findUnique({ where: { email } })
+  if (platformUser) return { companyId: null, actorUserId: null, actorPlatformUserId: platformUser.id, actorName: platformUser.name || platformUser.email, actorEmail: platformUser.email }
+
+  return { ...SYSTEM_ACTOR, actorName: email, actorEmail: email }
 }
 
 export async function logActivity<T>({

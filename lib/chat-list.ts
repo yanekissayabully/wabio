@@ -37,9 +37,16 @@ async function lastMessages(ids: string[]) {
 }
 const fetchMessages = (ids: string[]) => db.message.findMany({ where: { id: { in: ids } }, include: { sender: senderSelect } })
 
+// Порядковый номер компании (для кодов чатов) почти не меняется, а считается двумя запросами на каждую загрузку строк
+// чатов — держим в памяти экземпляра функции на час.
+const seqCache = new Map<string, { seq: number; at: number }>()
 export async function companySeq(companyId: string) {
+  const hit = seqCache.get(companyId)
+  if (hit && Date.now() - hit.at < 3_600_000) return hit.seq
   const company = await db.company.findUnique({ where: { id: companyId }, select: { createdAt: true } })
-  return (await db.company.count({ where: { createdAt: { lt: company?.createdAt ?? new Date() } } })) + 1
+  const seq = (await db.company.count({ where: { createdAt: { lt: company?.createdAt ?? new Date() } } })) + 1
+  seqCache.set(companyId, { seq, at: Date.now() })
+  return seq
 }
 
 // Строки списка чатов для набора контактов (порядок сохраняется). selectedId — у этого чата сразу вся свежая история.
