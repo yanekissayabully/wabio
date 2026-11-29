@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { MessageCircle, UserPlus, ListTodo, AlarmClock, X } from 'lucide-react'
-import { SELF_ACTION_EVENT, markLiveUpdate } from '@/lib/notify-bus'
+import { SELF_ACTION_EVENT, markLiveUpdate, markChatsChanged } from '@/lib/notify-bus'
 import { useLocale } from '@/lib/i18n/context'
 
 type Toast = {
@@ -13,7 +12,14 @@ type Toast = {
   body: string
 }
 
-const POLL_MS = 5000
+// Частота опроса подстраивается под работу: пока идёт переписка — каждые 8 с, обычно — 15 с, если человек 5+ минут
+// не трогал мышь и клавиатуру — раз в минуту. Раньше было ровно 5 с из каждой открытой вкладки весь день — это и
+// выедало процессорное время функций на Vercel. Вернулся на вкладку или зашевелился после простоя — опрос сразу.
+const POLL_HOT_MS = 8_000
+const POLL_MS = 15_000
+const POLL_IDLE_MS = 60_000
+const HOT_FOR_MS = 2 * 60_000
+const IDLE_AFTER_MS = 5 * 60_000
 
 // Опрашивает /api/notifications/poll и показывает всплывающие уведомления
 // со звуком: новое сообщение от клиента, новая заявка назначена, новая
@@ -24,7 +30,6 @@ export function NotificationCenter() {
   const sinceRef = useRef<string>(new Date().toISOString())
   const audioCtxRef = useRef<AudioContext | null>(null)
   const { t } = useLocale()
-  const router = useRouter()
 
   function playChime(kind: Toast['kind']) {
     try {
@@ -67,32 +72,39 @@ export function NotificationCenter() {
     function bumpBaseline() {
       sinceRef.current = new Date().toISOString()
     }
-    // Перерисовка инбокса с сервера — не чаще раза в 10 с при новых сообщениях и раз в 30 с при прочих изменениях:
-    // при сотнях сообщений в час каждый опрос (5 с) вызывал полную перезагрузку данных — отсюда лаги.
-    let lastRefresh = 0
-    let pendingTimer: ReturnType<typeof setTimeout> | null = null
-    function scheduleRefresh(minGap: number) {
-      const wait = Math.max(0, lastRefresh + minGap - Date.now())
-      if (wait === 0) {
-        lastRefresh = Date.now()
-        router.refresh()
-        markLiveUpdate()
-        return
-      }
-      if (pendingTimer) return
-      pendingTimer = setTimeout(() => {
-        pendingTimer = null
-        if (cancelled) return
-        lastRefresh = Date.now()
-        router.refresh()
-        markLiveUpdate()
-      }, wait)
+    // Панели со своим fetch() (доска сделок, задачи) перезагружаются не чаще раза в 30 с: каждая такая перезагрузка —
+    // полный список с сервера. Строки чатов обновляются точечно (markChatsChanged) и сразу.
+    let lastLive = 0
+    let liveTimer: ReturnType<typeof setTimeout> | null = null
+    function scheduleLive() {
+      const wait = Math.max(0, lastLive + 30_000 - Date.now())
+      if (wait === 0) { lastLive = Date.now(); markLiveUpdate(); return }
+      if (liveTimer) return
+      liveTimer = setTimeout(() => { liveTimer = null; if (cancelled) return; lastLive = Date.now(); markLiveUpdate() }, wait)
     }
     window.addEventListener(SELF_ACTION_EVENT, bumpBaseline)
 
+    let lastActivity = Date.now()
+    let lastNews = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let inFlight = false
+    function nextDelay() {
+      const now = Date.now()
+      if (now - lastActivity > IDLE_AFTER_MS) return POLL_IDLE_MS
+      return now - lastNews < HOT_FOR_MS ? POLL_HOT_MS : POLL_MS
+    }
+    function schedule() {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(poll, nextDelay())
+    }
+
     async function poll() {
+      if (cancelled) return
       // Скрытая вкладка не опрашивает: незачем нагружать базу ради экрана, который никто не видит.
-      if (document.hidden) return
+      // Вернётся на вкладку — сработает visibilitychange.
+      if (document.hidden) { timer = null; return }
+      if (inFlight) return
+      inFlight = true
       try {
         const res = await fetch(`/api/notifications/poll?since=${encodeURIComponent(sinceRef.current)}`)
         if (res.ok && !cancelled) {
@@ -117,21 +129,43 @@ export function NotificationCenter() {
           // чатов, доску сделок и т.д.), без сброса локального состояния
           // открытых client-компонентов. Дёргаем только когда есть реальные
           // изменения — не на каждый тик, чтобы не мигать зря.
-          if (data.messages.length || data.assignedDeals.length || data.assignedTasks.length || data.slaAlerts.length) scheduleRefresh(10_000)
-          else if (data.hasOtherChanges) scheduleRefresh(30_000)
+          const changed: string[] = data.changedContactIds ?? []
+          if (changed.length) markChatsChanged(changed)
+          if (changed.length || data.messages.length || data.assignedDeals.length || data.assignedTasks.length || data.slaAlerts.length) {
+            lastNews = Date.now()
+            scheduleLive()
+          } else if (data.hasOtherChanges) scheduleLive()
           sinceRef.current = data.now
         }
       } catch {
         // сеть моргнула — попробуем на следующем тике
+      } finally {
+        inFlight = false
+        if (!cancelled && !document.hidden) schedule()
       }
     }
 
-    const interval = setInterval(poll, POLL_MS)
+    schedule()
     // Вернулись на вкладку — сразу подтягиваем накопившееся, не ждём следующего тика.
     const onVisible = () => { if (!document.hidden) poll() }
+    // Человек снова за компьютером после простоя — не ждём минутного тика.
+    const onActivity = () => {
+      const wasIdle = Date.now() - lastActivity > IDLE_AFTER_MS
+      lastActivity = Date.now()
+      if (wasIdle && !document.hidden) poll()
+    }
+    const activityEvents = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+    for (const e of activityEvents) window.addEventListener(e, onActivity, { passive: true })
     document.addEventListener('visibilitychange', onVisible)
-    return () => { cancelled = true; clearInterval(interval); if (pendingTimer) clearTimeout(pendingTimer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(SELF_ACTION_EVENT, bumpBaseline) }
-  }, [t, router])
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+      if (liveTimer) clearTimeout(liveTimer)
+      for (const e of activityEvents) window.removeEventListener(e, onActivity)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(SELF_ACTION_EVENT, bumpBaseline)
+    }
+  }, [t])
 
   if (toasts.length === 0) return null
 

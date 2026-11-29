@@ -13,10 +13,10 @@ const SLA_MINUTES = 12
 // из каждой открытой вкладки), а не чаще раза в минуту на компанию в пределах одного экземпляра функции.
 const HEAVY_EVERY_MS = 60_000
 const lastHeavy = new Map<string, number>()
-function heavyDue(companyId: string, now: number) {
-  const prev = lastHeavy.get(companyId) ?? 0
+function heavyDue(key: string, now: number) {
+  const prev = lastHeavy.get(key) ?? 0
   if (now - prev < HEAVY_EVERY_MS) return false
-  lastHeavy.set(companyId, now)
+  lastHeavy.set(key, now)
   return true
 }
 
@@ -54,7 +54,10 @@ export async function GET(req: NextRequest) {
   // зависит от результата другого — параллелим через Promise.all.
   const slaCutoff = new Date(now.getTime() - SLA_MINUTES * 60 * 1000)
   const heavy = heavyDue(dbUser.companyId, now.getTime())
-  const [messages, assignedDeals, assignedTasks, slaCandidates, , , otherChanges] = await Promise.all([
+  // SLA-проверка «клиент ждёт 12+ минут» тянет все открытые сделки сотрудника с последним сообщением — тоже раз в минуту
+  // (на сотрудника), а не на каждый опрос: точности в минуту для 12-минутного порога хватает с запасом.
+  const slaDue = heavyDue(`sla:${dbUser.id}`, now.getTime())
+  const [messages, assignedDeals, assignedTasks, slaCandidates, , , otherChanges, changedContacts, changedDeals] = await Promise.all([
     db.message.findMany({
       where: {
         companyId: dbUser.companyId,
@@ -86,16 +89,18 @@ export async function GET(req: NextRequest) {
     // Живой SLA-чек: сделки этого пользователя, где клиент последний раз писал
     // 12+ минут назад и менеджер ещё не ответил (chatStatus всё ещё IN_PROGRESS —
     // ответ сразу переводит его в WAITING_CLIENT, см. lib/chat-status.ts).
-    db.deal.findMany({
-      where: {
-        companyId: dbUser.companyId,
-        assigneeId: dbUser.id,
-        chatStatus: 'IN_PROGRESS',
-        slaReminderAt: null,
-        pipelineStage: { isWon: false, isLost: false },
-      },
-      include: { contact: { include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } } },
-    }),
+    slaDue
+      ? db.deal.findMany({
+          where: {
+            companyId: dbUser.companyId,
+            assigneeId: dbUser.id,
+            chatStatus: 'IN_PROGRESS',
+            slaReminderAt: null,
+            pipelineStage: { isWon: false, isLost: false },
+          },
+          include: { contact: { include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } } },
+        })
+      : Promise.resolve([]),
     // Автоматизации/цепочки с триггером "нет ответа N минут" — та же причина,
     // что и у SLA-чека выше (крону на Vercel Hobby нельзя доверить минутную
     // точность). Дедуп от повторного срабатывания — внутри самих движков.
@@ -111,7 +116,13 @@ export async function GET(req: NextRequest) {
     // router.refresh() и подтянет свежие данные без ручной перезагрузки.
     // Считаем только действия людей: записи от вебхуков и фоновых задач (actorUserId пустой) сопровождаются
     // новым сообщением, которое поймано выше, и не должны перезагружать страницу у всех открытых вкладок.
-    db.activityLog.count({ where: { companyId: dbUser.companyId, actorUserId: { not: null }, createdAt: { gt: since, lte: now } } }),
+    // Свои действия не считаем: их результат пользователь и так уже видит у себя на экране.
+    db.activityLog.count({ where: { companyId: dbUser.companyId, actorUserId: { not: null, notIn: [dbUser.id] }, createdAt: { gt: since, lte: now } } }),
+    // Какие именно чаты изменились с прошлого опроса — новое сообщение в любую сторону (lastMessageAt двигают и входящие,
+    // и ответы коллег) или правка открытой сделки (статус, ответственный, этап). Клиент дотягивает только эти строки
+    // (/api/chats/list?ids=…), а не пересобирает на сервере весь инбокс — раньше это и съедало процессорное время.
+    db.contact.findMany({ where: { companyId: dbUser.companyId, lastMessageAt: { gt: since, lte: now } }, select: { id: true }, take: 100 }),
+    db.deal.findMany({ where: { companyId: dbUser.companyId, updatedAt: { gt: since, lte: now } }, select: { contactId: true }, take: 100 }),
   ])
 
   const slaAlerts: { id: string; title: string; contactName: string }[] = []
@@ -158,5 +169,6 @@ export async function GET(req: NextRequest) {
     })),
     slaAlerts,
     hasOtherChanges: otherChanges > 0,
+    changedContactIds: [...new Set([...messages.map((m) => m.contact.id), ...changedContacts.map((c) => c.id), ...changedDeals.map((d) => d.contactId)])].slice(0, 100),
   })
 }

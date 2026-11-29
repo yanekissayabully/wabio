@@ -606,6 +606,7 @@ model Contact {
 
   @@unique([companyId, waId])
   @@index([companyId])
+  @@index([companyId, lastMessageAt])
 }
 
 // Сделка — карточка воронки продаж. Поля и этапы взяты из WABIO CRM2.xlsx.
@@ -666,6 +667,7 @@ model Deal {
   @@index([stageId])
   @@index([contactId])
   @@index([assigneeId])
+  @@index([companyId, updatedAt])
 }
 
 // Примечание к сделке (как в amoCRM) — внутренняя заметка команды, клиент её

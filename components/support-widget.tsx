@@ -6,8 +6,10 @@ import { useLocale } from '@/lib/i18n/context'
 
 type SupportMessage = { id: string; body: string; fromSupport: boolean; authorName: string; createdAt: string }
 
-const POLL_OPEN_MS = 4000
-const POLL_IDLE_MS = 20000
+// Открытый чат поддержки — раз в 6 с; свёрнутый (только счётчик непрочитанных) — раз в минуту, и не из скрытой вкладки:
+// раньше каждая вкладка кабинета весь день дёргала сервер каждые 20 с.
+const POLL_OPEN_MS = 6000
+const POLL_IDLE_MS = 60000
 
 // Виджет техподдержки Wabio — отдельный канал от "Диалогов" (переписка
 // клиента С ЕГО КЛИЕНТАМИ в WhatsApp). Здесь клиент пишет напрямую нашей
@@ -33,6 +35,7 @@ export function SupportWidget() {
   openRef.current = open
 
   async function fetchMessages(markRead: boolean) {
+    if (document.hidden) return
     try {
       const res = await fetch('/api/support')
       if (!res.ok) return
@@ -46,11 +49,11 @@ export function SupportWidget() {
   }
 
   useEffect(() => {
-    fetchMessages(false)
-    const interval = setInterval(() => fetchMessages(openRef.current), openRef.current ? POLL_OPEN_MS : POLL_IDLE_MS)
+    if (!open) fetchMessages(false)
+    const interval = setInterval(() => fetchMessages(openRef.current), open ? POLL_OPEN_MS : POLL_IDLE_MS)
     return () => clearInterval(interval)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [open])
 
   useEffect(() => {
     if (open) fetchMessages(true)

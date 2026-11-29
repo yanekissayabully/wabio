@@ -15,6 +15,7 @@ import { TemplateVariablesForm } from '@/components/template-variables-form'
 import { extractTemplateVariables, renderTemplateBody } from '@/lib/templates'
 import { MAX_UPLOAD_BYTES, compressImage } from '@/lib/client-image'
 import { phoneMatches } from '@/lib/phone'
+import { CHATS_CHANGED_EVENT } from '@/lib/notify-bus'
 import { AiAgentBar, AiDraftButton, AiSummaryBar, VoiceTranscript } from '@/components/ai-chat-tools'
 import { DocumentsModal } from '@/components/documents-modal'
 import { PaymentsModal } from '@/components/payments-modal'
@@ -135,12 +136,67 @@ export function InboxView({
   const [hasMoreChats, setHasMoreChats] = useState(companies[0]?.hasMore ?? false)
   const [loadingMore, setLoadingMore] = useState(false)
   const companyName = companies[0]?.name ?? ''
+  // Строки чатов, обновлённые точечно по сигналу опроса (CHATS_CHANGED_EVENT): новое сообщение, статус, ответственный.
+  // row: null — чат больше не виден этому сотруднику. at — когда получены: если позже пришли свежие данные страницы
+  // с сервера (router.refresh после действий пользователя), они главнее.
+  const [liveRows, setLiveRows] = useState<Record<string, { row: Contact | null; at: number }>>({})
+  const propsAtRef = useRef({ companies, at: Date.now() })
+  if (propsAtRef.current.companies !== companies) propsAtRef.current = { companies, at: Date.now() }
+  const propsAt = propsAtRef.current.at
   const allContactsRaw = useMemo(() => {
     const base = companies.flatMap((c) => c.contacts.map((contact) => ({ ...contact, companyName: c.name })))
     const seen = new Set(base.map((c) => c.id))
     // Свежие данные с сервера (первая порция) важнее ранее догруженных копий тех же чатов.
-    return [...base, ...Object.values(moreRows).filter((c) => !seen.has(c.id)).map((c) => ({ ...c, companyName }))]
-  }, [companies, moreRows, companyName])
+    const merged = [...base, ...Object.values(moreRows).filter((c) => !seen.has(c.id)).map((c) => ({ ...c, companyName }))]
+    const fresh = Object.entries(liveRows).filter(([, l]) => l.at > propsAt)
+    if (!fresh.length) return merged
+    const live = new Map(fresh)
+    const out = merged.flatMap((c) => {
+      const l = live.get(c.id)
+      if (!l) return [c]
+      live.delete(c.id)
+      return l.row ? [{ ...l.row, companyName }] : []
+    })
+    // Новые чаты, которых ещё не было в списке (первое сообщение от нового клиента).
+    for (const [, l] of live) if (l.row) out.push({ ...l.row, companyName })
+    return out
+  }, [companies, moreRows, companyName, liveRows, propsAt])
+  const allContactsRef = useRef(allContactsRaw)
+  allContactsRef.current = allContactsRaw
+  const selectedIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    async function onChatsChanged(e: Event) {
+      const ids = (e as CustomEvent<string[]>).detail
+      if (!ids?.length) return
+      const sel = selectedIdRef.current
+      const d = await fetch(`/api/chats/list?ids=${ids.map(encodeURIComponent).join(',')}${sel ? `&selected=${encodeURIComponent(sel)}` : ''}`)
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      if (!d || !Array.isArray(d.rows)) return
+      const rows = d.rows as Contact[]
+      const current = new Map(allContactsRef.current.map((c) => [c.id, c]))
+      const at = Date.now()
+      setLiveRows((prev) => {
+        const next = { ...prev }
+        const returned = new Set<string>()
+        for (const r of rows) {
+          returned.add(r.id)
+          const old = current.get(r.id)
+          let row = r
+          // Пришла строка без истории, а у нас этот чат уже открыт с перепиской — историю не теряем, добавляем новое.
+          if (!r.messagesLoaded && old?.messagesLoaded) {
+            const byId = new Map<string, Message>()
+            for (const m of [...old.messages, ...r.messages]) byId.set(m.id, m)
+            row = { ...r, messages: [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()), messagesLoaded: true, hasOlderMessages: old.hasOlderMessages }
+          }
+          next[r.id] = { row, at }
+        }
+        for (const id of ids) if (!returned.has(id) && current.has(id)) next[id] = { row: null, at }
+        return next
+      })
+    }
+    window.addEventListener(CHATS_CHANGED_EVENT, onChatsChanged)
+    return () => window.removeEventListener(CHATS_CHANGED_EVENT, onChatsChanged)
+  }, [])
 
   const loadingMoreRef = useRef(false)
   async function loadMoreChats() {
@@ -345,6 +401,7 @@ export function InboxView({
   }, [])
 
   const selected = visibleContacts.find((c) => c.id === selectedId) ?? visibleContacts[0]
+  selectedIdRef.current = selected?.id ?? null
 
   // История чата. Сервер присылает полную переписку (последние ~150 сообщений) только у чата из ?chat=...,
   // у остальных — последнее сообщение. Если показан чат без истории (например, десктоп открывает первый чат

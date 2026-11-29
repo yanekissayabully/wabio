@@ -26,6 +26,25 @@ export const WRITE_OPERATIONS = new Set([
 // их много, и в журнале они только мешают.
 const NOT_LOGGED_MODELS = new Set(['ActivityLog', 'Message', 'PushToken', 'CapiEvent', 'WebhookEvent', 'RateLimitHit', 'AiUsage', 'MiniAppJob', 'MiniAppVersion', 'AutomationRun', 'FlowRun', 'ConversationScore', 'ScoringInsight', 'KaspiShop', 'KaspiOrder', 'BroadcastRecipient'])
 
+// Технические поля, которые двигает сама переписка: каждое входящее/исходящее сообщение обновляет lastMessageAt контакта
+// и chatStatus сделки. Это не действия людей, а их запись в журнал (снимок «до», вставка строки с полными данными) на
+// каждое сообщение раздувала ActivityLog и тратила процессорное время вебхуков. Правка, где меняются только эти поля,
+// в журнал не пишется. Создание записи через upsert по-прежнему логируется (см. ниже).
+const TECHNICAL_FIELDS = new Set(['lastMessageAt', 'chatStatus', 'slaReminderAt', 'name', 'username'])
+const TECHNICAL_MODELS = new Set(['Contact', 'Deal'])
+
+function onlyTechnical(model: string, operation: string, args: any): boolean {
+  if (!TECHNICAL_MODELS.has(model)) return false
+  const data = operation === 'upsert' ? args?.update : operation === 'update' || operation === 'updateMany' ? args?.data : null
+  if (!data || typeof data !== 'object') return false
+  const keys = Object.keys(data)
+  if (!keys.length) return true
+  // name/username сами по себе — техническое обновление только вместе с lastMessageAt (профиль из мессенджера при новом
+  // сообщении); ручное переименование контакта менеджером логируется как обычно.
+  if (!keys.includes('lastMessageAt') && !keys.includes('chatStatus') && !keys.includes('slaReminderAt')) return false
+  return keys.every((k) => TECHNICAL_FIELDS.has(k))
+}
+
 // Поля вроде access-токенов WhatsApp или инвайт-токенов не должны осесть в
 // открытом виде в журнале действий, который смогут читать админы компаний.
 const SENSITIVE_KEY = /token|secret|password|pin/i
@@ -98,6 +117,33 @@ export async function logActivity<T>({
 }): Promise<T> {
   if (NOT_LOGGED_MODELS.has(model) || !WRITE_OPERATIONS.has(operation)) {
     return query(args)
+  }
+
+  if (onlyTechnical(model, operation, args)) {
+    const startedAt = Date.now()
+    const result = await query(args)
+    // upsert, который на самом деле создал запись (новый клиент написал впервые), — это событие, его логируем.
+    const createdAt = operation === 'upsert' ? (result as any)?.createdAt : null
+    if (!(createdAt instanceof Date) || createdAt.getTime() < startedAt - 5_000) return result
+    try {
+      const actor = await resolveActor(basePrisma)
+      await basePrisma.activityLog.create({
+        data: {
+          companyId: extractCompanyId(model, result),
+          actorUserId: actor.actorUserId,
+          actorPlatformUserId: actor.actorPlatformUserId,
+          actorName: actor.actorName,
+          actorEmail: actor.actorEmail,
+          model,
+          action: 'create',
+          recordId: (result as any)?.id ?? null,
+          after: toJson(result),
+        },
+      })
+    } catch (e) {
+      console.error('[activity-log] запись не удалась:', e)
+    }
+    return result
   }
 
   const modelKey = model.charAt(0).toLowerCase() + model.slice(1)

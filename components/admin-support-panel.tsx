@@ -6,8 +6,8 @@ import { Headset, Send } from 'lucide-react'
 type ThreadSummary = { companyId: string; companyName: string; lastMessageAt: string; lastMessagePreview: string; unread: boolean }
 type SupportMessage = { id: string; body: string; fromSupport: boolean; authorName: string; createdAt: string }
 
-const LIST_POLL_MS = 8000
-const THREAD_POLL_MS = 4000
+const LIST_POLL_MS = 20000
+const THREAD_POLL_MS = 6000
 
 // Инбокс техподдержки в /admin — список компаний, которые писали в
 // SupportWidget (components/support-widget.tsx), и переписка с выбранной.
@@ -24,6 +24,7 @@ export function AdminSupportPanel() {
   const scrollRef = useRef<HTMLDivElement>(null)
 
   async function fetchThreads() {
+    if (document.hidden) return
     try {
       const res = await fetch('/api/support/admin')
       if (res.ok) setThreads((await res.json()).threads)
@@ -33,6 +34,7 @@ export function AdminSupportPanel() {
   }
 
   async function fetchThreadMessages(companyId: string) {
+    if (document.hidden) return
     try {
       const res = await fetch(`/api/support/admin/${companyId}`)
       if (res.ok) {
