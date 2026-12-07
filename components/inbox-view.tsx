@@ -113,9 +113,19 @@ function statusLabels(t: (key: string) => string): Record<string, string> {
 
 function MediaBubble({ m, t }: { m: Message; t: (key: string) => string }) {
   const src = `/api/media/${m.id}`
-  if (m.type === 'image') return <img src={src} alt="" className="max-w-[240px] rounded-xl" />
-  if (m.type === 'video') return <video src={src} controls className="max-w-[240px] rounded-xl" />
-  if (m.type === 'audio') return <audio src={src} controls className="max-w-[240px]" />
+  // Файл не отдаётся (у Meta истёк срок хранения) — вместо пустой битой картинки понятная подпись.
+  const [failed, setFailed] = useState(false)
+  if (failed && (m.type === 'image' || m.type === 'video' || m.type === 'audio')) {
+    return (
+      <span className="flex max-w-[240px] items-center gap-2 rounded-xl bg-background/60 px-3 py-2 text-xs text-muted-foreground">
+        <FileText className="size-4 shrink-0" />
+        {t('inbox.mediaUnavailable')}
+      </span>
+    )
+  }
+  if (m.type === 'image') return <img src={src} alt="" onError={() => setFailed(true)} className="max-w-[240px] rounded-xl" />
+  if (m.type === 'video') return <video src={src} controls onError={() => setFailed(true)} className="max-w-[240px] rounded-xl" />
+  if (m.type === 'audio') return <audio src={src} controls onError={() => setFailed(true)} className="max-w-[240px]" />
   return (
     <a href={src} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-background/60 px-3 py-2 text-xs font-medium">
       <FileText className="size-4 shrink-0" />

@@ -15,7 +15,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ messageI
   if (!message || message.companyId !== dbUser.companyId) return new Response('not_found', { status: 404 })
 
   const media = await openMessageMedia(message)
-  if (!media.ok) return new Response(media.error, { status: media.status })
+  // Источник файл не отдал — обычно это старое вложение WhatsApp: Meta хранит файлы около 30 дней, своей копии у нас нет.
+  // Запоминаем отказ в браузере на сутки, чтобы каждое открытие чата не гоняло сервер и Meta за заведомо пропавшими файлами.
+  if (!media.ok) return new Response(media.error, { status: media.status, headers: media.status === 502 ? { 'Cache-Control': 'private, max-age=86400' } : {} })
   return new Response(media.res.body, {
     headers: {
       'Content-Type': media.mime,
