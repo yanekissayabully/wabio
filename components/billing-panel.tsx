@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type AddonInfo = { name: string; price: number; gated: boolean }
 export type BillingInfo = {
@@ -69,15 +70,35 @@ const TEXT = {
     total: 'Қазір барлығы',
     contact: 'Себетті өзгерту немесе төлеу үшін қолдау қызметіне жазыңыз (жоғарғы жолақтағы түйме).',
   },
+  en: {
+    title: 'Plan and billing',
+    legacy: 'Your company is on a legacy plan: no limits, with all features included.',
+    trial: (d: number) => `Trial: ${d} ${d === 1 ? 'day' : 'days'} left. All features are available with no limits.`,
+    paid: (d: number) => `Your plan is active for ${d} more ${d === 1 ? 'day' : 'days'}.`,
+    expired: 'Your trial has ended. Contact support to choose a plan. Everything will keep working for now.',
+    seats: 'Seats (users)',
+    contacts: 'Contacts',
+    openDeals: 'Open deals',
+    customFields: 'Custom fields',
+    of: 'of',
+    addons: 'Add-ons',
+    included: 'enabled',
+    notIncluded: 'not enabled',
+    base: 'Base plan',
+    perSeat: 'per user per month',
+    perMonth: '₸ per month',
+    total: 'Total due now',
+    contact: 'To change your cart or pay, contact support using the button in the header.',
+  },
 }
 
 export function BillingPanel() {
   const { locale } = useLocale()
-  const tx = TEXT[locale === 'kk' ? 'kk' : 'ru']
+  const tx = TEXT[locale]
   const info = useBilling()
   if (!info) return null
   const { billing: b, usage, limits, monthly, catalog } = info
-  const fmt = (n: number) => n.toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')
+  const fmt = (n: number) => n.toLocaleString(INTL_LOCALE[locale])
 
   const status =
     b.state === 'legacy' ? tx.legacy : b.state === 'trial' ? tx.trial(b.daysLeft ?? 0) : b.state === 'paid' ? tx.paid(b.daysLeft ?? 0) : tx.expired
@@ -148,7 +169,7 @@ export function AddonGate({ addon, children }: { addon: string; children: ReactN
       <div className="rounded-[28px] border border-border bg-card p-6 text-sm">
         <p className="font-semibold">{name}</p>
         <p className="mt-2 text-muted-foreground">
-          {locale === 'kk' ? 'Бұл опция тарифіңізге қосылмаған. Қосу үшін қолдау қызметіне жазыңыз.' : 'Эта опция не подключена к вашему тарифу. Напишите в поддержку, чтобы добавить её.'}
+          {{ kk: 'Бұл опция тарифіңізге қосылмаған. Қосу үшін қолдау қызметіне жазыңыз.', ru: 'Эта опция не подключена к вашему тарифу. Напишите в поддержку, чтобы добавить её.', en: 'This add-on is not included in your plan. Message support to add it.' }[locale]}
         </p>
       </div>
     )

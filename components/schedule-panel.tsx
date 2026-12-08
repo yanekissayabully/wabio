@@ -5,6 +5,7 @@ import { useLocale } from '@/lib/i18n/context'
 
 const DAYS_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
 const DAYS_KK = ['Жс', 'Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб']
+const DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 type Slot = { userId: string; dayOfWeek: number; startMinute: number; endMinute: number }
 type Member = { id: string; name: string | null; email: string }
@@ -28,7 +29,7 @@ function emptyWeek() {
 // внутри одной карточки). Используется методом распределения "по графику".
 export function SchedulePanel({ members }: { members: Member[] }) {
   const { t, locale } = useLocale()
-  const DAYS = locale === 'kk' ? DAYS_KK : DAYS_RU
+  const DAYS = { ru: DAYS_RU, kk: DAYS_KK, en: DAYS_EN }[locale]
   const [selectedId, setSelectedId] = useState(members[0]?.id ?? '')
   const [allSlots, setAllSlots] = useState<Slot[]>([])
   const [days, setDays] = useState<Record<number, { on: boolean; start: string; end: string }>>(emptyWeek())

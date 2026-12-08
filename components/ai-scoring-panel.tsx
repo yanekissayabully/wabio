@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Sparkles, Loader2, Wand2 } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Insight = {
   createdAt: string
@@ -60,6 +61,28 @@ const TEXT = {
     failed: 'Болмады, қайталап көріңіз',
     criteria: { greeting: 'Сәлемдесу', speed: 'Жылдамдық', need: 'Қажеттілік', price: 'Баға', nextStep: 'Келесі қадам', politeness: 'Сыпайылық' } as Record<string, string>,
   },
+  en: {
+    title: 'AI conversation scores',
+    subtitle: 'Every night, AI scores managers’ conversations from the previous day using six criteria. Run it anytime with the button, including for today.',
+    days: (d: number) => `${d} ${d === 1 ? 'day' : 'days'}`,
+    empty: 'No scores yet. Select “Get AI analysis” to score today’s conversations now (AI must be enabled).',
+    manager: 'Manager',
+    dialogs: 'Conversations',
+    avg: 'Average',
+    worst: 'Low-scoring conversations',
+    analyze: 'Get AI analysis',
+    analyzing: 'AI is scoring recent conversations and preparing insights — up to 2 minutes…',
+    nothing: 'Nothing to analyze yet: managers didn’t reply to customers during this period.',
+    scoredNow: (n: number) => (n ? `New conversations scored: ${n}. ` : ''),
+    insightTitle: 'AI insights',
+    insightAt: (d: string, days: number) => `${d} · last ${days} ${days === 1 ? 'day' : 'days'}`,
+    strengths: 'What’s working',
+    problems: 'What’s hurting sales',
+    perManager: 'What each manager can improve',
+    actions: 'What to do this week',
+    failed: 'Something went wrong. Try again',
+    criteria: { greeting: 'Greeting', speed: 'Speed', need: 'Needs', price: 'Price', nextStep: 'Next step', politeness: 'Courtesy' } as Record<string, string>,
+  },
 }
 
 const tone = (v: number) => (v >= 8 ? 'text-emerald-700' : v >= 6 ? 'text-amber-700' : 'text-red-600')
@@ -80,7 +103,7 @@ function List({ title, items, dot }: { title: string; items: string[]; dot: stri
 
 export function AiScoringPanel() {
   const { locale } = useLocale()
-  const tx = TEXT[locale === 'kk' ? 'kk' : 'ru']
+  const tx = TEXT[locale]
   const [days, setDays] = useState(7)
   const [report, setReport] = useState<Report | null>(null)
   const [busy, setBusy] = useState(false)
@@ -127,7 +150,7 @@ export function AiScoringPanel() {
         <div className="mt-5 rounded-2xl border border-primary/20 bg-primary/5 p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="font-semibold">{tx.insightTitle}</p>
-            <p className="text-xs text-muted-foreground">{tx.insightAt(new Date(insight.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), insight.days)}</p>
+            <p className="text-xs text-muted-foreground">{tx.insightAt(new Date(insight.createdAt).toLocaleString(INTL_LOCALE[locale], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), insight.days)}</p>
           </div>
           <p className="mt-2 text-sm">{insight.report.summary}</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">

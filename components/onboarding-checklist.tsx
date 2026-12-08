@@ -37,6 +37,21 @@ const TEXT = {
       app: ['Қосымша орнатыңыз', 'Мысалы, онлайн-жазылу: клиенттер сілтеме арқылы өздері жазылады'],
     } as Record<string, [string, string]>,
   },
+  en: {
+    title: 'Set up Wabio',
+    progress: (d: number, t: number) => `${d} of ${t} done`,
+    hide: 'Hide',
+    steps: {
+      channel: ['Connect a channel', 'Connect WhatsApp, Instagram, or Telegram to receive customer messages here'],
+      team: ['Invite your team', 'Managers will get their own chats and notifications'],
+      knowledge: ['Tell AI about your company', 'AI uses your services, prices, address, and hours to write replies'],
+      agent: ['Enable the AI sales agent', 'It will reply to customers at night and on weekends, and pass hot leads to you'],
+      automation: ['Set up your first automation', 'For example: contract signed → move deal to “Payment”'],
+      requisites: ['Add your company details', 'Use them to create invoices, contracts, and proposals right from a chat'],
+      document: ['Send your first document', 'In a customer chat, select “Document”'],
+      app: ['Add an app', 'For example, online booking lets customers book themselves using a link'],
+    } as Record<string, [string, string]>,
+  },
 }
 
 const HIDE_KEY = 'wabio.onboarding.hidden'
@@ -44,7 +59,7 @@ const HIDE_KEY = 'wabio.onboarding.hidden'
 // Чек-лист запуска наверху «Сегодня» (владелец и админ): исчезает сам, когда всё сделано, или по «Скрыть».
 export function OnboardingChecklist() {
   const { locale } = useLocale()
-  const tx = TEXT[locale === 'kk' ? 'kk' : 'ru']
+  const tx = TEXT[locale]
   const [steps, setSteps] = useState<Step[] | null>(null)
   const [hidden, setHidden] = useState(true)
 

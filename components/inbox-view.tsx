@@ -9,6 +9,7 @@ import { ContactEditor } from '@/components/contact-editor'
 import { TagT } from '@/components/tag-picker'
 import { blobToMp3, extFromMime } from '@/lib/voice-encode'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 import type { Locale } from '@/lib/i18n/translations'
 import { QuickRepliesPicker, type QuickReplyPick, type TemplateT } from '@/components/quick-replies-picker'
 import { TemplateVariablesForm } from '@/components/template-variables-form'
@@ -94,7 +95,7 @@ function contactLabel(c: { name: string | null; waId: string; channel: string; u
 function formatListTime(iso: string, locale: Locale) {
   const d = new Date(iso)
   const now = new Date()
-  const intlLocale = locale === 'kk' ? 'kk-KZ' : 'ru-RU'
+  const intlLocale = INTL_LOCALE[locale]
   if (d.toDateString() === now.toDateString()) {
     return d.toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' })
   }
@@ -895,14 +896,14 @@ export function InboxView({
               className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-muted"
             >
               <FileSignature className="size-3.5" />
-              Документ
+              {t('inbox.document')}
             </button>
             <button
               onClick={() => setPayOpen(true)}
               className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-muted"
             >
               <Wallet className="size-3.5" />
-              Оплата
+              {t('inbox.payment')}
             </button>
             {selected.channel === 'WHATSAPP' && (
               <button
@@ -910,7 +911,7 @@ export function InboxView({
                 className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-muted"
               >
                 <Package className="size-3.5" />
-                Товары
+                {t('inbox.products')}
               </button>
             )}
           </div>
@@ -950,14 +951,14 @@ export function InboxView({
                     className="flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium transition hover:bg-muted"
                   >
                     <FileSignature className="size-4 text-muted-foreground" />
-                    Документ
+                    {t('inbox.document')}
                   </button>
                   <button
                     onClick={() => { setPayOpen(true); setMoreMenuOpen(false) }}
                     className="flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium transition hover:bg-muted"
                   >
                     <Wallet className="size-4 text-muted-foreground" />
-                    Оплата
+                    {t('inbox.payment')}
                   </button>
                   {selected.channel === 'WHATSAPP' && (
                     <button
@@ -965,7 +966,7 @@ export function InboxView({
                       className="flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium transition hover:bg-muted"
                     >
                       <Package className="size-4 text-muted-foreground" />
-                      Товары
+                      {t('inbox.products')}
                     </button>
                   )}
                 </div>
@@ -998,7 +999,7 @@ export function InboxView({
                   <StickyNote className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
                   <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap break-words text-amber-900">{n.text}</p>
-                    <p className="mt-1 text-[10px] text-amber-700/70">{n.author?.name || n.author?.email || t('inbox.someone')} · {new Date(n.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')} · {t('inbox.teamOnly')}</p>
+                    <p className="mt-1 text-[10px] text-amber-700/70">{n.author?.name || n.author?.email || t('inbox.someone')} · {new Date(n.createdAt).toLocaleString(INTL_LOCALE[locale])} · {t('inbox.teamOnly')}</p>
                   </div>
                   <button onClick={() => removeNote(n.id)} className="block shrink-0 rounded-full p-1 text-amber-700/60 transition hover:bg-amber-100 md:hidden md:group-hover:block">
                     <X className="size-3.5" />
@@ -1026,7 +1027,7 @@ export function InboxView({
                   {MEDIA_TYPES.has(m.type) && <MediaBubble m={m} t={t} />}
                   {m.type === 'audio' && !m.id.startsWith('tmp') && <VoiceTranscript messageId={m.id} transcript={m.transcript} />}
                   {m.body && <p className={`whitespace-pre-wrap break-words ${MEDIA_TYPES.has(m.type) ? 'mt-1.5' : ''}`}>{m.body}</p>}
-                  <p className="mt-1 text-[10px] text-muted-foreground">{new Date(m.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}{m.status ? ` · ${m.status}` : ''}</p>
+                  <p className="mt-1 text-[10px] text-muted-foreground">{new Date(m.createdAt).toLocaleString(INTL_LOCALE[locale])}{m.status ? ` · ${m.status}` : ''}</p>
                   {m.status === 'failed' && m.error && <p className="mt-1 break-words text-[11px] font-medium text-red-600">⚠ {m.error}</p>}
                 </div>
                 {m.direction === 'INBOUND' && (

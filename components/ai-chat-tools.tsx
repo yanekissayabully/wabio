@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Sparkles, X, Loader2, FileAudio, Bot } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 // AI в чате: сводка переписки, черновик ответа и расшифровка голосовых (запросы — /api/ai/*, логика — lib/ai.ts).
 const TEXT = {
@@ -24,6 +25,15 @@ const TEXT = {
     transcribing: 'Мәтінге айналдырып жатыр…',
     failed: 'Болмады, қайталап көріңіз',
   },
+  en: {
+    summary: 'AI summary',
+    summaryTitle: 'Conversation summary',
+    refresh: 'Refresh',
+    draft: 'Suggest a reply',
+    transcribe: 'Transcribe',
+    transcribing: 'Transcribing…',
+    failed: 'Something went wrong. Try again',
+  },
 }
 
 // Готов ли AI у компании (включён и есть ключ). Спрашиваем сервер один раз на загрузку страницы — общий промис
@@ -44,7 +54,7 @@ function useAiReady() {
 
 function useText() {
   const { locale } = useLocale()
-  return TEXT[locale === 'kk' ? 'kk' : 'ru']
+  return TEXT[locale]
 }
 
 async function post(url: string, body: unknown): Promise<{ ok: true; data: Record<string, string> } | { ok: false; message: string }> {
@@ -162,7 +172,7 @@ export function VoiceTranscript({ messageId, transcript }: { messageId: string; 
 // Полоса над перепиской, когда включён AI-продавец: отвечает ли он в этом чате, и кнопка забрать чат себе / вернуть AI.
 export function AiAgentBar({ contactId }: { contactId: string }) {
   const { locale } = useLocale()
-  const kk = locale === 'kk'
+  const L = <T,>(v: { ru: T; kk: T; en: T }) => v[locale]
   const [st, setSt] = useState<{ agentEnabled: boolean; paused: boolean; pausedUntil: string | null } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -179,15 +189,15 @@ export function AiAgentBar({ contactId }: { contactId: string }) {
   }
 
   if (!st?.agentEnabled) return null
-  const until = st.pausedUntil ? new Date(st.pausedUntil).toLocaleString(kk ? 'kk-KZ' : 'ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
+  const until = st.pausedUntil ? new Date(st.pausedUntil).toLocaleString(INTL_LOCALE[locale], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
   return (
     <div className={`mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs ${st.paused ? 'bg-muted text-muted-foreground' : 'bg-emerald-50 text-emerald-800'}`}>
       <Bot className="size-3.5" />
       {st.paused
-        ? until ? (kk ? `AI-сатушы ${until} дейін үнсіз` : `AI-продавец молчит до ${until}`) : kk ? 'AI-сатушы бұл чатта өшірулі' : 'AI-продавец выключен в этом чате'
-        : kk ? 'Бұл чатқа AI-сатушы жауап береді' : 'В этом чате отвечает AI-продавец'}
+        ? until ? L({ kk: `AI-сатушы ${until} дейін үнсіз`, ru: `AI-продавец молчит до ${until}`, en: `AI seller paused until ${until}` }) : L({ kk: 'AI-сатушы бұл чатта өшірулі', ru: 'AI-продавец выключен в этом чате', en: 'AI seller is off in this chat' })
+        : L({ kk: 'Бұл чатқа AI-сатушы жауап береді', ru: 'В этом чате отвечает AI-продавец', en: 'The AI seller is replying in this chat' })}
       <button onClick={() => toggle(!st.paused)} disabled={busy} className="font-semibold underline disabled:opacity-50">
-        {st.paused ? (kk ? 'AI қосу' : 'Вернуть AI') : kk ? 'Чатты өзіме алу' : 'Забрать чат себе'}
+        {st.paused ? L({ kk: 'AI қосу', ru: 'Вернуть AI', en: 'Hand back to AI' }) : L({ kk: 'Чатты өзіме алу', ru: 'Забрать чат себе', en: 'Take over this chat' })}
       </button>
     </div>
   )

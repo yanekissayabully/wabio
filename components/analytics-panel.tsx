@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3, MessagesSquare, UserPlus, Clock, Target, Wallet } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Kpi = {
   activeContacts: number; newContacts: number; avgResponseMinutes: number | null
@@ -24,9 +25,9 @@ function formatNumber(n: number) {
   if (n >= 1000) return `${(n / 1000).toFixed(1).replace('.0', '')}K`
   return String(n)
 }
-function formatMoney(n: number, locale: 'ru' | 'kk') {
-  const million = locale === 'kk' ? 'млн ₸' : 'М ₸'
-  const thousand = locale === 'kk' ? 'мың ₸' : 'К ₸'
+function formatMoney(n: number, locale: 'ru' | 'kk' | 'en') {
+  const million = { kk: 'млн ₸', ru: 'М ₸', en: 'M ₸' }[locale]
+  const thousand = { kk: 'мың ₸', ru: 'К ₸', en: 'K ₸' }[locale]
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace('.0', '')}${million}`
   if (n >= 1000) return `${Math.round(n / 1000)}${thousand}`
   return `${n} ₸`
@@ -94,7 +95,7 @@ function VolumeChart({ data }: { data: VolumePoint[] }) {
       </svg>
       {hovered && (
         <div className="pointer-events-none absolute top-0 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] shadow-md" style={{ left: `${(x(hoverIdx!) / width) * 100}%`, transform: 'translateX(-50%)' }}>
-          <p className="font-semibold text-foreground">{new Date(hovered.date).toLocaleDateString(locale === 'kk' ? 'kk-KZ' : 'ru-RU', { day: 'numeric', month: 'short' })}</p>
+          <p className="font-semibold text-foreground">{new Date(hovered.date).toLocaleDateString(INTL_LOCALE[locale], { day: 'numeric', month: 'short' })}</p>
           <p style={{ color: COLOR_INBOUND }}>{t('analytics.clients')}: {hovered.inbound}</p>
           <p style={{ color: COLOR_OUTBOUND }}>{t('analytics.us')}: {hovered.outbound}</p>
         </div>

@@ -8,6 +8,7 @@ import { CreateDealModal } from '@/components/create-deal-modal'
 import { PipelineSettings } from '@/components/pipeline-settings'
 import { TagT } from '@/components/tag-picker'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 import { LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
 import { phoneLabel, phoneMatches } from '@/lib/phone'
 
@@ -733,7 +734,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                       {deal.assignee ? <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">{deal.assignee.name || deal.assignee.email.split('@')[0]}</span> : <span className="text-xs text-muted-foreground">—</span>}
                     </td>
                     <td className="p-3 tabular-nums">{deal.budget != null ? money(deal.budget, locale) : '—'}</td>
-                    <td className="p-3 text-xs text-muted-foreground">{new Date(deal.updatedAt).toLocaleDateString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</td>
+                    <td className="p-3 text-xs text-muted-foreground">{new Date(deal.updatedAt).toLocaleDateString(INTL_LOCALE[locale])}</td>
                   </tr>
                 )
               })}

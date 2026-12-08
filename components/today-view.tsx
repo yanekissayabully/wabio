@@ -45,21 +45,39 @@ const TEXT = {
     more: (n: number) => `тағы ${n}`,
     ago: (s: string) => s,
   },
+  en: {
+    title: 'Who to message today',
+    subtitle: 'Based on conversations and deals: who’s waiting for a reply, who needs a follow-up, and what’s stalled.',
+    refresh: 'Refresh',
+    waiting: 'Waiting for a reply',
+    waitingHint: 'Customer sent the last message',
+    followUp: 'Follow up',
+    followUpHint: 'We messaged the customer, but they haven’t replied in 2+ days',
+    tasks: 'Tasks due today',
+    tasksHint: 'Due today or overdue',
+    stuck: 'Stalled deals',
+    stuckHint: 'No stage changes in 7+ days',
+    payments: 'Confirm payment',
+    paymentsHint: 'Customer sent a Kaspi receipt — check “Payment”',
+    empty: 'All done — no one’s waiting',
+    more: (n: number) => `and ${n} more`,
+    ago: (s: string) => s,
+  },
 }
 
 // «5 мин», «3 ч», «2 дн» — сколько прошло с момента since.
 function elapsed(iso: string, locale: string) {
   const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))
-  const kk = locale === 'kk'
-  if (min < 60) return `${min} ${kk ? 'мин' : 'мин'}`
+  const u = locale === 'kk' ? ['мин', 'сағ', 'күн'] : locale === 'en' ? ['min', 'h', 'd'] : ['мин', 'ч', 'дн']
+  if (min < 60) return `${min} ${u[0]}`
   const h = Math.round(min / 60)
-  if (h < 48) return `${h} ${kk ? 'сағ' : 'ч'}`
-  return `${Math.round(h / 24)} ${kk ? 'күн' : 'дн'}`
+  if (h < 48) return `${h} ${u[1]}`
+  return `${Math.round(h / 24)} ${u[2]}`
 }
 
 export function TodayView({ onOpenChat }: { onOpenChat: (contactId: string) => void }) {
   const { locale } = useLocale()
-  const tx = TEXT[locale === 'kk' ? 'kk' : 'ru']
+  const tx = TEXT[locale]
   const [data, setData] = useState<Data | null>(null)
   const [loading, setLoading] = useState(false)
 

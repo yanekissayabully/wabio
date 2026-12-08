@@ -61,11 +61,33 @@ const TEXT = {
     failed: 'Болмады, қайталап көріңіз',
     types: { TEXT: 'мәтін', NUMBER: 'сан', DATE: 'күн', SELECT: 'тізім' } as Record<string, string>,
   },
+  en: {
+    title: 'AI will set up your CRM for your business',
+    subtitle: 'Describe what you do and how you sell in your own words. AI will suggest a pipeline, deal fields, tags, and quick replies for you to review and apply.',
+    placeholder: 'For example: We make custom furniture in Almaty. Leads come from Instagram and WhatsApp. Then we visit to take measurements, price the project, sign a contract, and collect a 50% deposit. Production takes 3–4 weeks, followed by delivery and assembly.',
+    build: 'Build',
+    building: 'AI is thinking… this may take a minute',
+    stages: 'Pipeline stages',
+    fields: 'Deal fields',
+    tags: 'Tags',
+    replies: 'Quick replies',
+    where: 'Where to add the stages',
+    newPipeline: 'New pipeline',
+    replaceIn: (n: string) => `Replace stages in “${n}”`,
+    hasDeals: (c: number) => `has deals (${c}) — can’t replace`,
+    fieldsNote: 'Fields, tags, and quick replies will only be added if they don’t already exist.',
+    apply: 'Apply selected',
+    applying: 'Applying…',
+    done: (r: Report) => `Done: ${r.stagesMode === 'created' ? `created pipeline “${r.pipelineName}” (${r.stages} stages)` : r.stagesMode === 'replaced' ? `replaced stages in pipeline “${r.pipelineName}” (${r.stages})` : 'stages unchanged'}, ${r.dealFields} fields, ${r.tags} tags, ${r.quickReplies} quick replies. Find pipelines under “Deals”.`,
+    again: 'Build again',
+    failed: 'Something went wrong. Try again',
+    types: { TEXT: 'text', NUMBER: 'number', DATE: 'date', SELECT: 'list' } as Record<string, string>,
+  },
 }
 
 export function AiSetupWizard({ dealCount }: { dealCount: number }) {
   const { locale } = useLocale()
-  const tx = TEXT[locale === 'kk' ? 'kk' : 'ru']
+  const tx = TEXT[locale]
   const [description, setDescription] = useState('')
   const [plan, setPlan] = useState<Plan | null>(null)
   const [parts, setParts] = useState<Parts>({ stages: true, dealFields: true, tags: true, quickReplies: true })

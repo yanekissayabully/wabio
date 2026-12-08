@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { StickyNote, Trash2 } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Note = { id: string; text: string; createdAt: string; author: { id: string; name: string | null; email: string } | null }
 
@@ -47,7 +48,7 @@ export function DealNotesPanel({ dealId }: { dealId: string }) {
             <StickyNote className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-wrap text-amber-900">{n.text}</p>
-              <p className="mt-1 text-[10px] text-amber-700/70">{n.author?.name || n.author?.email || t('inbox.someone')} · {new Date(n.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</p>
+              <p className="mt-1 text-[10px] text-amber-700/70">{n.author?.name || n.author?.email || t('inbox.someone')} · {new Date(n.createdAt).toLocaleString(INTL_LOCALE[locale])}</p>
             </div>
             <button onClick={() => remove(n.id)} className="block shrink-0 rounded-full p-1 text-amber-700/60 transition hover:bg-amber-100 md:hidden md:group-hover:block">
               <Trash2 className="size-3.5" />

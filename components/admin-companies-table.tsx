@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 import { ADDONS, type AddonKey } from '@/lib/billing-catalog'
 
 type Company = {
@@ -108,7 +109,7 @@ export function AdminCompaniesTable({ companies: initial }: { companies: Company
               <td className="p-4 tabular-nums">{c._count.users}</td>
               <td className="p-4 tabular-nums">{c._count.whatsappAccounts}</td>
               <td className="p-4 tabular-nums">{c._count.deals}</td>
-              <td className="p-4 text-xs text-muted-foreground">{new Date(c.createdAt).toLocaleDateString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</td>
+              <td className="p-4 text-xs text-muted-foreground">{new Date(c.createdAt).toLocaleDateString(INTL_LOCALE[locale])}</td>
             </tr>
           ))}
         </tbody>

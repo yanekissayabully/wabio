@@ -24,8 +24,6 @@ export function LangSwitch({ locale }: { locale: SiteLocale }) {
   const href = (code: SiteLocale) => (code === 'ru' ? bare : `/${code}${bare === '/' ? '' : bare}`)
 
   function sync(next: SiteLocale) {
-    // Интерфейс CRM есть только на русском и казахском — английский сайт не меняет язык приложения.
-    if (next === 'en') return
     try { localStorage.setItem(STORAGE_KEY, next) } catch {}
   }
 

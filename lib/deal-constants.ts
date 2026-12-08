@@ -32,7 +32,7 @@ export function deliveryMethods(t: (key: string) => string) {
   ]
 }
 
-export function money(n: number | null, locale: 'ru' | 'kk' = 'ru') {
+export function money(n: number | null, locale: 'ru' | 'kk' | 'en' = 'ru') {
   if (n == null) return null
-  return new Intl.NumberFormat(locale === 'kk' ? 'kk-KZ' : 'ru-RU').format(n) + ' ₸'
+  return new Intl.NumberFormat({ ru: 'ru-RU', kk: 'kk-KZ', en: 'en-US' }[locale]).format(n) + ' ₸'
 }

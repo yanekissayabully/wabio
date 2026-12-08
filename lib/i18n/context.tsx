@@ -23,7 +23,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
-      if (saved === 'ru' || saved === 'kk') setLocaleState(saved)
+      if (saved === 'ru' || saved === 'kk' || saved === 'en') setLocaleState(saved)
     } catch {
       // localStorage недоступен (приватный режим и т.п.) — остаёмся на ru
     }

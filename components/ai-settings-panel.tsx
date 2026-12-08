@@ -57,11 +57,33 @@ const TEXT = {
     checking: 'Тексерілуде…',
     remove: 'Кілтті ажырату',
   },
+  en: {
+    title: 'AI assistant',
+    subtitle: 'Reply drafts, conversation summaries, and voice message transcription. AI never messages customers on its own — it only makes suggestions.',
+    notConfigured: 'AI isn’t set up on the server yet. Contact support.',
+    enabled: 'AI enabled',
+    tone: 'Reply tone',
+    tones: { business: 'Professional — polite and to the point', friendly: 'Friendly — warm and casual', brief: 'Brief — just the essentials' } as Record<string, string>,
+    knowledge: 'What AI should know about your company',
+    knowledgeHint: 'Only details not in your CRM: warranty, timelines, delivery, payment, address, business hours. Up to 4,000 characters.',
+    placeholder: 'For example: Free delivery in Almaty on orders over 30,000 ₸; Kazpost delivery across Kazakhstan takes 3–5 days. Pay with Kaspi or cash. 12-month warranty.',
+    save: 'Save',
+    saved: 'Saved',
+    usage: (cost: string, limit: string, n: number) => `This month: $${cost} of $${limit} · requests: ${n}. Limit resets on the 1st.`,
+    ownUsage: (cost: string, n: number) => `Using your OpenAI key: estimated spend this month $${cost} · requests: ${n}. Our limit doesn’t apply.`,
+    ownKey: 'Your OpenAI key',
+    ownKeyHint: 'Connect a key from your platform.openai.com account. AI will run at your expense, with no monthly limit from us. Your key is encrypted and never shown to anyone.',
+    ownKeyActive: (last4: string) => `Key connected …${last4}`,
+    keyPlaceholder: 'sk-…',
+    connect: 'Connect',
+    checking: 'Checking…',
+    remove: 'Disconnect key',
+  },
 }
 
 export function AiSettingsPanel() {
   const { locale } = useLocale()
-  const tx = TEXT[locale === 'kk' ? 'kk' : 'ru']
+  const tx = TEXT[locale]
   const [data, setData] = useState<Data | null>(null)
   const [enabled, setEnabled] = useState(true)
   const [tone, setTone] = useState('business')

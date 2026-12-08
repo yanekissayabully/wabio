@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Bot, Plus, Trash2, ChevronDown, ChevronUp, History, CheckCircle2, XCircle } from 'lucide-react'
 import { TriggerFields, triggerLabels, initTriggerState, triggerStateToConfig, type TriggerType, type PipelineOpt, BASE_TRIGGERS, RULE_ONLY_TRIGGERS } from '@/components/trigger-fields'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type ActionType = 'SEND_TEXT' | 'SEND_TEMPLATE' | 'ADD_TAG' | 'REMOVE_TAG' | 'ASSIGN' | 'CREATE_TASK' | 'MOVE_STAGE' | 'NOTIFY' | 'WEBHOOK'
 
@@ -348,7 +349,7 @@ function RunsLog({ automationId }: { automationId: string }) {
               {r.ok ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" /> : <XCircle className="mt-0.5 size-3.5 shrink-0 text-red-600" />}
               <span className="min-w-0 flex-1">
                 {r.contactId ? <a href={`/inbox?chat=${r.contactId}`} className="font-semibold text-primary">{r.contact}</a> : <span className="font-semibold">{r.contact}</span>}
-                <span className="text-muted-foreground"> · {new Date(r.at).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</span>
+                <span className="text-muted-foreground"> · {new Date(r.at).toLocaleString(INTL_LOCALE[locale])}</span>
                 {r.detail && <span className="block break-words text-red-600">{r.detail}</span>}
               </span>
             </li>

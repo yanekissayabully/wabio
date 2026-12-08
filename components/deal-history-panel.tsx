@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { money } from '@/lib/deal-constants'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Stage = { id: string; name: string }
 type Member = { id: string; email: string; name: string | null }
@@ -72,7 +73,7 @@ export function DealHistoryPanel({ dealId, stages, members }: { dealId: string; 
           <div key={e.id} className="rounded-xl border border-border px-3 py-2 text-xs">
             <div className="flex items-center justify-between gap-2 text-muted-foreground">
               <span className="font-medium text-foreground">{e.actorName}</span>
-              <span>{new Date(e.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</span>
+              <span>{new Date(e.createdAt).toLocaleString(INTL_LOCALE[locale])}</span>
             </div>
             <div className="mt-1 flex flex-col gap-0.5">
               {changes.map((c, i) => (

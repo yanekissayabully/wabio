@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, History } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Entry = {
   id: string
@@ -98,8 +99,20 @@ const ACTION_LABELS: Record<string, { ru: string; kk: string }> = {
   deleteMany: { ru: 'удалил(а) несколько', kk: 'бірнешеуін жойды' },
 }
 
-function modelLabel(model: string, locale: 'ru' | 'kk') { return MODEL_LABELS[model]?.[locale] ?? model }
-function actionLabel(action: string, locale: 'ru' | 'kk') { return ACTION_LABELS[action]?.[locale] ?? action }
+// Английские подписи: имя модели словами (DealCustomField → «Deal custom field»), кроме случаев, где так непонятно.
+const EN_MODEL: Record<string, string> = {
+  User: 'Team member', Snippet: 'Quick reply', Flow: 'Bot flow', MiniApp: 'App', MiniAppRecord: 'App record', MiniAppJob: 'AI app build',
+  MiniAppVersion: 'App version', AiSettings: 'AI settings', AiAgent: 'AI seller settings', AiUsage: 'AI usage', CapiSettings: 'Meta ads settings',
+  CapiEvent: 'Meta ads event', ConversationScore: 'AI chat score', ScoringInsight: 'AI chat insights', PushToken: 'Notification device',
+  RateLimitHit: 'Rate limit', PlatformUser: 'Wabio staff member', PlatformInvite: 'Wabio team invite', DealItem: 'Deal line item',
+  Product: 'Product or service', WhatsAppAccount: 'WhatsApp connection', InstagramAccount: 'Instagram connection', TelegramAccount: 'Telegram connection',
+  TelegramBusinessConnection: 'Telegram Business', KaspiShop: 'Kaspi store connection', KaspiOrder: 'Kaspi order', WebhookEvent: 'Incoming channel event',
+}
+const EN_ACTION: Record<string, string> = { create: 'created', update: 'updated', upsert: 'saved', delete: 'deleted', createMany: 'created several', updateMany: 'updated several', deleteMany: 'deleted several' }
+const humanize = (m: string) => m.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^(.)(.*)$/, (_, a: string, b: string) => a + b.toLowerCase())
+
+function modelLabel(model: string, locale: 'ru' | 'kk' | 'en') { return locale === 'en' ? EN_MODEL[model] ?? humanize(model) : MODEL_LABELS[model]?.[locale] ?? model }
+function actionLabel(action: string, locale: 'ru' | 'kk' | 'en') { return locale === 'en' ? EN_ACTION[action] ?? action : ACTION_LABELS[action]?.[locale] ?? action }
 
 function actionDotColor(action: string) {
   if (action === 'create' || action === 'createMany') return 'bg-emerald-500'
@@ -205,7 +218,7 @@ export function ActivityLogView({ scope }: { scope: 'company' | 'admin' }) {
                       <span className="text-muted-foreground">{modelLabel(e.model, locale)}</span>
                       {scope === 'admin' && e.companyName && <span className="text-muted-foreground"> · {e.companyName}</span>}
                     </span>
-                    <span className="block text-xs text-muted-foreground">{new Date(e.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</span>
+                    <span className="block text-xs text-muted-foreground">{new Date(e.createdAt).toLocaleString(INTL_LOCALE[locale])}</span>
                   </span>
                   {rows.length > 0 && <ChevronDown className={`mt-1 size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
                 </button>

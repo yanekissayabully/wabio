@@ -4,6 +4,7 @@ import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, ChevronLeft, Download } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type BroadcastListItem = {
   id: string
@@ -105,7 +106,7 @@ export function BroadcastHistoryModal({ initialBroadcastId, onClose }: { initial
                   <button key={b.id} onClick={() => openDetail(b.id)} className="rounded-xl border border-border p-3 text-left text-sm transition hover:border-primary/40">
                     <div className="flex items-center justify-between gap-2">
                       <p className="min-w-0 truncate font-medium">{b.templateName}</p>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">{new Date(b.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}</span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">{new Date(b.createdAt).toLocaleString(INTL_LOCALE[locale])}</span>
                     </div>
                     {b.createdByName && <p className="mt-0.5 text-[11px] text-muted-foreground">{t('broadcastHistory.by')} {b.createdByName}</p>}
                     <p className="mt-1.5 text-xs text-muted-foreground">

@@ -5,6 +5,7 @@ import { Plus, Check, ListChecks } from 'lucide-react'
 import { TaskEditor } from '@/components/task-editor'
 import { markSelfAction, LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Task = {
   id: string
@@ -77,7 +78,7 @@ export function TasksPanel({ dealId, mineOnly, currentUserId, canDelete }: { dea
               <button className="flex-1 text-left" onClick={() => setEditingId(task.id)}>
                 <p className={task.done ? 'line-through' : ''}>{task.title}</p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  {task.dueAt && <span className={overdue(task) ? 'font-semibold text-red-600' : ''}>{t('tasks.due', { date: new Date(task.dueAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU') })}</span>}
+                  {task.dueAt && <span className={overdue(task) ? 'font-semibold text-red-600' : ''}>{t('tasks.due', { date: new Date(task.dueAt).toLocaleString(INTL_LOCALE[locale]) })}</span>}
                   {task.checklist.length > 0 && <span className="flex items-center gap-0.5"><ListChecks className="size-3" />{checklistDone}/{task.checklist.length}</span>}
                   {!mineOnly && task.assignee && <span>· {task.assignee.name || task.assignee.email}</span>}
                 </div>

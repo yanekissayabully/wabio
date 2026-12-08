@@ -7,6 +7,7 @@ import { money } from '@/lib/deal-constants'
 import { TagPicker, TagT } from '@/components/tag-picker'
 import { CustomFieldsSection } from '@/components/custom-fields-section'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 import { phoneLabel } from '@/lib/phone'
 
 type DealRow = {
@@ -107,7 +108,7 @@ export function ContactEditor({ contactId, onClose }: { contactId: string; onClo
           </div>
           {contact.lastDealAt && (
             <p className="text-xs text-muted-foreground">
-              {t('contactEditor.lastDeal', { date: new Date(contact.lastDealAt).toLocaleDateString(locale === 'kk' ? 'kk-KZ' : 'ru-RU') })}{contact.lastDealBudget != null ? ` · ${money(contact.lastDealBudget, locale)}` : ''}
+              {t('contactEditor.lastDeal', { date: new Date(contact.lastDealAt).toLocaleDateString(INTL_LOCALE[locale]) })}{contact.lastDealBudget != null ? ` · ${money(contact.lastDealBudget, locale)}` : ''}
             </p>
           )}
 
