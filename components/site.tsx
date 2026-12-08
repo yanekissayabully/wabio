@@ -191,7 +191,7 @@ export function Form({partner=false, locale='ru'}: {partner?: boolean; locale?: 
   return <SiteLeadForm partner={partner} locale={locale} />
 }
 
-export function FAQ({items, answer, locale='ru'}: {items: string[]; answer?: string; locale?: Locale}) {
+export function FAQ({items, answer, answers, locale='ru'}: {items: string[]; answer?: string; answers?: string[]; locale?: Locale}) {
   const defaultAnswer = locale === 'kk'
     ? 'Wabio ресми WhatsApp Business API қосуға, диалогтарды команда ішінде бөлуге және жауаптарды автоматтандыруға көмектеседі. Нақты шарттар тарифіңіз бен сценарийіңізге байланысты.'
     : 'Wabio помогает подключить официальный WhatsApp Business API, распределить диалоги внутри команды и автоматизировать ответы. Точные условия зависят от вашего тарифа и сценария.'
@@ -202,7 +202,7 @@ export function FAQ({items, answer, locale='ru'}: {items: string[]; answer?: str
         <span className="flex-1">{q}</span>
         <ChevronDown className="size-5 shrink-0 text-muted-foreground transition group-open:rotate-180" />
       </summary>
-      <p className="mt-4 max-w-2xl pl-9 text-sm leading-6 text-muted-foreground">{answer || defaultAnswer}</p>
+      <p className="mt-4 max-w-2xl pl-9 text-sm leading-6 text-muted-foreground">{answers?.[i] || answer || defaultAnswer}</p>
     </details>)}
   </div>
 }

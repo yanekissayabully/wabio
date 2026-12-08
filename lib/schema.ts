@@ -1,3 +1,5 @@
+import { PRESETS, basketPrice } from '@/lib/billing-catalog'
+import { PRESET_TEXT } from '@/lib/pricing-text'
 // JSON-LD структурированные данные (schema.org) — отдельная фабрика чистых
 // объектов, без JSX (рендерит их components/json-ld.tsx). Собираем всё под
 // одним <script> на страницу через graph() — Google одинаково хорошо читает
@@ -113,11 +115,8 @@ export function techArticleSchema(args: { headline: string; description: string;
   return { ...articleSchema({ ...args, datePublished: '2026-09-09' }), '@type': 'TechArticle' }
 }
 
-const PRICING_TIERS = [
-  { name: 'Старт', price: 19900, description: 'Для небольшой команды' },
-  { name: 'Бизнес', price: 49900, description: 'Для стабильного потока' },
-  { name: 'Про', price: 89900, description: 'Для масштабных процессов' },
-]
+// Готовые наборы из калькулятора — цены считаются из каталога, как в продукте.
+const pricingTiers = (locale: 'ru' | 'kk') => PRESETS.map((p) => ({ name: PRESET_TEXT[p.key][locale][0], price: basketPrice(p.seats, p.addons), description: PRESET_TEXT[p.key][locale][1] }))
 
 export function pricingSchema(locale: 'ru' | 'kk' = 'ru') {
   return {
@@ -129,7 +128,7 @@ export function pricingSchema(locale: 'ru' | 'kk' = 'ru') {
     description: locale === 'kk'
       ? 'Команданың WhatsApp арқылы клиенттермен байланысуына арналған SaaS-платформа: ортақ inbox, CRM, автоматтандыру және аналитика.'
       : 'SaaS-платформа для общения команды с клиентами в WhatsApp: общий inbox, CRM, автоматизация и аналитика.',
-    offers: PRICING_TIERS.map((tier) => ({
+    offers: pricingTiers(locale).map((tier) => ({
       '@type': 'Offer',
       name: tier.name,
       price: tier.price,

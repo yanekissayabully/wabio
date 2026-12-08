@@ -21,3 +21,13 @@ export const isAddonKey = (v: unknown): v is AddonKey => typeof v === 'string' &
 
 // Лимиты на одно оплаченное место.
 export const LIMITS_PER_SEAT = { contacts: 5000, openDeals: 1000, customFields: 50 } as const
+
+// Готовые наборы для сайта (калькулятор на /pricing и блок тарифов на главной). Это не отдельные тарифы, а
+// заполненная корзина: та же цена за место и те же опции, что считает продукт (lib/billing.ts → monthlyPrice).
+export const PRESETS = [
+  { key: 'start', seats: 1, addons: [] as AddonKey[] },
+  { key: 'sales', seats: 3, addons: ['broadcasts', 'automation', 'analytics'] as AddonKey[] },
+  { key: 'team', seats: 8, addons: ['broadcasts', 'bots', 'automation', 'analytics', 'distribution', 'activityLog'] as AddonKey[] },
+] as const
+
+export const basketPrice = (seats: number, addons: readonly AddonKey[]) => seats * BASE_PRICE_PER_SEAT + addons.reduce((s, a) => s + ADDONS[a].price, 0)

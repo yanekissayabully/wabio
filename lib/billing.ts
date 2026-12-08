@@ -7,7 +7,7 @@ import { db } from '@/lib/db'
 //   BASKET + оплачено (paidUntil в будущем) — действуют лимиты на места и опции из корзины;
 //   BASKET без пробного периода и оплаты — только предупреждение (ничего не блокируем, пока нет приёма платежей).
 export * from '@/lib/billing-catalog'
-import { ADDONS, BASE_PRICE_PER_SEAT, LIMITS_PER_SEAT, isAddonKey, type AddonKey } from '@/lib/billing-catalog'
+import { ADDONS, LIMITS_PER_SEAT, basketPrice, isAddonKey, type AddonKey } from '@/lib/billing-catalog'
 
 export type BillingState = 'legacy' | 'trial' | 'paid' | 'expired'
 
@@ -85,5 +85,5 @@ export async function gateLimit(companyId: string, kind: keyof typeof LIMIT_TEXT
 }
 
 export function monthlyPrice(seats: number, addons: readonly AddonKey[]): number {
-  return seats * BASE_PRICE_PER_SEAT + addons.reduce((sum, a) => sum + ADDONS[a].price, 0)
+  return basketPrice(seats, addons)
 }
