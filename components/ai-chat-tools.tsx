@@ -26,6 +26,22 @@ const TEXT = {
   },
 }
 
+// Готов ли AI у компании (включён и есть ключ). Спрашиваем сервер один раз на загрузку страницы — общий промис
+// на все кнопки; пока ответа нет или AI не готов, кнопки не показываем.
+let readyPromise: Promise<boolean> | null = null
+function useAiReady() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    readyPromise ??= fetch('/api/ai/status').then((r) => (r.ok ? r.json() : { ready: false })).then((d) => !!d.ready).catch(() => false)
+    let alive = true
+    readyPromise.then((v) => alive && setReady(v))
+    return () => {
+      alive = false
+    }
+  }, [])
+  return ready
+}
+
 function useText() {
   const { locale } = useLocale()
   return TEXT[locale === 'kk' ? 'kk' : 'ru']
@@ -44,6 +60,7 @@ async function post(url: string, body: unknown): Promise<{ ok: true; data: Recor
 // Кнопка над перепиской и панель со сводкой: что хочет клиент, на чём остановились, следующий шаг, риски.
 export function AiSummaryBar({ contactId }: { contactId: string }) {
   const tx = useText()
+  const ready = useAiReady()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [summary, setSummary] = useState('')
@@ -66,6 +83,7 @@ export function AiSummaryBar({ contactId }: { contactId: string }) {
     setLoading(false)
   }
 
+  if (!ready) return null
   if (!open) {
     return (
       <div className="flex justify-center">
@@ -94,6 +112,7 @@ export function AiSummaryBar({ contactId }: { contactId: string }) {
 // Кнопка в композере: AI пишет черновик в поле ввода, сотрудник правит и отправляет сам.
 export function AiDraftButton({ contactId, onDraft, onError, disabled }: { contactId: string; onDraft: (text: string) => void; onError: (message: string) => void; disabled?: boolean }) {
   const tx = useText()
+  const ready = useAiReady()
   const [loading, setLoading] = useState(false)
   async function run() {
     setLoading(true)
@@ -102,6 +121,7 @@ export function AiDraftButton({ contactId, onDraft, onError, disabled }: { conta
     else onError(r.message || tx.failed)
     setLoading(false)
   }
+  if (!ready) return null
   return (
     <button onClick={run} disabled={disabled || loading} title={tx.draft} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-primary transition hover:bg-primary/10 disabled:opacity-50">
       {loading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
@@ -112,6 +132,7 @@ export function AiDraftButton({ contactId, onDraft, onError, disabled }: { conta
 // Под голосовым: готовая расшифровка или кнопка «Расшифровать».
 export function VoiceTranscript({ messageId, transcript }: { messageId: string; transcript?: string | null }) {
   const tx = useText()
+  const ready = useAiReady()
   const [text, setText] = useState(transcript ?? '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -126,6 +147,7 @@ export function VoiceTranscript({ messageId, transcript }: { messageId: string; 
     else setError(r.message || tx.failed)
     setLoading(false)
   }
+  if (!ready) return null
   return (
     <div className="mt-1">
       <button onClick={run} disabled={loading} className="flex items-center gap-1 text-[11px] font-semibold text-primary disabled:opacity-60">

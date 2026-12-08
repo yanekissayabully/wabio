@@ -5,6 +5,7 @@ import { SignOutButton } from '@/components/sign-out-button'
 import { AdminCompaniesTable } from '@/components/admin-companies-table'
 import { PlatformTeamPanel } from '@/components/platform-team-panel'
 import { AdminSupportPanel } from '@/components/admin-support-panel'
+import { AdminLeadsPanel } from '@/components/admin-leads-panel'
 import { ActivityLogView } from '@/components/activity-log-view'
 import { companyCode, rankGlobally } from '@/lib/ids'
 
@@ -22,10 +23,13 @@ export default async function AdminPage() {
   const platformUser = await db.platformUser.findUnique({ where: { email: session.user.email } })
   if (!platformUser) redirect('/team/login')
 
-  const companies = await db.company.findMany({
-    orderBy: { createdAt: 'desc' },
-    include: { _count: { select: { users: true, whatsappAccounts: true, deals: true } } },
-  })
+  const [companies, leads] = await Promise.all([
+    db.company.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { _count: { select: { users: true, whatsappAccounts: true, deals: true } } },
+    }),
+    db.siteLead.findMany({ orderBy: { createdAt: 'desc' }, take: 50 }),
+  ])
 
   // Сквозной номер компании-клиента (W-0007, см. lib/ids.ts) — здесь весь
   // список компаний уже загружен, ранг считаем локально, без лишнего запроса.
@@ -61,6 +65,9 @@ export default async function AdminPage() {
         </div>
         <div className="mt-6">
           <AdminCompaniesTable companies={data} />
+        </div>
+        <div className="mt-6">
+          <AdminLeadsPanel leads={leads.map((l) => ({ ...l, createdAt: l.createdAt.toISOString() }))} />
         </div>
         <div className="mt-6">
           <AdminSupportPanel />

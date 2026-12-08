@@ -713,8 +713,8 @@ model Message {
   senderId String?
   sender   User?   @relation(fields: [senderId], references: [id], onDelete: SetNull)
 
-  // Медиа (image/video/audio/document) — своё хранилище не заводим, файл живёт
-  // в Meta (у них ~30 дней), мы храним только media_id и проксируем по запросу.
+  // Медиа (image/video/audio/document). Источник — Meta (~30 дней), Instagram CDN или Telegram; фоновая задача
+  // (lib/media-archive.ts) копирует файл в наш Vercel Blob, после этого отдаём копию и от источника не зависим.
   mediaId       String?
   mediaMimeType String?
   mediaFilename String?
@@ -724,6 +724,8 @@ model Message {
   // Instagram отдаёт вложение прямой временной ссылкой (не media_id, как WhatsApp) —
   // храним её и отдаём файл через /api/media, как и у WhatsApp.
   mediaUrl      String?
+  mediaStoredPath   String? // путь копии файла в Vercel Blob (приватно), если уже скопирован
+  mediaArchiveTries Int     @default(0) // неудачные попытки скопировать — после 3 бросаем
 
   // Пересылка — если сообщение переслано из другого чата, ссылка на оригинал.
   forwardedFromId String?
@@ -733,6 +735,7 @@ model Message {
   broadcastRecipient BroadcastRecipient?
 
   @@index([companyId, createdAt])
+  @@index([createdAt]) // архив вложений и проверка «входящие идут» смотрят по всей платформе
   @@index([contactId, createdAt]) // последнее сообщение чата и постраничная подгрузка переписки
   @@index([whatsappAccountId])
   @@index([instagramAccountId])
@@ -1534,4 +1537,28 @@ model KaspiOrder {
 
   @@unique([companyId, kaspiId])
   @@index([companyId, orderedAt])
+}
+
+// Служебные отметки фоновых задач: докуда дошла докачка архива вложений, когда отправили тревогу и т.п.
+model SystemState {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// Заявки с публичного сайта (форма «Связаться» и «Стать партнёром»). Видны в /admin, приходят письмом команде.
+model SiteLead {
+  id        String   @id @default(cuid())
+  kind      String // contact | partner
+  name      String
+  email     String?
+  phone     String?
+  company   String?
+  subject   String?
+  message   String?
+  locale    String?
+  page      String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

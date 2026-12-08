@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronDown, Code2, Menu, MessageCircle, Send, Shiel
 import { CookieConsent } from '@/components/cookie-consent'
 import { LangSwitch } from '@/components/lang-switch'
 import { JsonLd } from '@/components/json-ld'
+import { SiteLeadForm } from '@/components/site-lead-form'
 
 type Locale = 'ru' | 'kk'
 
@@ -187,15 +188,7 @@ export function CTA({locale='ru'}: {locale?: Locale}) {
 }
 
 export function Form({partner=false, locale='ru'}: {partner?: boolean; locale?: Locale}) {
-  const t = locale === 'kk'
-    ? { fieldsPartner: ['Аты','Компания','Email','Телефон'], fieldsContact: ['Аты','Email','Тақырып'], message: 'Хабарлама', submitPartner: 'Өтінім жіберу', submitContact: 'Хабарлама жіберу', todo: '// TODO: мұнда форманы нақты жіберу логикасы болады' }
-    : { fieldsPartner: ['Имя','Компания','Email','Телефон'], fieldsContact: ['Имя','Email','Тема'], message: 'Сообщение', submitPartner: 'Отправить заявку', submitContact: 'Отправить сообщение', todo: '// TODO: здесь будет реальная логика отправки формы' }
-  return <form className="flex flex-col gap-4 rounded-[28px] border border-border/70 bg-card p-6 md:p-8">
-    {(partner ? t.fieldsPartner : t.fieldsContact).map(x=><input key={x} placeholder={x} className="h-12 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30" />)}
-    {!partner && <textarea placeholder={t.message} rows={5} className="rounded-xl border border-border bg-background p-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30" />}
-    <button type="button" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition active:scale-[0.98]">{partner ? t.submitPartner : t.submitContact}<ArrowRight className="size-4" /></button>
-    <p className="text-xs text-muted-foreground">{t.todo}</p>
-  </form>
+  return <SiteLeadForm partner={partner} locale={locale} />
 }
 
 export function FAQ({items, answer, locale='ru'}: {items: string[]; answer?: string; locale?: Locale}) {
