@@ -30,7 +30,7 @@ type Task = {
 export function TaskEditor({
   taskId, dealId, currentUserId, canDelete, onClose, onChanged,
 }: { taskId?: string; dealId?: string; currentUserId?: string; canDelete?: boolean; onClose: () => void; onChanged?: () => void }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [task, setTask] = useState<Task | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [title, setTitle] = useState('')
@@ -148,7 +148,7 @@ export function TaskEditor({
     })
     if (!res.ok) {
       const json = await res.json().catch(() => null)
-      setResultError(json?.message || t('taskEditor.completeFailed'))
+      setResultError(tr(json?.message) || t('taskEditor.completeFailed'))
       return
     }
     onChanged?.()
@@ -164,7 +164,7 @@ export function TaskEditor({
       form.append('file', file)
       const res = await fetch(`/api/tasks/${taskId}/result-file`, { method: 'POST', body: form })
       const json = await res.json().catch(() => null)
-      if (!res.ok) { setResultError(json?.message || t('taskEditor.attachFailed')); return }
+      if (!res.ok) { setResultError(tr(json?.message) || t('taskEditor.attachFailed')); return }
       setResultFile({ name: json.filename || file.name })
     } finally {
       setUploadingFile(false)
@@ -184,7 +184,7 @@ export function TaskEditor({
     const res = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' })
     if (!res.ok) {
       const json = await res.json().catch(() => null)
-      alert(json?.message || t('taskEditor.deleteFailed'))
+      alert(tr(json?.message) || t('taskEditor.deleteFailed'))
       return
     }
     onChanged?.()
@@ -196,7 +196,7 @@ export function TaskEditor({
       <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{taskId ? t('taskEditor.task') : t('taskEditor.newTask')}</h3>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         <div className="flex flex-col gap-4 text-sm">

@@ -44,7 +44,7 @@ type Member = { id: string; email: string; name: string | null }
 // Карточка сделки — один и тот же редактор используется и на канбане, и
 // прямо из чата ("Открыть карточку" рядом с контактом), чтобы не дублировать логику.
 export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: string; canDelete?: boolean; onClose: () => void; onChanged?: () => void }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const LOSS_REASONS = lossReasons(t)
   const PAYMENT_METHODS = paymentMethods(t)
   const DELIVERY_METHODS = deliveryMethods(t)
@@ -146,7 +146,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
             </select>
           </Field>
 
-          <Field label="Товары и услуги">
+          <Field label={tr("Товары и услуги")}>
             <DealItems dealId={dealId} onBudget={(budget) => { setDeal((prev) => (prev ? { ...prev, budget } : prev)); onChanged?.() }} />
           </Field>
 

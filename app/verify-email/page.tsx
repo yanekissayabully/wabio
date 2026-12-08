@@ -20,7 +20,7 @@ function VerifyEmailForm() {
   const [otp, setOtp] = useState('')
   const [status, setStatus] = useState<'idle' | 'checking' | 'error' | 'resent'>('idle')
   const [message, setMessage] = useState('')
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
 
   async function verify() {
     setStatus('checking')
@@ -28,7 +28,7 @@ function VerifyEmailForm() {
     const { error } = await authClient.emailOtp.verifyEmail({ email, otp })
     if (error) {
       setStatus('error')
-      setMessage(error.message || t('auth.verify.invalidCode'))
+      setMessage(tr(error.message) || t('auth.verify.invalidCode'))
       return
     }
     router.push(next)
@@ -40,7 +40,7 @@ function VerifyEmailForm() {
     const { error } = await authClient.sendVerificationEmail({ email, callbackURL: next })
     if (error) {
       setStatus('error')
-      setMessage(error.message || t('auth.verify.resendError'))
+      setMessage(tr(error.message) || t('auth.verify.resendError'))
       return
     }
     setStatus('resent')

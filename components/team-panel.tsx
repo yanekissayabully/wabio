@@ -15,7 +15,7 @@ function roleLabels(t: (key: string) => string): Record<string, string> {
 // canInvite — OWNER или ADMIN: может приглашать и менять роли остальных.
 // isOwner — только OWNER: может назначать/снимать роль "Владелец".
 export function TeamPanel({ canInvite, isOwner, currentUserId }: { canInvite: boolean; isOwner?: boolean; currentUserId?: string }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const roleLabel = roleLabels(t)
   const [members, setMembers] = useState<Member[]>([])
   const [pending, setPending] = useState<PendingInvite[]>([])
@@ -65,7 +65,7 @@ export function TeamPanel({ canInvite, isOwner, currentUserId }: { canInvite: bo
       })
       const json = await res.json()
       if (!res.ok || !json.ok) {
-        setMessage(json.message || json.error || t('team.inviteFailed'))
+        setMessage(tr(json.message || json.error) || t('team.inviteFailed'))
         return
       }
       if (json.emailSent) {
@@ -89,7 +89,7 @@ export function TeamPanel({ canInvite, isOwner, currentUserId }: { canInvite: bo
     const res = await fetch(`/api/team/${userId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) })
     if (!res.ok) {
       const json = await res.json().catch(() => null)
-      setMessage(json?.message || t('team.roleChangeFailed'))
+      setMessage(tr(json?.message) || t('team.roleChangeFailed'))
     }
     load()
   }

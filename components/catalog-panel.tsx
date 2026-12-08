@@ -3,6 +3,7 @@
 import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useRef, useState } from 'react'
 import { Package, Plus, Search, Loader2, ImagePlus, Trash2, X } from 'lucide-react'
+import { useLocale } from '@/lib/i18n/context'
 
 type Product = { id: string; name: string; description: string; price: number; unit: string; sku: string; category: string; imageUrl: string | null; active: boolean; waStatus: string; waError: string }
 type Draft = { name: string; description: string; price: string; unit: string; sku: string; category: string; imageUrl: string | null; active: boolean }
@@ -13,6 +14,7 @@ const field = 'h-10 rounded-xl border border-border bg-background px-3 text-sm o
 // Настройки → Каталог: товары и услуги с ценами. Из каталога — позиции сделок, счета и КП, цены для AI-продавца,
 // каталог в профиле WhatsApp.
 export function CatalogPanel({ children }: { children?: React.ReactNode }) {
+  const { tr } = useLocale()
   const [products, setProducts] = useState<Product[] | null>(null)
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null)
@@ -28,21 +30,21 @@ export function CatalogPanel({ children }: { children?: React.ReactNode }) {
       <div className="rounded-[28px] border border-border bg-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Package className="size-5 text-primary" />Каталог товаров и услуг</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Цены отсюда попадают в сделки, счета и КП, их называет AI-продавец, их можно выгрузить в каталог WhatsApp.</p>
+            <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Package className="size-5 text-primary" />{tr("Каталог товаров и услуг")}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{tr("Цены отсюда попадают в сделки, счета и КП, их называет AI-продавец, их можно выгрузить в каталог WhatsApp.")}</p>
           </div>
-          <button onClick={() => setEditing({ id: null, draft: { ...empty } })} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4" />Добавить</button>
+          <button onClick={() => setEditing({ id: null, draft: { ...empty } })} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4" />{tr("Добавить")}</button>
         </div>
 
         {products && products.length > 0 && (
           <div className="relative mt-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по названию, артикулу, категории" className={`${field} w-full pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Поиск по названию, артикулу, категории")} className={`${field} w-full pl-9`} />
           </div>
         )}
 
         <ul className="mt-3 divide-y divide-border">
-          {products?.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">Каталог пуст. Добавьте первые товары или услуги с ценами.</li>}
+          {products?.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">{tr("Каталог пуст. Добавьте первые товары или услуги с ценами.")}</li>}
           {shown.map((p) => (
             <li key={p.id}>
               <button onClick={() => setEditing({ id: p.id, draft: { name: p.name, description: p.description, price: String(p.price), unit: p.unit, sku: p.sku, category: p.category, imageUrl: p.imageUrl, active: p.active } })} className={`flex w-full items-center gap-3 py-2.5 text-left ${p.active ? '' : 'opacity-50'}`}>
@@ -50,8 +52,8 @@ export function CatalogPanel({ children }: { children?: React.ReactNode }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{p.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {[p.category, p.sku && `арт. ${p.sku}`, !p.active && 'скрыт'].filter(Boolean).join(' · ')}
-                    {p.waStatus === 'synced' && <span className="text-emerald-700"> · в WhatsApp</span>}
+                    {[p.category, p.sku && tr("арт. {0}", p.sku), !p.active && tr("скрыт")].filter(Boolean).join(' · ')}
+                    {p.waStatus === 'synced' && <span className="text-emerald-700">{" "}{tr("· в WhatsApp")}</span>}
                     {p.waStatus === 'error' && <span className="text-red-600"> · WhatsApp: {p.waError}</span>}
                   </span>
                 </span>
@@ -70,13 +72,14 @@ export function CatalogPanel({ children }: { children?: React.ReactNode }) {
 }
 
 function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string | null; initial: Draft; categories: string[]; onClose: () => void; onSaved: () => void }) {
+  const { tr } = useLocale()
   const [d, setD] = useState<Draft>(initial)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<Draft>) => setD({ ...d, ...patch })
-  const priceError = priceProblem(d.price)
+  const priceError = priceProblem(d.price, tr)
 
   async function upload(file: File) {
     setUploading(true)
@@ -86,7 +89,7 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
     const res = await fetch('/api/products/image', { method: 'POST', body: form }).catch(() => null)
     const j = res ? await res.json().catch(() => ({})) : {}
     if (res?.ok) set({ imageUrl: j.url })
-    else setError(j.message || 'Не удалось загрузить фото')
+    else setError(tr(j.message) || tr("Не удалось загрузить фото"))
     setUploading(false)
   }
 
@@ -97,11 +100,11 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
     const j = res ? await res.json().catch(() => ({})) : {}
     setBusy(false)
     if (res?.ok) onSaved()
-    else setError(j.message || 'Не удалось сохранить')
+    else setError(tr(j.message) || tr("Не удалось сохранить"))
   }
 
   async function remove() {
-    if (!id || !window.confirm(`Удалить «${d.name}» из каталога? В старых сделках и счетах позиция останется.`)) return
+    if (!id || !window.confirm(tr("Удалить «{0}» из каталога? В старых сделках и счетах позиция останется.", d.name))) return
     await fetch(`/api/products/${id}`, { method: 'DELETE' }).catch(() => null)
     onSaved()
   }
@@ -110,34 +113,34 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-lg font-semibold">{id ? 'Товар или услуга' : 'Новая позиция'}</h3>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
+          <h3 className="font-display text-lg font-semibold">{id ? tr("Товар или услуга") : tr("Новая позиция")}</h3>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
         </div>
         <div className="mt-4 flex gap-3">
-          <button onClick={() => fileRef.current?.click()} className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-dashed border-border bg-muted text-muted-foreground" title="Фото">
+          <button onClick={() => fileRef.current?.click()} className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-dashed border-border bg-muted text-muted-foreground" title={tr("Фото")}>
             {uploading ? <Loader2 className="size-5 animate-spin" /> : d.imageUrl ? <img src={d.imageUrl} alt="" className="size-full object-cover" /> : <ImagePlus className="size-6" />}
           </button>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <input value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Название" className={field} />
+            <input value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder={tr("Название")} className={field} />
             <div className="flex gap-2">
-              <input value={d.price} onChange={(e) => set({ price: e.target.value })} inputMode="numeric" placeholder="Цена ₸" aria-invalid={!!priceError} className={`${field} min-w-0 flex-1 ${priceError ? 'border-red-400' : ''}`} />
-              <input value={d.unit} onChange={(e) => set({ unit: e.target.value })} placeholder="шт" className={`${field} w-20`} />
+              <input value={d.price} onChange={(e) => set({ price: e.target.value })} inputMode="numeric" placeholder={tr("Цена ₸")} aria-invalid={!!priceError} className={`${field} min-w-0 flex-1 ${priceError ? 'border-red-400' : ''}`} />
+              <input value={d.unit} onChange={(e) => set({ unit: e.target.value })} placeholder={tr("шт")} className={`${field} w-20`} />
             </div>
           </div>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <input value={d.category} onChange={(e) => set({ category: e.target.value })} list="catalog-categories" placeholder="Категория" className={field} />
+          <input value={d.category} onChange={(e) => set({ category: e.target.value })} list="catalog-categories" placeholder={tr("Категория")} className={field} />
           <datalist id="catalog-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
-          <input value={d.sku} onChange={(e) => set({ sku: e.target.value })} placeholder="Артикул (как в Kaspi)" className={field} />
+          <input value={d.sku} onChange={(e) => set({ sku: e.target.value })} placeholder={tr("Артикул (как в Kaspi)")} className={field} />
         </div>
-        <textarea value={d.description} onChange={(e) => set({ description: e.target.value })} rows={3} placeholder="Описание: размеры, материал, что входит" className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
-        <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={d.active} onChange={(e) => set({ active: e.target.checked })} className="size-4" />Показывать (скрытые не видят AI и клиенты)</label>
+        <textarea value={d.description} onChange={(e) => set({ description: e.target.value })} rows={3} placeholder={tr("Описание: размеры, материал, что входит")} className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+        <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={d.active} onChange={(e) => set({ active: e.target.checked })} className="size-4" />{tr("Показывать (скрытые не видят AI и клиенты)")}</label>
         {priceError && <p className="mt-2 text-sm text-red-600">{priceError}</p>}
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         <div className="mt-4 flex items-center gap-2">
-          <button onClick={save} disabled={busy || uploading || !d.name.trim() || !d.price.trim() || !!priceError} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 className="size-4 animate-spin" />}Сохранить</button>
-          {id && <button onClick={remove} className="ml-auto flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="size-4" />Удалить</button>}
+          <button onClick={save} disabled={busy || uploading || !d.name.trim() || !d.price.trim() || !!priceError} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 className="size-4 animate-spin" />}{tr("Сохранить")}</button>
+          {id && <button onClick={remove} className="ml-auto flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="size-4" />{tr("Удалить")}</button>}
         </div>
       </div>
     </div>
@@ -145,11 +148,11 @@ function ProductForm({ id, initial, categories, onClose, onSaved }: { id: string
 }
 
 // Цена — целое число тенге: «12,50», «12.5» и «-500» не исправляем молча (раньше получалось 1250 и 500), а объясняем.
-export function priceProblem(raw: string) {
+export function priceProblem(raw: string, tr: (ru: string) => string = (ru) => ru) {
   const v = raw.replace(/\s/g, '')
   if (!v) return ''
-  if (v.startsWith('-')) return 'Цена не может быть меньше нуля'
-  if (/[.,]/.test(v)) return 'Цена — целое число тенге, без копеек'
-  if (!/^\d+$/.test(v)) return 'В цене могут быть только цифры'
+  if (v.startsWith('-')) return tr("Цена не может быть меньше нуля")
+  if (/[.,]/.test(v)) return tr("Цена — целое число тенге, без копеек")
+  if (!/^\d+$/.test(v)) return tr("В цене могут быть только цифры")
   return ''
 }

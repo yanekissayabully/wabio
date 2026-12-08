@@ -20,7 +20,7 @@ function roleLabels(t: (key: string) => string): Record<string, string> {
 // Панель управления внутренней командой Wabio — отдельно от клиентской
 // CRM-команды (TeamPanel). Видна только на /admin, только членам PlatformUser.
 export function PlatformTeamPanel({ canInvite }: { canInvite: boolean }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const ROLE_LABELS = roleLabels(t)
   const [members, setMembers] = useState<Member[]>([])
   const [pending, setPending] = useState<PendingInvite[]>([])
@@ -56,7 +56,7 @@ export function PlatformTeamPanel({ canInvite }: { canInvite: boolean }) {
       })
       const json = await res.json()
       if (!res.ok || !json.ok) {
-        setMessage(json.message || json.error || t('team.inviteFailed'))
+        setMessage(tr(json.message || json.error) || t('team.inviteFailed'))
         return
       }
       if (json.emailSent) {

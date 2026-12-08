@@ -37,7 +37,7 @@ type Contact = {
 }
 
 export function ContactEditor({ contactId, onClose }: { contactId: string; onClose: () => void }) {
-  const { t, locale } = useLocale()
+  const { t, locale, tr } = useLocale()
   const [contact, setContact] = useState<Contact | null>(null)
   const [name, setName] = useState('')
 
@@ -78,7 +78,7 @@ export function ContactEditor({ contactId, onClose }: { contactId: string; onClo
             <h3 className="font-display text-lg font-semibold">{t('contactEditor.title')}</h3>
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">{contact.code}</p>
           </div>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         <div className="flex flex-col gap-4 text-sm">

@@ -14,55 +14,56 @@ type Action =
 type Rule = { name: string; triggerType: string; triggerConfig: Record<string, unknown>; actions: Action[]; explanation: string }
 type Plan = { rules: Rule[]; warnings: string[] }
 
-const TEXT = {
-  ru: {
-    title: 'AI соберёт автоматизации',
-    subtitle: 'Напишите словами, что должно происходить само. AI предложит правила, вы проверите тексты и включите.',
-    placeholder: 'Например: если клиент молчит сутки после нашего сообщения — поставь менеджеру задачу напомнить. Ночью и в выходные отвечай, что ответим утром. Когда клиент подписал договор — переведи сделку на «Оплата», а после оплаты — в «Производство».',
-    build: 'Собрать правила',
-    building: 'AI думает…',
-    enable: 'Включить сразу (иначе правила создадутся выключенными — включите в списке ниже)',
-    apply: 'Создать выбранные',
-    again: 'Заново',
-    done: (n: number) => `Создано правил: ${n}. Обновите страницу, чтобы увидеть их в списке.`,
-    nothing: 'AI не нашёл, что можно автоматизировать в этом запросе. Попробуйте описать иначе.',
-    failed: 'Не получилось, попробуйте ещё раз',
+type Tr = (ru: string, ...args: unknown[]) => string
+const makeText = (tr: Tr) => ({
+  ...{
+    title: tr("AI соберёт автоматизации"),
+    subtitle: tr("Напишите словами, что должно происходить само. AI предложит правила, вы проверите тексты и включите."),
+    placeholder: tr("Например: если клиент молчит сутки после нашего сообщения — поставь менеджеру задачу напомнить. Ночью и в выходные отвечай, что ответим утром. Когда клиент подписал договор — переведи сделку на «Оплата», а после оплаты — в «Производство»."),
+    build: tr("Собрать правила"),
+    building: tr("AI думает…"),
+    enable: tr("Включить сразу (иначе правила создадутся выключенными — включите в списке ниже)"),
+    apply: tr("Создать выбранные"),
+    again: tr("Заново"),
+    done: (n: number) => tr("Создано правил: {0}. Обновите страницу, чтобы увидеть их в списке.", n),
+    nothing: tr("AI не нашёл, что можно автоматизировать в этом запросе. Попробуйте описать иначе."),
+    failed: tr("Не получилось, попробуйте ещё раз"),
     trigger: (r: Rule) => {
       const c = r.triggerConfig as { keywords?: string[]; afterMinutes?: number; startMinute?: number; endMinute?: number }
-      const dur = (m = 0) => (m % 1440 === 0 ? `${m / 1440} дн` : m % 60 === 0 ? `${m / 60} ч` : `${m} мин`)
+      const dur = (m = 0) => (m % 1440 === 0 ? tr("{0} дн", m / 1440) : m % 60 === 0 ? tr("{0} ч", m / 60) : tr("{0} мин", m))
       const t = (m = 0) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
       switch (r.triggerType) {
-        case 'KEYWORD': return `В сообщении есть: ${(c.keywords ?? []).join(', ')}`
-        case 'NEW_CONTACT': return 'Новый клиент написал впервые'
-        case 'NO_REPLY_TIMEOUT': return `Менеджер не ответил ${dur(c.afterMinutes)}`
-        case 'OUTSIDE_HOURS': return `Написали вне рабочего времени ${t(c.startMinute)}–${t(c.endMinute)}`
-        case 'CLIENT_SILENT': return `Клиент молчит ${dur(c.afterMinutes)} после нашего сообщения`
+        case 'KEYWORD': return tr("В сообщении есть: {0}", (c.keywords ?? []).join(', '))
+        case 'NEW_CONTACT': return tr("Новый клиент написал впервые")
+        case 'NO_REPLY_TIMEOUT': return tr("Менеджер не ответил {0}", dur(c.afterMinutes))
+        case 'OUTSIDE_HOURS': return tr("Написали вне рабочего времени {0}–{1}", t(c.startMinute), t(c.endMinute))
+        case 'CLIENT_SILENT': return tr("Клиент молчит {0} после нашего сообщения", dur(c.afterMinutes))
         case 'DOCUMENT_SIGNED': {
-          const names: Record<string, string> = { QUOTE: 'КП', INVOICE: 'счёт', CONTRACT: 'договор', ACT: 'акт' }
+          const names: Record<string, string> = { QUOTE: tr("КП"), INVOICE: tr("счёт"), CONTRACT: tr("договор"), ACT: tr("акт") }
           const types = ((c as { docTypes?: string[] }).docTypes ?? []).map((d) => names[d] ?? d)
-          return `Клиент подписал ${types.length ? types.join(', ') : 'документ'}`
+          return tr("Клиент подписал {0}", types.length ? types.join(', ') : tr('документ'))
         }
-        case 'PAYMENT_RECEIVED': return 'Получена оплата по сделке'
+        case 'PAYMENT_RECEIVED': return tr("Получена оплата по сделке")
         default: return r.triggerType
       }
     },
     action: (a: Action) => {
       switch (a.type) {
-        case 'SEND_TEXT': return `Написать клиенту: «${a.text}»`
-        case 'SEND_TEMPLATE': return `Отправить шаблон «${a.label}»`
-        case 'ADD_TAG': return `Поставить тег «${a.tagName}»`
-        case 'ASSIGN': return `Назначить на ${a.label}`
-        case 'CREATE_TASK': return `Задача менеджеру: «${a.title}»`
-        case 'MOVE_STAGE': return `Перевести сделку на этап «${a.label}»`
+        case 'SEND_TEXT': return tr("Написать клиенту: «{0}»", a.text)
+        case 'SEND_TEMPLATE': return tr("Отправить шаблон «{0}»", a.label)
+        case 'ADD_TAG': return tr("Поставить тег «{0}»", a.tagName)
+        case 'ASSIGN': return tr("Назначить на {0}", a.label)
+        case 'CREATE_TASK': return tr("Задача менеджеру: «{0}»", a.title)
+        case 'MOVE_STAGE': return tr("Перевести сделку на этап «{0}»", a.label)
       }
     },
   },
-}
+})
 
 export function AiAutomationWizard() {
-  const { locale } = useLocale()
-  const tx = TEXT.ru // правила и тексты клиентам AI пишет по-русски; интерфейс мастера — тоже
-  void locale
+  const { tr } = useLocale()
+  // Интерфейс мастера на языке пользователя; сами правила и тексты клиентам AI пишет по-русски.
+  const tx = makeText(tr)
   const [request, setRequest] = useState('')
   const [plan, setPlan] = useState<Plan | null>(null)
   const [selected, setSelected] = useState<Set<number>>(new Set())

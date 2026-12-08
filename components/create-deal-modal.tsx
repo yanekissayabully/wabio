@@ -17,7 +17,7 @@ type Member = { id: string; name: string | null; email: string }
 export function CreateDealModal({
   stages, members, currentUserId, onClose, onCreated,
 }: { stages: Stage[]; members: Member[]; currentUserId: string; onClose: () => void; onCreated: () => void }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [contacts, setContacts] = useState<ContactOption[]>([])
   const [mode, setMode] = useState<'existing' | 'new'>('existing')
   const [search, setSearch] = useState('')
@@ -60,7 +60,7 @@ export function CreateDealModal({
         body: JSON.stringify({ waId, name: newName }),
       })
       const json = await res.json()
-      if (!res.ok) { setError(json.message || t('createDeal.errContactFailed')); setSaving(false); return }
+      if (!res.ok) { setError(tr(json.message) || t('createDeal.errContactFailed')); setSaving(false); return }
       contactId = json.contact.id
     }
 
@@ -80,7 +80,7 @@ export function CreateDealModal({
     })
     const json = await res.json()
     setSaving(false)
-    if (!res.ok) { setError(json.message || t('createDeal.errDealFailed')); return }
+    if (!res.ok) { setError(tr(json.message) || t('createDeal.errDealFailed')); return }
     onCreated()
   }
 
@@ -89,7 +89,7 @@ export function CreateDealModal({
       <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{t('createDeal.title')}</h3>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         <div className="flex flex-col gap-4 text-sm">

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Copy, Check, Globe, History, Loader2, Sparkles, Trash2, Wand2, Download, ExternalLink } from 'lucide-react'
 import { MiniAppFrame } from '@/components/mini-app-frame'
+import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Manifest = { publicRead: Record<string, string[]>; publicWrite: string[]; leads: boolean }
 type App = { id: string; slug: string; name: string; icon: string; description: string; isPublic: boolean; manifest: Manifest; templateKey: string | null; updatedAt: string; recordCount?: number }
@@ -14,6 +16,7 @@ const hasPublicPage = (m: Manifest) => Object.keys(m.publicRead).length > 0 || m
 
 // «Приложения»: свои приложения компании, сборка нового с AI по описанию и витрина готовых шаблонов.
 export function AppsView({ onOpenChat }: { onOpenChat: (contactId: string) => void }) {
+  const { tr, locale } = useLocale()
   const [apps, setApps] = useState<App[] | null>(null)
   const [templates, setTemplates] = useState<Template[]>([])
   const [canManage, setCanManage] = useState(false)
@@ -48,9 +51,9 @@ export function AppsView({ onOpenChat }: { onOpenChat: (contactId: string) => vo
           await load()
           setOpenId(s.appId)
           setFrameKey((k) => k + 1)
-          setLastSummary(s.summary || 'Готово')
+          setLastSummary(s.summary || tr("Готово"))
           setError('')
-        } else setError(s.error || 'Не получилось собрать приложение')
+        } else setError(tr(s.error) || tr("Не получилось собрать приложение"))
       }
     }, 4000)
     return () => clearInterval(t)
@@ -58,7 +61,7 @@ export function AppsView({ onOpenChat }: { onOpenChat: (contactId: string) => vo
 
   async function generate(appId?: string) {
     const text = prompt.trim()
-    if (text.length < 5) { setError('Опишите подробнее, что нужно'); return }
+    if (text.length < 5) { setError(tr("Опишите подробнее, что нужно")); return }
     setBusy(true)
     setError('')
     const res = await fetch(appId ? `/api/apps/${appId}/ai` : '/api/apps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: text }) }).catch(() => null)
@@ -67,7 +70,7 @@ export function AppsView({ onOpenChat }: { onOpenChat: (contactId: string) => vo
       setJobs((prev) => [...prev, { id: d.jobId, appId: appId ?? null, prompt: text }])
       setPrompt('')
       setLastSummary('')
-    } else setError(d.message || 'Не получилось, попробуйте ещё раз')
+    } else setError(tr(d.message) || tr("Не получилось, попробуйте ещё раз"))
     setBusy(false)
   }
 
@@ -79,7 +82,7 @@ export function AppsView({ onOpenChat }: { onOpenChat: (contactId: string) => vo
     if (res?.ok && d.app) {
       await load()
       setOpenId(d.app.id)
-    } else setError(d.message || 'Не получилось установить')
+    } else setError(tr(d.message) || tr("Не получилось установить"))
     setBusy(false)
   }
 
@@ -109,21 +112,21 @@ export function AppsView({ onOpenChat }: { onOpenChat: (contactId: string) => vo
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <div>
-        <h2 className="font-display text-2xl font-semibold">Приложения</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Свои инструменты под ваш бизнес: запись клиентов, каталог, склад, бонусы. Возьмите готовое или опишите словами — AI соберёт.</p>
+        <h2 className="font-display text-2xl font-semibold">{tr("Приложения")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{tr("Свои инструменты под ваш бизнес: запись клиентов, каталог, склад, бонусы. Возьмите готовое или опишите словами — AI соберёт.")}</p>
       </div>
 
       {apps && apps.length > 0 && (
         <section>
-          <p className="mb-2 text-sm font-semibold">Мои приложения</p>
+          <p className="mb-2 text-sm font-semibold">{tr("Мои приложения")}</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {apps.map((a) => (
               <button key={a.id} onClick={() => { setOpenId(a.id); setFrameKey((k) => k + 1) }} className="flex items-start gap-3 rounded-[22px] border border-border bg-card p-4 text-left transition hover:border-primary/40 hover:shadow-sm">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-muted text-2xl">{a.icon || '🧩'}</span>
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{a.name}</span>
-                  <span className="line-clamp-2 text-xs text-muted-foreground">{a.description}</span>
-                  {a.isPublic && <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><Globe className="size-3" />есть страница для клиентов</span>}
+                  <span className="block truncate font-semibold">{tr(a.name)}</span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">{tr(a.description)}</span>
+                  {a.isPublic && <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><Globe className="size-3" />{tr("есть страница для клиентов")}</span>}
                 </span>
               </button>
             ))}
@@ -133,51 +136,51 @@ export function AppsView({ onOpenChat }: { onOpenChat: (contactId: string) => vo
 
       {canManage && (
         <section className="rounded-[28px] border border-primary/20 bg-primary/5 p-5">
-          <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />Собрать своё с AI</p>
-          <p className="mt-1 text-xs text-muted-foreground">Опишите, как вы работаете и что должно происходить — для сотрудников и для клиентов. AI соберёт приложение за 1–3 минуты, потом его можно менять словами.</p>
+          <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />{tr("Собрать своё с AI")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{tr("Опишите, как вы работаете и что должно происходить — для сотрудников и для клиентов. AI соберёт приложение за 1–3 минуты, потом его можно менять словами.")}</p>
           <textarea
             ref={promptRef}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={4}
             maxLength={4000}
-            placeholder="Например: запись на автомойку. Клиент выбирает тип мойки и класс машины, видит цену и свободное время, оставляет номер. Внутри — очередь на сегодня и отметка «готово»."
+            placeholder={tr("Например: запись на автомойку. Клиент выбирает тип мойки и класс машины, видит цену и свободное время, оставляет номер. Внутри — очередь на сегодня и отметка «готово».")}
             className="mt-3 w-full rounded-2xl border border-border bg-card p-3 text-sm outline-none focus:border-primary"
           />
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <button onClick={() => generate()} disabled={busy || prompt.trim().length < 5} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}Собрать
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}{tr("Собрать")}
             </button>
             {newJobs.map((j) => (
-              <span key={j.id} className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin text-primary" />AI собирает: «{j.prompt.slice(0, 40)}{j.prompt.length > 40 ? '…' : ''}» — обычно 1–3 минуты, можно уйти и вернуться</span>
+              <span key={j.id} className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin text-primary" />{tr("AI собирает: «")}{j.prompt.slice(0, 40)}{j.prompt.length > 40 ? '…' : ''}{tr("» — обычно 1–3 минуты, можно уйти и вернуться")}</span>
             ))}
           </div>
         </section>
       )}
 
       <section>
-        <p className="mb-2 text-sm font-semibold">Магазин приложений</p>
+        <p className="mb-2 text-sm font-semibold">{tr("Магазин приложений")}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {templates.map((t) => (
             <div key={t.key} className="flex flex-col rounded-[22px] border border-border bg-card p-4">
               <div className="flex items-start gap-3">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-muted text-2xl">{t.icon}</span>
                 <div className="min-w-0">
-                  <p className="font-semibold">{t.name}</p>
-                  <p className="text-xs text-muted-foreground">{t.description}</p>
+                  <p className="font-semibold">{tr(t.name)}</p>
+                  <p className="text-xs text-muted-foreground">{tr(t.description)}</p>
                 </div>
               </div>
               {canManage && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {t.ready && (
-                    <button onClick={() => install(t.key)} disabled={busy} className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-semibold text-ink-foreground disabled:opacity-50"><Download className="size-3.5" />Установить</button>
+                    <button onClick={() => install(t.key)} disabled={busy} className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-semibold text-ink-foreground disabled:opacity-50"><Download className="size-3.5" />{tr("Установить")}</button>
                   )}
                   <button
                     onClick={() => { setPrompt(t.prompt); setError(''); promptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => promptRef.current?.focus(), 300) }}
                     className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold"
                   >
-                    <Wand2 className="size-3.5" />{t.ready ? 'Собрать по-своему' : 'Собрать с AI'}
+                    <Wand2 className="size-3.5" />{t.ready ? tr("Собрать по-своему") : tr("Собрать с AI")}
                   </button>
                 </div>
               )}
@@ -205,6 +208,7 @@ function AppScreen(props: {
   onDeleted: () => Promise<void>
   onOpenChat: (contactId: string) => void
 }) {
+  const { tr, locale } = useLocale()
   const { app, canManage } = props
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [showVersions, setShowVersions] = useState(false)
@@ -220,7 +224,7 @@ function AppScreen(props: {
     setVersions(d?.versions ?? [])
   }
   async function remove() {
-    if (!window.confirm(`Удалить «${app.name}» вместе со всеми его данными? Это нельзя отменить.`)) return
+    if (!window.confirm(tr("Удалить «{0}» вместе со всеми его данными? Это нельзя отменить.", app.name))) return
     await fetch(`/api/apps/${app.id}`, { method: 'DELETE' }).catch(() => null)
     await props.onDeleted()
   }
@@ -228,42 +232,42 @@ function AppScreen(props: {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={props.onBack} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted"><ArrowLeft className="size-3.5" />Все приложения</button>
+        <button onClick={props.onBack} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted"><ArrowLeft className="size-3.5" />{tr("Все приложения")}</button>
         <span className="text-xl">{app.icon || '🧩'}</span>
-        <h2 className="font-display text-lg font-semibold">{app.name}</h2>
+        <h2 className="font-display text-lg font-semibold">{tr(app.name)}</h2>
         {canManage && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {hasPublicPage(app.manifest) && (
               <button onClick={() => patch({ isPublic: !app.isPublic }, true)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${app.isPublic ? 'bg-emerald-600 text-white' : 'border border-border hover:bg-muted'}`}>
-                <Globe className="size-3.5" />{app.isPublic ? 'Страница для клиентов включена' : 'Включить страницу для клиентов'}
+                <Globe className="size-3.5" />{app.isPublic ? tr("Страница для клиентов включена") : tr("Включить страницу для клиентов")}
               </button>
             )}
-            <button onClick={() => { setShowVersions((v) => !v); if (!versions) loadVersions() }} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted"><History className="size-3.5" />Версии</button>
-            <button onClick={remove} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"><Trash2 className="size-3.5" />Удалить</button>
+            <button onClick={() => { setShowVersions((v) => !v); if (!versions) loadVersions() }} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted"><History className="size-3.5" />{tr("Версии")}</button>
+            <button onClick={remove} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"><Trash2 className="size-3.5" />{tr("Удалить")}</button>
           </div>
         )}
       </div>
 
       {app.isPublic && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm">
-          <span className="text-emerald-900">Ссылка для клиентов — отправьте в WhatsApp, поставьте в профиль Instagram:</span>
+          <span className="text-emerald-900">{tr("Ссылка для клиентов — отправьте в WhatsApp, поставьте в профиль Instagram:")}</span>
           <code className="truncate rounded bg-white px-2 py-0.5 text-xs">{publicUrl}</code>
           <button onClick={() => { navigator.clipboard?.writeText(publicUrl); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className="flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white">
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}{copied ? 'Скопировано' : 'Копировать'}
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}{copied ? tr("Скопировано") : tr("Копировать")}
           </button>
-          <a href={publicUrl} target="_blank" rel="noopener" className="flex items-center gap-1 text-xs font-semibold text-emerald-800 underline"><ExternalLink className="size-3.5" />Открыть</a>
+          <a href={publicUrl} target="_blank" rel="noopener" className="flex items-center gap-1 text-xs font-semibold text-emerald-800 underline"><ExternalLink className="size-3.5" />{tr("Открыть")}</a>
         </div>
       )}
 
       {showVersions && versions && (
         <div className="rounded-2xl border border-border bg-card p-4 text-sm">
-          <p className="font-semibold">Прошлые версии</p>
-          {versions.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Пока одна версия. Каждое изменение через AI сохраняет предыдущую — сюда.</p>}
+          <p className="font-semibold">{tr("Прошлые версии")}</p>
+          {versions.length === 0 && <p className="mt-1 text-xs text-muted-foreground">{tr("Пока одна версия. Каждое изменение через AI сохраняет предыдущую — сюда.")}</p>}
           <ul className="mt-2 divide-y divide-border">
             {versions.map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0"><span className="text-xs text-muted-foreground">{new Date(v.createdAt).toLocaleString('ru-RU')}</span><span className="block truncate text-xs">до изменения: {v.prompt || '—'}</span></span>
-                <button onClick={async () => { await patch({ restoreVersionId: v.id }, true); loadVersions() }} className="shrink-0 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold">Вернуть</button>
+                <span className="min-w-0"><span className="text-xs text-muted-foreground">{new Date(v.createdAt).toLocaleString(INTL_LOCALE[locale])}</span><span className="block truncate text-xs">{tr("до изменения:")}{" "}{v.prompt || '—'}</span></span>
+                <button onClick={async () => { await patch({ restoreVersionId: v.id }, true); loadVersions() }} className="shrink-0 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold">{tr("Вернуть")}</button>
               </li>
             ))}
           </ul>
@@ -278,14 +282,14 @@ function AppScreen(props: {
               onChange={(e) => props.setPrompt(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !props.busy && !props.building) props.onGenerate() }}
               maxLength={4000}
-              placeholder="Что поменять? Например: добавь выбор филиала, сделай акцентный цвет синим"
+              placeholder={tr("Что поменять? Например: добавь выбор филиала, сделай акцентный цвет синим")}
               className="h-10 flex-1 rounded-xl border border-border bg-card px-3 text-sm outline-none focus:border-primary"
             />
             <button onClick={props.onGenerate} disabled={props.busy || props.building || props.prompt.trim().length < 5} className="flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-              {props.busy || props.building ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}Изменить с AI
+              {props.busy || props.building ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}{tr("Изменить с AI")}
             </button>
           </div>
-          {props.building && <p className="mt-2 text-xs text-muted-foreground">AI меняет приложение — обычно 1–3 минуты. Данные приложения не теряются.</p>}
+          {props.building && <p className="mt-2 text-xs text-muted-foreground">{tr("AI меняет приложение — обычно 1–3 минуты. Данные приложения не теряются.")}</p>}
           {!props.building && props.summary && <p className="mt-2 text-xs text-emerald-800">✓ {props.summary}</p>}
           {props.error && <p className="mt-2 text-xs text-red-600">{props.error}</p>}
         </div>

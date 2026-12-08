@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useLocale } from '@/lib/i18n/context'
 
 // Приложение компании в песочнице. Страница внутри iframe не имеет доступа ни к сайту, ни к сети —
 // её вызовы window.wabio приходят сюда сообщениями, и уже отсюда (с сессией сотрудника или без неё
 // на публичной странице) уходят на rpcUrl. Ответ отправляем только в окно этого iframe.
 export function MiniAppFrame({ src, rpcUrl, mode, onOpenChat, className }: { src: string; rpcUrl: string; mode: 'internal' | 'public'; onOpenChat?: (contactId: string) => void; className?: string }) {
+  const { tr } = useLocale()
   const ref = useRef<HTMLIFrameElement>(null)
   const openChat = useRef(onOpenChat)
   openChat.current = onOpenChat
@@ -26,15 +28,15 @@ export function MiniAppFrame({ src, rpcUrl, mode, onOpenChat, className }: { src
         if (mode === 'internal' && typeof id === 'string' && id && openChat.current) {
           openChat.current(id)
           reply({ result: { ok: true } })
-        } else reply({ error: 'Открыть чат можно только внутри Wabio' })
+        } else reply({ error: tr("Открыть чат можно только внутри Wabio") })
         return
       }
       try {
         const res = await fetch(rpcUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: d.method, args: Array.isArray(d.args) ? d.args : [] }) })
         const j = (await res.json().catch(() => ({}))) as { result?: unknown; error?: string }
-        reply(res.ok ? { result: j.result ?? null } : { error: j.error || 'Ошибка, попробуйте ещё раз' })
+        reply(res.ok ? { result: j.result ?? null } : { error: tr(j.error) || tr("Ошибка, попробуйте ещё раз") })
       } catch {
-        reply({ error: 'Нет связи, проверьте интернет' })
+        reply({ error: tr("Нет связи, проверьте интернет") })
       }
     }
     window.addEventListener('message', onMessage)

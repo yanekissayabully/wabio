@@ -16,7 +16,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 // Подключение Telegram-бота: токен от @BotFather. Логика — lib/telegram.ts и /api/telegram/accounts.
 export function TelegramPanel({ accounts, connections }: { accounts: Account[]; connections: Connection[] }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const router = useRouter()
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
@@ -34,7 +34,7 @@ export function TelegramPanel({ accounts, connections }: { accounts: Account[]; 
         setToken('')
         router.refresh()
       } else {
-        setNote({ ok: false, text: json.message || t('telegram.failed') })
+        setNote({ ok: false, text: tr(json.message) || t('telegram.failed') })
       }
     } catch {
       setNote({ ok: false, text: t('telegram.networkError') })

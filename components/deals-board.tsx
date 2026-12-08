@@ -57,7 +57,7 @@ const SORTS = {
 } as const
 
 export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; isAdmin?: boolean }) {
-  const { t, locale } = useLocale()
+  const { t, locale, tr } = useLocale()
   const [stages, setStages] = useState<Stage[]>([])
   const [pipelines, setPipelines] = useState<Pipeline[]>([])
   const [pipelineId, setPipelineIdState] = useState('')
@@ -142,11 +142,11 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   }
 
   async function addPipeline() {
-    const name = window.prompt('Название новой воронки, например «Производство» или «Сервис»')?.trim()
+    const name = window.prompt(tr("Название новой воронки, например «Производство» или «Сервис»"))?.trim()
     if (!name) return
     const res = await fetch('/api/pipelines', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
     const json = await res.json().catch(() => ({}))
-    if (!res.ok) { alert(json.message || t('deals.removeFailed')); return }
+    if (!res.ok) { alert(tr(json.message) || t('deals.removeFailed')); return }
     setPipelineId(json.pipeline.id)
     load()
   }
@@ -348,7 +348,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, pipelineId: pipelineId || undefined, afterStageId: addingAfter === 'end' || !addingAfter ? undefined : addingAfter }),
     })
-    if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.message || t('deals.stageExists')); return }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); alert(tr(j.message) || t('deals.stageExists')); return }
     setNewStageName('')
     setAddingAfter(null)
     load()
@@ -362,7 +362,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     if (current && stageNameTaken(clean, stages.filter((s) => s.pipelineId === current.pipelineId), id)) { alert(t('deals.stageExists')); return }
     setStages((prev) => prev.map((s) => (s.id === id ? { ...s, name: clean } : s)))
     const res = await fetch(`/api/stages/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: clean }) })
-    if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.message || t('deals.renameFailed')) }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); alert(tr(j.message) || t('deals.renameFailed')) }
     load()
   }
 
@@ -375,7 +375,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     if (!confirm(t('deals.confirmRemoveStage'))) return
     const res = await fetch(`/api/stages/${id}`, { method: 'DELETE' })
     const json = await res.json()
-    if (!res.ok) { alert(json.message || t('deals.removeFailed')); return }
+    if (!res.ok) { alert(tr(json.message) || t('deals.removeFailed')); return }
     load()
   }
 
@@ -570,7 +570,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                               onChange={(e) => updateStageRequirements(stage.id, e.target.checked ? [...stage.requiredFields, key] : stage.requiredFields.filter((k) => k !== key))}
                               className="size-3.5"
                             />
-                            {label}
+                            {tr(label)}
                           </label>
                         ))}
                       </div>

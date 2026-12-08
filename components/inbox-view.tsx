@@ -139,7 +139,7 @@ export function InboxView({
   companies, teamMembers, isAdmin, initialFolders, layout,
 }: { companies: CompanyGroup[]; teamMembers: TeamMember[]; isAdmin: boolean; initialFolders: Folder[]; layout?: 'mobile' | 'desktop' }) {
   const router = useRouter()
-  const { t, locale } = useLocale()
+  const { t, locale, tr } = useLocale()
   const STATUS_LABELS = statusLabels(t)
   // Чаты, догруженные кнопкой «Загрузить ещё» или найденные поиском (их нет в первой порции с сервера).
   const [moreRows, setMoreRows] = useState<Record<string, Contact>>({})
@@ -561,7 +561,7 @@ export function InboxView({
           })
       const json = await res.json()
       if (!res.ok || !json.ok) {
-        setError(json.details?.error?.message || json.message || json.error || t('inbox.sendFailed'))
+        setError(json.details?.error?.message || tr(json.message || json.error) || t('inbox.sendFailed'))
         return
       }
       setDraft('')
@@ -609,7 +609,7 @@ export function InboxView({
       })
       const json = await res.json()
       if (!res.ok || !json.ok) {
-        setError(json.message || json.error || t('quickReplies.sendFailed'))
+        setError(tr(json.message || json.error) || t('quickReplies.sendFailed'))
         return
       }
       setPendingTemplate(null)
@@ -650,7 +650,7 @@ export function InboxView({
       const res = await fetch(endpoint, { method: 'POST', body: form })
       const json = await res.json()
       if (!res.ok || !json.ok) {
-        setError(json.details?.error?.message || json.message || json.error || t('inbox.sendFileFailed'))
+        setError(json.details?.error?.message || tr(json.message || json.error) || t('inbox.sendFileFailed'))
         return
       }
       router.refresh()
@@ -1028,7 +1028,7 @@ export function InboxView({
                   {m.type === 'audio' && !m.id.startsWith('tmp') && <VoiceTranscript messageId={m.id} transcript={m.transcript} />}
                   {m.body && <p className={`whitespace-pre-wrap break-words ${MEDIA_TYPES.has(m.type) ? 'mt-1.5' : ''}`}>{m.body}</p>}
                   <p className="mt-1 text-[10px] text-muted-foreground">{new Date(m.createdAt).toLocaleString(INTL_LOCALE[locale])}{m.status ? ` · ${m.status}` : ''}</p>
-                  {m.status === 'failed' && m.error && <p className="mt-1 break-words text-[11px] font-medium text-red-600">⚠ {m.error}</p>}
+                  {m.status === 'failed' && m.error && <p className="mt-1 break-words text-[11px] font-medium text-red-600">⚠ {tr(m.error)}</p>}
                 </div>
                 {m.direction === 'INBOUND' && (
                   <button onClick={() => setForwardMessage(m)} title={t('inbox.forward')} className="mb-1 block shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-muted md:hidden md:group-hover:block">
@@ -1418,7 +1418,7 @@ function ForwardModal({ message, allContacts, onClose, onDone }: {
   onClose: () => void
   onDone: () => void
 }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState('')
@@ -1438,7 +1438,7 @@ function ForwardModal({ message, allContacts, onClose, onDone }: {
         body: JSON.stringify({ contactIds: Array.from(selected) }),
       })
       const json = await res.json()
-      if (!res.ok) { setResult(json.message || json.error || t('inbox.forwardFailed')); return }
+      if (!res.ok) { setResult(tr(json.message || json.error) || t('inbox.forwardFailed')); return }
       setResult(t('inbox.forwardResult', { sent: json.sent, failed: json.failed }))
       setTimeout(onDone, 800)
     } catch {
@@ -1453,7 +1453,7 @@ function ForwardModal({ message, allContacts, onClose, onDone }: {
       <div className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{t('inbox.forwardMessage')}</h3>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
         <div className="mb-3 rounded-xl bg-muted p-3 text-xs text-muted-foreground">{MEDIA_TYPES.has(message.type) ? `📎 ${t('inbox.attachment')}` : message.body}</div>
         <p className="mb-2 text-xs text-muted-foreground">{t('inbox.forwardTo')}</p>
@@ -1484,13 +1484,13 @@ function FolderPopover({ contactId, folders, onToggle, onCreate, onClose }: {
   onCreate: (name: string) => void
   onClose: () => void
 }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [newName, setNewName] = useState('')
   return (
     <div className="absolute right-3 top-10 z-20 w-56 rounded-2xl border border-border bg-card p-3 shadow-xl" onClick={(e) => e.stopPropagation()}>
       <div className="mb-2 flex items-center justify-between">
         <p className="text-xs font-semibold text-muted-foreground">{t('inbox.folders')}</p>
-        <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-5 place-items-center rounded-full hover:bg-muted"><X className="size-3" /></button>
+        <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-5 place-items-center rounded-full hover:bg-muted"><X className="size-3" /></button>
       </div>
       <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
         {folders.length === 0 && <p className="text-xs text-muted-foreground">{t('inbox.noFoldersYet')}</p>}
@@ -1531,7 +1531,7 @@ function ManageFoldersModal({ folders, onCreate, onRename, onDelete, onClose }: 
   onDelete: (id: string) => void
   onClose: () => void
 }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [newName, setNewName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
@@ -1541,7 +1541,7 @@ function ManageFoldersModal({ folders, onCreate, onRename, onDelete, onClose }: 
       <div className="w-full max-w-sm rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{t('inbox.chatFolders')}</h3>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
         <div className="flex flex-col gap-1.5">
           {folders.map((f) => (

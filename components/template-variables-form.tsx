@@ -15,7 +15,7 @@ type ContactHint = { name?: string | null; waId?: string | null; companyName?: s
 // голых номеров, и для известных подписей сразу подставляем значение из
 // карточки контакта (менеджер может поправить руками перед отправкой).
 export function TemplateVariablesForm({ template, contact, sending, submitLabel, onSend, onCancel }: { template: TemplateT; contact: ContactHint; sending: boolean; submitLabel?: string; onSend: (variables: string[]) => void; onCancel: () => void }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const numbers = extractTemplateVariables(template.body)
   const labels = template.variableLabels ?? []
   const [values, setValues] = useState<string[]>(() => numbers.map((_, i) => (labels[i] ? guessAutoFillValue(labels[i], contact) : '')))
@@ -25,7 +25,7 @@ export function TemplateVariablesForm({ template, contact, sending, submitLabel,
     <div className="rounded-xl border border-border bg-card p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-semibold">{template.displayName || template.name}</p>
-        <button onClick={onCancel} aria-label="Закрыть" className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted"><X className="size-3.5" /></button>
+        <button onClick={onCancel} aria-label={tr("Закрыть")} className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted"><X className="size-3.5" /></button>
       </div>
       {template.body && <p className="mb-3 whitespace-pre-wrap rounded-lg bg-muted p-2.5 text-xs text-muted-foreground">{template.body}</p>}
       <div className="flex flex-col gap-2">

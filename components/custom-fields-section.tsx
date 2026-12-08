@@ -21,7 +21,7 @@ const ENDPOINTS = {
 export function CustomFieldsSection({
   kind, values, onValueChange,
 }: { kind: 'deal' | 'contact'; values: Value[]; onValueChange: (fieldId: string, value: string) => void }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const ep = ENDPOINTS[kind]
   const [fields, setFields] = useState<FieldRow[]>([])
   const [groups, setGroups] = useState<Group[]>([])
@@ -158,7 +158,7 @@ export function CustomFieldsSection({
               w-full и w-28: побеждал w-full, и поле названия сжималось в узкую полоску. */}
           <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && createField()} placeholder={t('customFields.fieldNamePlaceholder')} aria-label={t('customFields.fieldNamePlaceholder')} className={inp} />
           <div className="flex gap-2">
-            <select value={newType} onChange={(e) => setNewType(e.target.value as FieldType)} aria-label="Тип поля" className={`${inpBase} w-32 shrink-0`}>
+            <select value={newType} onChange={(e) => setNewType(e.target.value as FieldType)} aria-label={tr("Тип поля")} className={`${inpBase} w-32 shrink-0`}>
               <option value="TEXT">{t('customFields.typeText')}</option>
               <option value="NUMBER">{t('customFields.typeNumber')}</option>
               <option value="DATE">{t('customFields.typeDate')}</option>

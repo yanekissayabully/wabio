@@ -169,7 +169,7 @@ function AutomationForm({
   onSaved: (a: Automation) => void
   onCancel: () => void
 }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const ACTION_LABELS = actionLabels(t)
   const [name, setName] = useState(initial?.name ?? '')
   const [trigger, setTrigger] = useState(() => initTriggerState(initial?.triggerType, initial?.triggerConfig))
@@ -208,7 +208,7 @@ function AutomationForm({
     const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, triggerType: trigger.triggerType, triggerConfig: triggerStateToConfig(trigger), actions }) })
     const json = await res.json().catch(() => null)
     setSaving(false)
-    if (!res.ok || !json?.ok) { setError(json?.message || t('automations.saveFailed')); return }
+    if (!res.ok || !json?.ok) { setError(tr(json?.message) || t('automations.saveFailed')); return }
     onSaved(json.automation)
   }
 

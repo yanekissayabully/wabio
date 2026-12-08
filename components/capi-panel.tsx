@@ -16,7 +16,7 @@ const btn = 'rounded-full border border-border bg-card px-4 py-2 text-sm font-se
 // отправляют в Meta, журнал отправок и последние обращения из рекламы.
 // Логика — lib/capi.ts; доступно владельцу и администраторам.
 export function CapiPanel() {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [data, setData] = useState<Data | null>(null)
   const [form, setForm] = useState<Settings | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -64,7 +64,7 @@ export function CapiPanel() {
         setForm((f) => (f ? { ...f, datasetId: json.datasetId } : f))
         return { ok: true, text: t('capi.datasetOk') }
       }
-      return { ok: false, text: json.message ?? t('capi.saveFailed') }
+      return { ok: false, text: tr(json.message) ?? t('capi.saveFailed') }
     })
 
   const sendTest = () =>
@@ -75,14 +75,14 @@ export function CapiPanel() {
         body: JSON.stringify({ ctwaClid: test.ctwaClid, eventName: test.eventName, value: test.value ? Number(test.value) : undefined }),
       })
       const json = await res.json().catch(() => ({}))
-      return { ok: res.ok, text: res.ok ? t('capi.testOk') : json.error ?? json.message ?? t('capi.saveFailed') }
+      return { ok: res.ok, text: res.ok ? t('capi.testOk') : json.error ?? tr(json.message) ?? t('capi.saveFailed') }
     })
 
   const retry = (id: string) =>
     run(`retry-${id}`, async () => {
       const res = await fetch(`/api/capi/events/${id}/retry`, { method: 'POST' })
       const json = await res.json().catch(() => ({}))
-      return { ok: res.ok, text: res.ok ? t('capi.testOk') : json.error ?? t('capi.saveFailed') }
+      return { ok: res.ok, text: res.ok ? t('capi.testOk') : tr(json.error) ?? t('capi.saveFailed') }
     })
 
   const statusStyle = (s: string) => (s === 'SENT' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')

@@ -12,7 +12,7 @@ export type TagT = { id: string; name: string; color: string }
 // каталога компании, DELETE на endpoint/{tagId} снимает тег с этой сущности
 // (сам тег в каталоге компании остаётся).
 export function TagPicker({ tags, endpoint, onChanged }: { tags: TagT[]; endpoint: string; onChanged: () => void }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [allTags, setAllTags] = useState<TagT[]>([])
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
@@ -41,7 +41,7 @@ export function TagPicker({ tags, endpoint, onChanged }: { tags: TagT[]; endpoin
     const body = typeof nameOrTag === 'string' ? { name: nameOrTag } : { tagId: nameOrTag.id }
     const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     const json = await res.json().catch(() => null)
-    if (!res.ok) { setError(json?.message || t('tagPicker.addFailed')); return }
+    if (!res.ok) { setError(tr(json?.message) || t('tagPicker.addFailed')); return }
     setInput('')
     onChanged()
   }

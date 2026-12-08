@@ -93,7 +93,7 @@ export function triggerStateToConfig(s: TriggerState) {
 // (AutomationsPanel) и визуальных цепочек (FlowsPanel), чтобы "ключевые
 // слова" и "рабочие часы" выглядели и вели себя одинаково в обоих местах.
 export function TriggerFields({ state, onChange, types = BASE_TRIGGERS, pipelines = [], stages = [] }: { state: TriggerState; onChange: (next: TriggerState) => void; types?: TriggerType[]; pipelines?: PipelineOpt[]; stages?: StageOpt[] }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const TRIGGER_LABELS = triggerLabels(t)
   const DAYS = weekDays(t)
   return (
@@ -176,7 +176,7 @@ export function TriggerFields({ state, onChange, types = BASE_TRIGGERS, pipeline
                 onClick={() => onChange({ ...state, docTypes: new Set(state.docTypes.has(v) ? [...state.docTypes].filter((x) => x !== v) : [...state.docTypes, v]) })}
                 className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${state.docTypes.has(v) ? 'bg-ink text-ink-foreground' : 'bg-muted text-muted-foreground'}`}
               >
-                {label}
+                {tr(label)}
               </button>
             ))}
           </div>

@@ -203,7 +203,7 @@ function FlowEditor({
   onSaved: (f: Flow) => void
   onCancel: () => void
 }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const NODE_LABELS = nodeTypeLabels(t)
   const [name, setName] = useState(initial?.name ?? '')
   const [trigger, setTrigger] = useState(() => initTriggerState(initial?.triggerType, initial?.triggerConfig))
@@ -266,7 +266,7 @@ function FlowEditor({
     })
     const json = await res.json().catch(() => null)
     setSaving(false)
-    if (!res.ok || !json?.ok) { setError(json?.message || t('automations.saveFailed')); return }
+    if (!res.ok || !json?.ok) { setError(tr(json?.message) || t('automations.saveFailed')); return }
     onSaved(json.flow)
   }
 

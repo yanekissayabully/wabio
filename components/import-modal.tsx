@@ -34,7 +34,7 @@ export function ImportModal({
   onClose: () => void
   onDone: () => void
 }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const DELIMITERS = delimiters(t)
   const [delimiter, setDelimiter] = useState(';')
   const [skipFirstRow, setSkipFirstRow] = useState(true)
@@ -75,7 +75,7 @@ export function ImportModal({
           setMapping(guessed)
         }
       },
-      error: (err) => setError(err.message || t('importModal.readFailed')),
+      error: (err) => setError(tr(err.message) || t('importModal.readFailed')),
     })
   }
 
@@ -106,7 +106,7 @@ export function ImportModal({
         }),
       })
       const json = await res.json()
-      if (!res.ok) { setError(json.message || t('importModal.importFailed')); return }
+      if (!res.ok) { setError(tr(json.message) || t('importModal.importFailed')); return }
       setResult(json)
       onDone()
     } catch {
@@ -121,7 +121,7 @@ export function ImportModal({
       <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-semibold">{kind === 'contacts' ? t('importModal.titleContacts') : t('importModal.titleDeals')}</h3>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
         </div>
 
         {result ? (
@@ -198,7 +198,7 @@ export function ImportModal({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="flex flex-col gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">{t('importModal.createTagOptional')}</span>
-                    <input value={tagName} onChange={(e) => setTagName(e.target.value)} placeholder={`импорт_${new Date().toISOString().slice(5, 10).replace('-', '')}`} className={inp} />
+                    <input value={tagName} onChange={(e) => setTagName(e.target.value)} placeholder={tr("импорт_{0}", new Date().toISOString().slice(5, 10).replace('-', ''))} className={inp} />
                   </label>
                   {kind === 'deals' && stages && (
                     <label className="flex flex-col gap-1.5">

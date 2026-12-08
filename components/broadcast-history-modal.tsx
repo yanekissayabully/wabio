@@ -49,7 +49,7 @@ function recipientStatusLabel(t: (key: string) => string, r: RecipientRow): { te
 // прочитано, кто пропущен и почему). Раньше после отправки была только
 // сиюминутная сводка "отправлено X/не удалось Y", которая никуда не сохранялась.
 export function BroadcastHistoryModal({ initialBroadcastId, onClose }: { initialBroadcastId?: string; onClose: () => void }) {
-  const { t, locale } = useLocale()
+  const { t, locale, tr } = useLocale()
   const [list, setList] = useState<BroadcastListItem[] | null>(null)
   const [detail, setDetail] = useState<BroadcastDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
@@ -92,7 +92,7 @@ export function BroadcastHistoryModal({ initialBroadcastId, onClose }: { initial
                 <Download className="size-4" />
               </a>
             )}
-            <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+            <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="grid size-8 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
           </div>
         </div>
 

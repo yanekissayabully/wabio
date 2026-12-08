@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { DEFAULT_LOCALE, translations, type Locale } from './translations'
+import { translatePhrase } from './phrases'
 
 const STORAGE_KEY = 'wabio-locale'
 
@@ -9,6 +10,8 @@ type Ctx = {
   locale: Locale
   setLocale: (locale: Locale) => void
   t: (key: string, vars?: Record<string, string | number>) => string
+  /** Перевод по русскому тексту (lib/i18n/phrases.ts); {0}, {1} — подстановки. Неизвестный текст остаётся как есть. */
+  tr: (ru: string | null | undefined, ...args: unknown[]) => string
 }
 
 const LocaleContext = createContext<Ctx | null>(null)
@@ -48,7 +51,9 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     [locale],
   )
 
-  return <LocaleContext.Provider value={{ locale, setLocale, t }}>{children}</LocaleContext.Provider>
+  const tr = useCallback((ru: string | null | undefined, ...args: unknown[]) => translatePhrase(ru, locale, args), [locale])
+
+  return <LocaleContext.Provider value={{ locale, setLocale, t, tr }}>{children}</LocaleContext.Provider>
 }
 
 export function useLocale() {

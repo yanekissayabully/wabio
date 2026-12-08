@@ -3,12 +3,14 @@
 import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useState } from 'react'
 import { X, Trash2, Star } from 'lucide-react'
+import { useLocale } from '@/lib/i18n/context'
 
 type Pipeline = { id: string; name: string; isDefault: boolean; sources: string[] }
 type Source = { id: string; label: string }
 
 // Настройка воронки: название, с каких номеров и аккаунтов сюда падают новые заявки, основная, удаление.
 export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineId: string; onClose: () => void; onChanged: (deletedId?: string) => void }) {
+  const { tr } = useLocale()
   const [pipeline, setPipeline] = useState<Pipeline | null>(null)
   const [all, setAll] = useState<Pipeline[]>([])
   const [sources, setSources] = useState<Source[]>([])
@@ -37,7 +39,7 @@ export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineI
     const res = await fetch(`/api/pipelines/${pipelineId}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
     const d = res ? await res.json().catch(() => ({})) : {}
     setBusy(false)
-    if (!res?.ok) { setError(d.message || 'Не получилось'); return false }
+    if (!res?.ok) { setError(tr(d.message) || tr("Не получилось")); return false }
     return true
   }
 
@@ -47,24 +49,24 @@ export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineI
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-lg font-semibold">Настройка воронки</h3>
-          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label="Закрыть" className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
+          <h3 className="font-display text-lg font-semibold">{tr("Настройка воронки")}</h3>
+          <EscapeClose onClose={onClose} /><button onClick={onClose} aria-label={tr("Закрыть")} className="rounded-full p-1.5 hover:bg-muted"><X className="size-4" /></button>
         </div>
 
-        <label className="mt-4 block text-xs font-semibold text-muted-foreground">Название</label>
+        <label className="mt-4 block text-xs font-semibold text-muted-foreground">{tr("Название")}</label>
         <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary" />
 
-        <p className="mt-5 text-sm font-semibold">Куда падают новые заявки</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">Отметьте номера и аккаунты, заявки с которых создаются в этой воронке. Остальные идут в основную.</p>
+        <p className="mt-5 text-sm font-semibold">{tr("Куда падают новые заявки")}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{tr("Отметьте номера и аккаунты, заявки с которых создаются в этой воронке. Остальные идут в основную.")}</p>
         <div className="mt-2 flex flex-col gap-1.5">
-          {sources.length === 0 && <p className="text-xs text-muted-foreground">Каналы ещё не подключены.</p>}
+          {sources.length === 0 && <p className="text-xs text-muted-foreground">{tr("Каналы ещё не подключены.")}</p>}
           {sources.map((s) => {
             const other = owner(s.id)
             return (
               <label key={s.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm">
                 <input type="checkbox" checked={picked.has(s.id)} onChange={() => { const n = new Set(picked); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); setPicked(n) }} className="size-4" />
                 <span className="min-w-0 flex-1 truncate">{s.label}</span>
-                {other && !picked.has(s.id) && <span className="shrink-0 text-[11px] text-muted-foreground">сейчас: {other.name}</span>}
+                {other && !picked.has(s.id) && <span className="shrink-0 text-[11px] text-muted-foreground">{tr("сейчас:")}{" "}{other.name}</span>}
               </label>
             )
           })}
@@ -77,24 +79,24 @@ export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineI
             onClick={async () => { if (await call('PATCH', { name, sources: [...picked] })) { onChanged(); onClose() } }}
             className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
-            Сохранить
+            {tr("Сохранить")}
           </button>
           {!pipeline.isDefault && (
             <button disabled={busy} onClick={async () => { if (await call('PATCH', { isDefault: true })) { onChanged(); onClose() } }} className="flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold disabled:opacity-50">
-              <Star className="size-4" />Сделать основной
+              <Star className="size-4" />{tr("Сделать основной")}
             </button>
           )}
           {!pipeline.isDefault && (
             <button
               disabled={busy}
-              onClick={async () => { if (window.confirm(`Удалить воронку «${pipeline.name}» вместе с её этапами?`) && (await call('DELETE'))) { onChanged(pipelineId); onClose() } }}
+              onClick={async () => { if (window.confirm(tr("Удалить воронку «{0}» вместе с её этапами?", pipeline.name)) && (await call('DELETE'))) { onChanged(pipelineId); onClose() } }}
               className="ml-auto flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
             >
-              <Trash2 className="size-4" />Удалить
+              <Trash2 className="size-4" />{tr("Удалить")}
             </button>
           )}
         </div>
-        {pipeline.isDefault && <p className="mt-3 text-xs text-muted-foreground">Это основная воронка: сюда попадают заявки со всех каналов, которые не отмечены в других воронках.</p>}
+        {pipeline.isDefault && <p className="mt-3 text-xs text-muted-foreground">{tr("Это основная воронка: сюда попадают заявки со всех каналов, которые не отмечены в других воронках.")}</p>}
       </div>
     </div>
   )

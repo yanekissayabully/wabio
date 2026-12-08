@@ -30,7 +30,7 @@ function statusLabels(t: (key: string) => string): Record<string, { text: string
 // WABA), поэтому при создании шаблона номер нужно выбирать явно — раньше
 // молча брался первый попавшийся, что и путало, с какого номера шлётся рассылка.
 export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccounts: Account[]; canManage: boolean }) {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const statusLabel = statusLabels(t)
   const [templates, setTemplates] = useState<Template[]>([])
   const [search, setSearch] = useState('')
@@ -97,7 +97,7 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
       })
       const json = await res.json()
       if (!res.ok || !json.ok) {
-        setMessage(json.message || json.error || t('templates.createFailed'))
+        setMessage(tr(json.message || json.error) || t('templates.createFailed'))
         return
       }
       setDisplayName(''); setText(''); setOpen(false)
@@ -212,7 +212,7 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
       })
       const json = await res.json()
       if (!res.ok) {
-        setBroadcastResult(json.message || json.error || t('templates.broadcastFailed'))
+        setBroadcastResult(tr(json.message || json.error) || t('templates.broadcastFailed'))
         return
       }
       const skipped = json.skipped || 0
@@ -268,9 +268,9 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
               <option value="MARKETING">{t('templates.categoryMarketing')}</option>
             </select>
             <select value={language} onChange={(e) => setLanguage(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary sm:w-28">
-              <option value="ru">Русский</option>
+              <option value="ru">{tr("Русский")}</option>
               <option value="en_US">English</option>
-              <option value="kk">Қазақша</option>
+              <option value="kk">{tr("Қазақша")}</option>
             </select>
           </div>
           <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t('templates.textPlaceholder')} rows={3} className="rounded-lg border border-border bg-background p-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30" />

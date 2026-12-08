@@ -26,7 +26,7 @@ declare global {
 // из приложения). См. handleConnect(coexistence).
 export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
   const router = useRouter()
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const [sdkReady, setSdkReady] = useState(false)
   const [status, setStatus] = useState<'idle' | 'connecting' | 'success' | 'error'>('idle')
   const [message, setMessage] = useState('')
@@ -118,7 +118,7 @@ export function WhatsAppConnect({ onConnected }: { onConnected?: () => void }) {
         router.refresh()
       } else {
         setStatus('error')
-        setMessage(json.message || json.error || t('whatsappConnect.connectFailed'))
+        setMessage(tr(json.message || json.error) || t('whatsappConnect.connectFailed'))
       }
     } catch {
       setStatus('error')
