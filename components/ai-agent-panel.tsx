@@ -40,6 +40,12 @@ export function AiAgentPanel() {
   const [keywords, setKeywords] = useState('')
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [error, setError] = useState('')
+  const [noKey, setNoKey] = useState(false)
+
+  // Без ключа OpenAI продавец молча не ответит ни одному клиенту — предупреждаем прямо здесь.
+  useEffect(() => {
+    fetch('/api/ai/settings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && !d.configured) setNoKey(true) }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     fetch('/api/ai/agent')
@@ -91,6 +97,12 @@ export function AiAgentPanel() {
             {agent.enabled ? tr("Включён") : tr("Выключен")}
           </button>
         </div>
+        {noKey && (
+          <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            {tr("AI-продавец не сможет отвечать, пока не подключён ключ OpenAI компании.")}{" "}
+            <a href="/inbox?tab=settings&section=ai" className="font-semibold underline">{tr("Подключить ключ")}</a>
+          </p>
+        )}
 
         {!meta.hasKnowledge && (
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

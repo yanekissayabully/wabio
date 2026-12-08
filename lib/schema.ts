@@ -17,11 +17,7 @@ function abs(path: string) {
 }
 
 // Организация — рендерится один раз в app/layout.tsx, действует на весь
-// сайт. Телефон с сайта (+7 777 000-00-00, см. Contact() в
-// app/[[...slug]]/page.tsx) — очевидный плейсхолдер, не настоящий номер,
-// поэтому в машиночитаемые данные его не кладём (Google может вытащить его
-// в Knowledge Panel как реальный контакт — вводить в заблуждение не стоит),
-// хотя текстом на странице он и показан.
+// сайт. Телефон тот же, что на странице контактов (Contact() в app/[[...slug]]/page.tsx).
 export function organizationSchema() {
   return {
     '@type': 'Organization',
@@ -31,6 +27,7 @@ export function organizationSchema() {
     logo: { '@type': 'ImageObject', url: LOGO_URL, width: 256, height: 256 },
     description: 'Официальный WhatsApp Business API для команд, которые растут: общий чат, CRM, автоматизация и аналитика в одном рабочем пространстве.',
     email: 'crmbolat@outlook.com',
+    telephone: '+7 700 692 2481',
     address: { '@type': 'PostalAddress', addressLocality: 'Алматы', addressCountry: 'KZ' },
   }
 }

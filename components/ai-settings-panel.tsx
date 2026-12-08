@@ -9,6 +9,7 @@ type Data = {
   settings: { enabled: boolean; knowledge: string; tone: string; monthlyLimitUsd: number; hasOwnKey: boolean; apiKeyLast4: string | null }
   usage: { costUsd: number; requests: number }
   configured: boolean
+  platformKey?: boolean
   dealCount: number
 }
 
@@ -16,7 +17,7 @@ const TEXT = {
   ru: {
     title: 'AI-помощник',
     subtitle: 'Черновики ответов, сводка переписки и расшифровка голосовых. AI никогда не пишет клиенту сам — только предлагает.',
-    notConfigured: 'AI ещё не подключён на сервере. Напишите в поддержку.',
+    notConfigured: 'AI работает на ключе OpenAI вашей компании. Подключите его ниже — это пара минут, после этого появятся черновики, сводки, расшифровка голосовых и AI-продавец.',
     enabled: 'AI включён',
     tone: 'Тон ответов',
     tones: { business: 'Деловой — вежливо и по делу', friendly: 'Дружелюбный — тепло и просто', brief: 'Краткий — только суть' } as Record<string, string>,
@@ -27,8 +28,8 @@ const TEXT = {
     saved: 'Сохранено',
     usage: (cost: string, limit: string, n: number) => `В этом месяце: $${cost} из $${limit} · запросов: ${n}. Лимит обновляется 1-го числа.`,
     ownUsage: (cost: string, n: number) => `Работает на вашем ключе OpenAI: оценка расхода в этом месяце $${cost} · запросов: ${n}. Наш лимит не действует.`,
-    ownKey: 'Свой ключ OpenAI',
-    ownKeyHint: 'Подключите ключ со своего аккаунта platform.openai.com — AI будет работать за ваш счёт и без нашего месячного лимита. Ключ хранится в зашифрованном виде и никому не показывается.',
+    ownKey: 'Ключ OpenAI',
+    ownKeyHint: 'Создайте ключ на platform.openai.com → API keys и пополните там баланс. Запросы идут с вашего ключа, за них вы платите OpenAI напрямую по их тарифам — Wabio за AI ничего не берёт. Ключ хранится в зашифрованном виде и никому не показывается.',
     ownKeyActive: (last4: string) => `Подключён ключ …${last4}`,
     keyPlaceholder: 'sk-…',
     connect: 'Подключить',
@@ -38,7 +39,7 @@ const TEXT = {
   kk: {
     title: 'AI-көмекші',
     subtitle: 'Жауап жобалары, хат алмасу түйіндемесі және дауыстық хабарламаларды мәтінге айналдыру. AI клиентке өзі ешқашан жазбайды — тек ұсынады.',
-    notConfigured: 'AI серверде әлі қосылмаған. Қолдау қызметіне жазыңыз.',
+    notConfigured: 'AI компанияңыздың OpenAI кілтімен жұмыс істейді. Оны төменде қосыңыз — бірнеше минут қана, содан кейін жауап жобалары, түйіндемелер, дауыстық хабарламаларды мәтінге айналдыру және AI-сатушы қолжетімді болады.',
     enabled: 'AI қосулы',
     tone: 'Жауап үні',
     tones: { business: 'Іскерлік — сыпайы әрі нақты', friendly: 'Достық — жылы әрі қарапайым', brief: 'Қысқа — тек мәні' } as Record<string, string>,
@@ -49,8 +50,8 @@ const TEXT = {
     saved: 'Сақталды',
     usage: (cost: string, limit: string, n: number) => `Осы айда: $${cost} / $${limit} · сұраулар: ${n}. Лимит айдың 1-інде жаңарады.`,
     ownUsage: (cost: string, n: number) => `Сіздің OpenAI кілтіңізбен жұмыс істейді: осы айдағы шығын бағасы $${cost} · сұраулар: ${n}. Біздің лимит қолданылмайды.`,
-    ownKey: 'Өз OpenAI кілтіңіз',
-    ownKeyHint: 'platform.openai.com аккаунтыңыздағы кілтті қосыңыз — AI сіздің есебіңізден және біздің айлық лимитсіз жұмыс істейді. Кілт шифрланған түрде сақталады және ешкімге көрсетілмейді.',
+    ownKey: 'OpenAI кілті',
+    ownKeyHint: 'platform.openai.com → API keys бөлімінде кілт жасап, сол жерде балансты толтырыңыз. Сұраулар сіздің кілтіңізден жіберіледі, олар үшін OpenAI-ға олардың тарифтері бойынша тікелей төлейсіз — Wabio AI үшін ақы алмайды. Кілт шифрланған түрде сақталады және ешкімге көрсетілмейді.',
     ownKeyActive: (last4: string) => `…${last4} кілті қосылған`,
     keyPlaceholder: 'sk-…',
     connect: 'Қосу',
@@ -60,7 +61,7 @@ const TEXT = {
   en: {
     title: 'AI assistant',
     subtitle: 'Reply drafts, conversation summaries, and voice message transcription. AI never messages customers on its own — it only makes suggestions.',
-    notConfigured: 'AI isn’t set up on the server yet. Contact support.',
+    notConfigured: 'AI runs on your company’s own OpenAI key. Connect it below — it takes a couple of minutes, and then reply drafts, summaries, voice transcription and the AI seller become available.',
     enabled: 'AI enabled',
     tone: 'Reply tone',
     tones: { business: 'Professional — polite and to the point', friendly: 'Friendly — warm and casual', brief: 'Brief — just the essentials' } as Record<string, string>,
@@ -71,8 +72,8 @@ const TEXT = {
     saved: 'Saved',
     usage: (cost: string, limit: string, n: number) => `This month: $${cost} of $${limit} · requests: ${n}. Limit resets on the 1st.`,
     ownUsage: (cost: string, n: number) => `Using your OpenAI key: estimated spend this month $${cost} · requests: ${n}. Our limit doesn’t apply.`,
-    ownKey: 'Your OpenAI key',
-    ownKeyHint: 'Connect a key from your platform.openai.com account. AI will run at your expense, with no monthly limit from us. Your key is encrypted and never shown to anyone.',
+    ownKey: 'OpenAI key',
+    ownKeyHint: 'Create a key at platform.openai.com → API keys and top up your balance there. Requests go through your key and you pay OpenAI directly at their rates — Wabio charges nothing for AI. The key is encrypted and never shown to anyone.',
     ownKeyActive: (last4: string) => `Key connected …${last4}`,
     keyPlaceholder: 'sk-…',
     connect: 'Connect',
@@ -160,7 +161,7 @@ export function AiSettingsPanel() {
       <p className="mt-1 text-right text-[11px] text-muted-foreground">{knowledge.length} / 4000</p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">{data.settings.hasOwnKey ? tx.ownUsage(data.usage.costUsd.toFixed(2), data.usage.requests) : tx.usage(data.usage.costUsd.toFixed(2), data.settings.monthlyLimitUsd.toFixed(0), data.usage.requests)}</p>
+        <p className="text-xs text-muted-foreground">{!data.settings.hasOwnKey && !data.platformKey ? '' : data.settings.hasOwnKey ? tx.ownUsage(data.usage.costUsd.toFixed(2), data.usage.requests) : tx.usage(data.usage.costUsd.toFixed(2), data.settings.monthlyLimitUsd.toFixed(0), data.usage.requests)}</p>
         <button onClick={save} disabled={status === 'saving'} className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {status === 'saved' ? tx.saved : tx.save}
         </button>

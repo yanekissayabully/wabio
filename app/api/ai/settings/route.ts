@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const [settings, usage, dealCount] = await Promise.all([getAiSettings(user.companyId), getAiUsage(user.companyId), db.deal.count({ where: { companyId: user.companyId } })])
   // Сам ключ в браузер не отдаём — только признак и последние 4 символа.
   const { apiKey, ...safe } = settings
-  return Response.json({ settings: { ...safe, hasOwnKey: !!apiKey }, usage, configured: !!process.env.OPENAI_API_KEY || !!apiKey, dealCount })
+  return Response.json({ settings: { ...safe, hasOwnKey: !!apiKey }, usage, configured: !!process.env.OPENAI_API_KEY || !!apiKey, platformKey: !!process.env.OPENAI_API_KEY, dealCount })
 }
 
 export async function PUT(req: NextRequest) {

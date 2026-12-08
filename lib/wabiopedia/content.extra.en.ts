@@ -246,8 +246,8 @@ export const extraChaptersEn: { after: string; chapter: Chapter }[] = [
             ['h3', 'Setup'],
             ['p', 'In "Settings → AI assistant" («Настройки → AI-помощник»), the owner or admin chooses a reply tone (professional, friendly, or concise) and fills in "What AI should know about the company" — information not stored in your CRM, such as shipping, payment, warranty, address, and business hours. Up to 4,000 characters.'],
             ['note', 'AI buttons appear in chat only when AI is enabled. If you do not see them, ask your admin to check the "AI assistant" («AI-помощник») section.'],
-            ['h3', 'Usage limit and your own key'],
-            ['p', 'Your company has a monthly AI spending limit when using the Wabio key. It resets on the 1st of each month. If you need more AI usage, connect your own OpenAI key in the same section: AI will run on your account, without our limit. The key is stored in encrypted form, and only its last 4 characters are visible in the interface.'],
+            ['h3', 'Your OpenAI key'],
+            ['p', 'AI in Wabio runs on your company’s own OpenAI key: create one at platform.openai.com → API keys, top up your balance there and paste the key into “Settings → AI assistant”. You pay OpenAI directly at their rates; Wabio does not charge extra for AI. Until a key is connected, the AI buttons in chats are hidden, and the AI seller, conversation scoring and building apps with AI don’t work. The key is stored encrypted; only its last 4 characters are shown in the interface.'],
           ],
         },
         {

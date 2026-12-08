@@ -8,8 +8,9 @@ import { catalogForPrompt } from '@/lib/catalog'
 // Модели меняются переменными окружения; по умолчанию — проверенные на 23.11.2026:
 //  OPENAI_MODEL            — текст (черновики, сводки), gpt-6.2-sol ($2 / $10 за 1M токенов);
 //  OPENAI_TRANSCRIBE_MODEL — голосовые, gpt-transcribe ($0.0045 за минуту).
-// Расход каждой компании считается в AiUsage и ограничен AiSettings.monthlyLimitUsd (по умолчанию $10).
-// Если компания подключила свой ключ OpenAI (AiSettings.apiKey) — запросы идут с её ключа, за её счёт и без нашего лимита.
+// Модель Wabio: AI работает на ключе OpenAI компании (AiSettings.apiKey), клиент платит OpenAI сам.
+// Платформенный ключ (OPENAI_API_KEY) не задан; если его когда-нибудь добавить — запросы без своего ключа
+// пойдут через него с месячным лимитом AiSettings.monthlyLimitUsd, учёт в AiUsage.
 export const TEXT_MODEL = process.env.OPENAI_MODEL || 'gpt-6.2-sol'
 export const TRANSCRIBE_MODEL = process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-transcribe'
 
@@ -32,7 +33,7 @@ export class AiError extends Error {
 
 let platformClient: OpenAI | null = null
 function platformOpenai(): OpenAI {
-  if (!process.env.OPENAI_API_KEY) throw new AiError('not_configured', 'AI ещё не подключён: нет ключа OpenAI')
+  if (!process.env.OPENAI_API_KEY) throw new AiError('not_configured', 'Подключите ключ OpenAI компании в «Настройки → AI-помощник» — AI работает на вашем ключе')
   return (platformClient ??= new OpenAI())
 }
 
