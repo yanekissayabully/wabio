@@ -116,25 +116,27 @@ export function techArticleSchema(args: { headline: string; description: string;
 }
 
 // Готовые наборы из калькулятора — цены считаются из каталога, как в продукте.
-const pricingTiers = (locale: 'ru' | 'kk') => PRESETS.map((p) => ({ name: PRESET_TEXT[p.key][locale][0], price: basketPrice(p.seats, p.addons), description: PRESET_TEXT[p.key][locale][1] }))
+const pricingTiers = (locale: 'ru' | 'kk' | 'en') => PRESETS.map((p) => ({ name: PRESET_TEXT[p.key][locale][0], price: basketPrice(p.seats, p.addons), description: PRESET_TEXT[p.key][locale][1] }))
 
-export function pricingSchema(locale: 'ru' | 'kk' = 'ru') {
+export function pricingSchema(locale: 'ru' | 'kk' | 'en' = 'ru') {
   return {
     '@type': 'SoftwareApplication',
     name: 'Wabio',
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
     url: SITE_URL,
-    description: locale === 'kk'
-      ? 'Команданың WhatsApp арқылы клиенттермен байланысуына арналған SaaS-платформа: ортақ inbox, CRM, автоматтандыру және аналитика.'
-      : 'SaaS-платформа для общения команды с клиентами в WhatsApp: общий inbox, CRM, автоматизация и аналитика.',
+    description: {
+      kk: 'Команданың WhatsApp арқылы клиенттермен байланысуына арналған SaaS-платформа: ортақ inbox, CRM, автоматтандыру және аналитика.',
+      ru: 'SaaS-платформа для общения команды с клиентами в WhatsApp: общий inbox, CRM, автоматизация и аналитика.',
+      en: 'A SaaS platform for teams talking to customers on WhatsApp: shared inbox, CRM, automation and analytics.',
+    }[locale],
     offers: pricingTiers(locale).map((tier) => ({
       '@type': 'Offer',
       name: tier.name,
       price: tier.price,
       priceCurrency: 'KZT',
       description: tier.description,
-      url: `${SITE_URL}${locale === 'kk' ? '/kk' : ''}/pricing`,
+      url: `${SITE_URL}${locale === 'ru' ? '' : `/${locale}`}/pricing`,
     })),
     // aggregateRating сюда намеренно не добавляем — реальных отзывов/рейтинга
     // пока нет, а Google карает за выдуманные рейтинги в структурированных

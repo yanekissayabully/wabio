@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, Loader2 } from 'lucide-react'
 
-type Locale = 'ru' | 'kk'
+type Locale = 'ru' | 'kk' | 'en'
 
 const TEXT = {
   ru: {
@@ -23,6 +23,15 @@ const TEXT = {
     failed: 'Жіберу мүмкін болмады. Бізге crmbolat@outlook.com поштасына жазыңыз',
     tooMany: 'Өтінім тым көп — бір сағаттан кейін қайталаңыз',
     done: 'Өтінім жіберілді. Жақында хабарласамыз!',
+  },
+  en: {
+    name: 'Name', company: 'Company', email: 'Email', phone: 'Phone or WhatsApp', message: 'What would you like to improve',
+    submitPartner: 'Send application', submitContact: 'Send message',
+    note: 'We reply within a business day — on WhatsApp or by email.',
+    needContact: 'Please add a phone number or email so we can reply',
+    failed: 'Could not send. Please email us at crmbolat@outlook.com',
+    tooMany: 'Too many requests in a row — please try again in an hour',
+    done: 'Sent. We will be in touch soon!',
   },
 }
 

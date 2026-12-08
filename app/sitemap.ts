@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { MARKETING_SLUGS, slugToPath } from '@/lib/site-routes'
 import { chapters } from '@/lib/wabiopedia/content'
 import { chaptersKk } from '@/lib/wabiopedia/content.kk'
+import { chaptersEn } from '@/lib/wabiopedia/content.en'
 import type { Chapter } from '@/lib/wabiopedia/content'
 
 const BASE = 'https://wabio.kz'
@@ -42,8 +43,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   })
 
+  // Английская версия — те же пути под /en.
+  const marketingEn: MetadataRoute.Sitemap = MARKETING_SLUGS.map((slug) => {
+    const path = slugToPath(slug)
+    return {
+      url: `${BASE}/en${path === '/' ? '' : path}`,
+      lastModified: now,
+      changeFrequency: path === '/' ? 'weekly' : 'monthly',
+      priority: path === '/' ? 0.8 : slug[0] === 'blog' && slug.length > 1 ? 0.4 : 0.6,
+    }
+  })
+
   const wabiopediaRu = wabiopediaUrls(chapters, '/wabiopedia', now, 0.7)
   const wabiopediaKk = wabiopediaUrls(chaptersKk, '/kk/wabiopedia', now, 0.65)
+  const wabiopediaEn = wabiopediaUrls(chaptersEn, '/en/wabiopedia', now, 0.6)
 
-  return [...marketingRu, ...marketingKk, ...wabiopediaRu, ...wabiopediaKk]
+  return [...marketingRu, ...marketingKk, ...marketingEn, ...wabiopediaRu, ...wabiopediaKk, ...wabiopediaEn]
 }

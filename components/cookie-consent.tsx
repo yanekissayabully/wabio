@@ -12,11 +12,15 @@ const STORAGE_KEY = 'wabio-cookie-consent'
 // (Vercel Analytics — без cookies по умолчанию) — но баннер даёт явное место,
 // откуда потом включать необязательные (аналитика/маркетинг), не переделывая
 // разметку, плюс это ожидаемый элемент у любого реального SaaS-сайта.
-export function CookieConsent({locale='ru'}: {locale?: 'ru' | 'kk'}) {
+const TEXT = {
+  kk: { text: 'Біз сайттың жұмысы және сервисті жақсарту үшін cookie файлдарын пайдаланамыз. Толығырақ — ', policy: 'Құпиялылық саясатында', necessary: 'Тек қажеттілері', accept: 'Қабылдау', privacyHref: '/kk/privacy' },
+  ru: { text: 'Мы используем файлы cookie для работы сайта и улучшения сервиса. Подробнее — в ', policy: 'Политике конфиденциальности', necessary: 'Только необходимые', accept: 'Принять', privacyHref: '/privacy' },
+  en: { text: 'We use cookies to run the site and improve the service. Learn more in our ', policy: 'Privacy Policy', necessary: 'Necessary only', accept: 'Accept', privacyHref: '/en/privacy' },
+}
+
+export function CookieConsent({locale='ru'}: {locale?: 'ru' | 'kk' | 'en'}) {
   const [visible, setVisible] = useState(false)
-  const t = locale === 'kk'
-    ? { text: 'Біз сайттың жұмысы және сервисті жақсарту үшін cookie файлдарын пайдаланамыз. Толығырақ — ', policy: 'Құпиялылық саясатында', necessary: 'Тек қажеттілері', accept: 'Қабылдау', privacyHref: '/kk/privacy' }
-    : { text: 'Мы используем файлы cookie для работы сайта и улучшения сервиса. Подробнее — в ', policy: 'Политике конфиденциальности', necessary: 'Только необходимые', accept: 'Принять', privacyHref: '/privacy' }
+  const t = TEXT[locale]
 
   useEffect(() => {
     try {

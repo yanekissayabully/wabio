@@ -6,10 +6,15 @@ import { LangSwitch } from '@/components/lang-switch'
 import { JsonLd } from '@/components/json-ld'
 import { SiteLeadForm } from '@/components/site-lead-form'
 
-type Locale = 'ru' | 'kk'
+export type Locale = 'ru' | 'kk' | 'en'
+
+// Выбор текста по языку сайта: ru — корень, kk — /kk, en — /en.
+export const pick = <T,>(locale: Locale, v: { ru: T; kk: T; en: T }) => v[locale]
+export const localePrefix = (locale: Locale) => (locale === 'ru' ? '' : `/${locale}`)
 
 export const nav = [['Возможности','/features'],['Тарифы','/pricing'],['Интеграции','/integrations'],['Вабиопедия','/wabiopedia'],['Партнёрам','/partners'],['Блог','/blog']]
 const navKk = [['Мүмкіндіктер','/kk/features'],['Тарифтер','/kk/pricing'],['Интеграциялар','/kk/integrations'],['Вабиопедия','/kk/wabiopedia'],['Серіктестерге','/kk/partners'],['Блог','/kk/blog']]
+const navEn = [['Features','/en/features'],['Pricing','/en/pricing'],['Integrations','/en/integrations'],['Wabiopedia','/en/wabiopedia'],['Partners','/en/partners'],['Blog','/en/blog']]
 
 export function LogoBadge({size=36}: {size?: number}) {
   return <Image src="/wabio-logo-badge.png" alt="Wabio" width={size} height={size} className="rounded-[11px]" priority />
@@ -33,11 +38,9 @@ export function Eyebrow({children}: {children: React.ReactNode}) {
 }
 
 export function Header({locale='ru'}: {locale?: Locale}) {
-  const items = locale === 'kk' ? navKk : nav
-  const home = locale === 'kk' ? '/kk' : '/'
-  const t = locale === 'kk'
-    ? { login: 'Кіру', cta: 'WhatsApp қосу' }
-    : { login: 'Войти', cta: 'Подключить WhatsApp' }
+  const items = pick(locale, { ru: nav, kk: navKk, en: navEn })
+  const home = localePrefix(locale) || '/'
+  const t = pick(locale, { kk: { login: 'Кіру', cta: 'WhatsApp қосу' }, ru: { login: 'Войти', cta: 'Подключить WhatsApp' }, en: { login: 'Log in', cta: 'Connect WhatsApp' } })
   return <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-lg">
     <div className="container flex h-20 items-center justify-between gap-6">
       <Link href={home} className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight">
@@ -66,25 +69,34 @@ export function Header({locale='ru'}: {locale?: Locale}) {
 }
 
 export function Footer({locale='ru'}: {locale?: Locale}) {
-  const home = locale === 'kk' ? '/kk' : '/'
-  const p = locale === 'kk' ? '/kk' : ''
-  const t = locale === 'kk'
-    ? {
+  const home = localePrefix(locale) || '/'
+  const p = localePrefix(locale)
+  const t = pick(locale, {
+    kk: {
         tagline: 'Өсіп келе жатқан командаларға арналған ресми WhatsApp Business API.',
         product: 'Өнім', features: 'Мүмкіндіктер', pricing: 'Тарифтер', integrations: 'Интеграциялар',
         company: 'Компания', about: 'Біз туралы', blog: 'Блог', contact: 'Байланыс',
         partners: 'Серіктестерге', partnersProgram: 'Бағдарлама', docs: 'Құжаттама',
         legal: 'Заңды ақпарат', terms: 'Оферта', privacy: 'Құпиялылық', dataDeletion: 'Деректерді жою',
         copyright: '© 2026 Wabio. Meta-ның ресми Tech Provider-і.',
-      }
-    : {
+      },
+    ru: {
         tagline: 'Официальный WhatsApp Business API для команд, которые растут.',
         product: 'Продукт', features: 'Возможности', pricing: 'Тарифы', integrations: 'Интеграции',
         company: 'Компания', about: 'О нас', blog: 'Блог', contact: 'Контакты',
         partners: 'Партнёрам', partnersProgram: 'Программа', docs: 'Документация',
         legal: 'Юридическое', terms: 'Оферта', privacy: 'Конфиденциальность', dataDeletion: 'Удаление данных',
         copyright: '© 2026 Wabio. Официальный Tech Provider Meta.',
-      }
+      },
+    en: {
+        tagline: 'The official WhatsApp Business API for growing teams.',
+        product: 'Product', features: 'Features', pricing: 'Pricing', integrations: 'Integrations',
+        company: 'Company', about: 'About', blog: 'Blog', contact: 'Contact',
+        partners: 'Partners', partnersProgram: 'Program', docs: 'Docs',
+        legal: 'Legal', terms: 'Terms', privacy: 'Privacy', dataDeletion: 'Data deletion',
+        copyright: '© 2026 Wabio. Official Meta Tech Provider.',
+      },
+  })
   return <footer className="noise border-t border-border/70 bg-ink text-ink-foreground">
     <div className="container grid gap-12 py-16 md:grid-cols-[1.3fr_2fr]">
       <div>
@@ -100,7 +112,7 @@ export function Footer({locale='ru'}: {locale?: Locale}) {
           <Link className="w-fit transition-colors hover:text-primary" href={`${p}/features`}>{t.features}</Link>
           <Link className="w-fit transition-colors hover:text-primary" href={`${p}/pricing`}>{t.pricing}</Link>
           <Link className="w-fit transition-colors hover:text-primary" href={`${p}/integrations`}>{t.integrations}</Link>
-          <Link className="w-fit transition-colors hover:text-primary" href={locale === 'kk' ? '/kk/wabiopedia' : '/wabiopedia'}>Вабиопедия</Link>
+          <Link className="w-fit transition-colors hover:text-primary" href={`${p}/wabiopedia`}>{locale === 'en' ? 'Wabiopedia' : 'Вабиопедия'}</Link>
         </div></div>
         <div><p className="mb-4 font-display text-xs font-semibold uppercase tracking-widest text-ink-foreground/40">{t.company}</p><div className="flex flex-col gap-3 text-ink-foreground/65">
           <Link className="w-fit transition-colors hover:text-primary" href={`${p}/about`}>{t.about}</Link>
@@ -122,7 +134,8 @@ export function Footer({locale='ru'}: {locale?: Locale}) {
   </footer>
 }
 
-export function Shell({children, locale='ru', schema}: {children: React.ReactNode; locale?: Locale; schema?: object}) { return <>{schema && <JsonLd data={schema} />}<Header locale={locale} />{children}<Footer locale={locale} /><CookieConsent locale={locale} /></> }
+// lang на обёртке: корневой <html lang> общий для всех языков, а так читалки экрана и поисковики видят язык страницы.
+export function Shell({children, locale='ru', schema}: {children: React.ReactNode; locale?: Locale; schema?: object}) { return <div lang={locale}>{schema && <JsonLd data={schema} />}<Header locale={locale} />{children}<Footer locale={locale} /><CookieConsent locale={locale} /></div> }
 
 export function SectionTitle({eyebrow,title,desc}: {eyebrow?: string; title: string; desc?: string}) {
   return <div className="mx-auto mb-14 max-w-2xl text-center">
@@ -133,9 +146,11 @@ export function SectionTitle({eyebrow,title,desc}: {eyebrow?: string; title: str
 }
 
 export function Mockup({type='chat', locale='ru'}: {type?: string; locale?: Locale}) {
-  const t = locale === 'kk'
-    ? { status: type === 'analytics' ? 'Айлық есеп' : 'Қазір онлайн', conversion: 'Диалогтардың конверсиясы', greet: 'Сәлеметсіз бе! Немен көмектесе аламыз?', reply: 'Сату бөліміне WhatsApp қосқым келеді', done: 'Жарайды, баптауға көмектесемін.', placeholder: 'Хабарлама жазу...' }
-    : { status: type === 'analytics' ? 'Отчёт за месяц' : 'Сейчас онлайн', conversion: 'Конверсия диалогов', greet: 'Здравствуйте! Чем можем помочь?', reply: 'Хочу подключить WhatsApp для отдела продаж', done: 'Отлично, помогу с настройкой.', placeholder: 'Написать сообщение...' }
+  const t = pick(locale, {
+    kk: { status: type === 'analytics' ? 'Айлық есеп' : 'Қазір онлайн', conversion: 'Диалогтардың конверсиясы', greet: 'Сәлеметсіз бе! Немен көмектесе аламыз?', reply: 'Сату бөліміне WhatsApp қосқым келеді', done: 'Жарайды, баптауға көмектесемін.', placeholder: 'Хабарлама жазу...' },
+    ru: { status: type === 'analytics' ? 'Отчёт за месяц' : 'Сейчас онлайн', conversion: 'Конверсия диалогов', greet: 'Здравствуйте! Чем можем помочь?', reply: 'Хочу подключить WhatsApp для отдела продаж', done: 'Отлично, помогу с настройкой.', placeholder: 'Написать сообщение...' },
+    en: { status: type === 'analytics' ? 'Monthly report' : 'Online now', conversion: 'Chat conversion', greet: 'Hello! How can we help?', reply: 'I want to connect WhatsApp for my sales team', done: 'Great, I will help you set it up.', placeholder: 'Write a message...' },
+  })
   return <div className="relative mx-auto w-full max-w-[480px] overflow-hidden rounded-[28px] border border-border/70 bg-card p-3 shadow-[0_40px_80px_-32px_oklch(0.19_0.02_95_/_0.35)]">
     <div className="flex items-center justify-between border-b border-border/70 px-3 pb-3 text-xs font-semibold">
       <span className="flex items-center gap-2"><span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" /><span className="relative inline-flex size-2 rounded-full bg-primary" /></span>Wabio inbox</span>
@@ -171,9 +186,11 @@ export function FeatureCard({icon: Icon, title, text, className='', children}: {
 }
 
 export function CTA({locale='ru'}: {locale?: Locale}) {
-  const t = locale === 'kk'
-    ? { title1: 'Бизнеске арналған ', title2: 'WhatsApp', title3: ' ашуға дайынсыз ба?', desc: 'Ресми API-ды қосыңыз және команданызға клиенттермен қарым-қатынас үшін бірыңғай кеңістік беріңіз.', cta1: 'Тегін қосу', cta2: 'Сұрақ қою', href1: '/signup', href2: '/kk/contact' }
-    : { title1: 'Готовы открыть ', title2: 'WhatsApp', title3: ' для бизнеса?', desc: 'Подключите официальный API и дайте команде единое пространство для общения с клиентами.', cta1: 'Подключить бесплатно', cta2: 'Задать вопрос', href1: '/signup', href2: '/contact' }
+  const t = pick(locale, {
+    kk: { title1: 'Бизнеске арналған ', title2: 'WhatsApp', title3: ' ашуға дайынсыз ба?', desc: 'Ресми API-ды қосыңыз және команданызға клиенттермен қарым-қатынас үшін бірыңғай кеңістік беріңіз.', cta1: 'Тегін қосу', cta2: 'Сұрақ қою', href1: '/signup', href2: '/kk/contact' },
+    ru: { title1: 'Готовы открыть ', title2: 'WhatsApp', title3: ' для бизнеса?', desc: 'Подключите официальный API и дайте команде единое пространство для общения с клиентами.', cta1: 'Подключить бесплатно', cta2: 'Задать вопрос', href1: '/signup', href2: '/contact' },
+    en: { title1: 'Ready to open ', title2: 'WhatsApp', title3: ' for business?', desc: 'Connect the official API and give your team one shared space to talk to customers.', cta1: 'Start free', cta2: 'Ask a question', href1: '/signup', href2: '/en/contact' },
+  })
   return <section className="container py-20">
     <div className="noise relative overflow-hidden rounded-[2rem] bg-ink px-6 py-16 text-center text-ink-foreground md:px-16">
       <div className="pointer-events-none absolute left-1/2 top-0 h-[280px] w-[280px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/25 blur-[100px]" />
@@ -192,9 +209,11 @@ export function Form({partner=false, locale='ru'}: {partner?: boolean; locale?: 
 }
 
 export function FAQ({items, answer, answers, locale='ru'}: {items: string[]; answer?: string; answers?: string[]; locale?: Locale}) {
-  const defaultAnswer = locale === 'kk'
-    ? 'Wabio ресми WhatsApp Business API қосуға, диалогтарды команда ішінде бөлуге және жауаптарды автоматтандыруға көмектеседі. Нақты шарттар тарифіңіз бен сценарийіңізге байланысты.'
-    : 'Wabio помогает подключить официальный WhatsApp Business API, распределить диалоги внутри команды и автоматизировать ответы. Точные условия зависят от вашего тарифа и сценария.'
+  const defaultAnswer = pick(locale, {
+    kk: 'Wabio ресми WhatsApp Business API қосуға, диалогтарды команда ішінде бөлуге және жауаптарды автоматтандыруға көмектеседі. Нақты шарттар тарифіңіз бен сценарийіңізге байланысты.',
+    ru: 'Wabio помогает подключить официальный WhatsApp Business API, распределить диалоги внутри команды и автоматизировать ответы. Точные условия зависят от вашего тарифа и сценария.',
+    en: 'Wabio helps you connect the official WhatsApp Business API, share chats across your team and automate replies. Exact terms depend on your plan and use case.',
+  })
   return <div className="mx-auto flex max-w-3xl flex-col">
     {items.map((q,i)=><details key={q} className="group border-b border-border py-5 first:border-t">
       <summary className="flex cursor-pointer list-none items-start gap-4 font-medium">

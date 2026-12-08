@@ -161,7 +161,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
   return {
     title: path === '/' ? { absolute: meta.title } : meta.title,
     description: meta.description,
-    alternates: { canonical: path === '/' ? '/kk' : `/kk${path}`, languages: { ru: ruPath } },
+    alternates: { canonical: path === '/' ? '/kk' : `/kk${path}`, languages: { ru: ruPath, en: path === '/' ? '/en' : `/en${path}` } },
   }
 }
 

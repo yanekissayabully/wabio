@@ -7,23 +7,33 @@ const STORAGE_KEY = 'wabio-locale' // тот же ключ, что и у LocaleP
 // переключение языка на маркетинговом сайте сразу подхватывается и в /login,
 // если посетитель оттуда перейдёт логиниться, не нужно переключать дважды.
 
-// Переключатель RU/ҚАЗ в шапке маркетингового сайта. Публичные страницы
-// статические (generateStaticParams), поэтому язык — не runtime-тумблер, а
-// отдельное дерево страниц под /kk/... — переключатель просто ведёт на
-// зеркальный путь текущей страницы на другом языке.
-export function LangSwitch({ locale }: { locale: 'ru' | 'kk' }) {
-  const pathname = usePathname() || '/'
-  const ruPath = locale === 'kk' ? pathname.replace(/^\/kk/, '') || '/' : pathname
-  const kkPath = locale === 'ru' ? `/kk${pathname === '/' ? '' : pathname}` : pathname
+type SiteLocale = 'ru' | 'kk' | 'en'
+const LOCALES: { code: SiteLocale; label: string }[] = [
+  { code: 'ru', label: 'RU' },
+  { code: 'kk', label: 'ҚАЗ' },
+  { code: 'en', label: 'EN' },
+]
 
-  function sync(next: 'ru' | 'kk') {
+// Переключатель RU/ҚАЗ/EN в шапке маркетингового сайта. Публичные страницы
+// статические (generateStaticParams), поэтому язык — не runtime-тумблер, а
+// отдельное дерево страниц под /kk/... и /en/... — переключатель просто ведёт на
+// зеркальный путь текущей страницы на другом языке.
+export function LangSwitch({ locale }: { locale: SiteLocale }) {
+  const pathname = usePathname() || '/'
+  const bare = pathname.replace(/^\/(kk|en)(?=\/|$)/, '') || '/'
+  const href = (code: SiteLocale) => (code === 'ru' ? bare : `/${code}${bare === '/' ? '' : bare}`)
+
+  function sync(next: SiteLocale) {
+    // Интерфейс CRM есть только на русском и казахском — английский сайт не меняет язык приложения.
+    if (next === 'en') return
     try { localStorage.setItem(STORAGE_KEY, next) } catch {}
   }
 
   return (
     <div className="flex items-center gap-0.5 rounded-full border border-border p-0.5 text-xs font-semibold">
-      <Link href={ruPath} onClick={() => sync('ru')} className={`rounded-full px-2.5 py-1 transition ${locale === 'ru' ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:text-foreground'}`}>RU</Link>
-      <Link href={kkPath} onClick={() => sync('kk')} className={`rounded-full px-2.5 py-1 transition ${locale === 'kk' ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:text-foreground'}`}>ҚАЗ</Link>
+      {LOCALES.map((l) => (
+        <Link key={l.code} href={href(l.code)} hrefLang={l.code} onClick={() => sync(l.code)} className={`rounded-full px-2.5 py-1 transition ${locale === l.code ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{l.label}</Link>
+      ))}
     </div>
   )
 }

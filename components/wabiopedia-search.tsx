@@ -14,13 +14,17 @@ const UI = {
     placeholder: 'Құжаттамадан іздеу — мысалы, «үлгілер» немесе «мәміле кезеңдері»',
     empty: (q: string) => `«${q}» сұрауы бойынша ештеңе табылмады. Басқа сөзді қолданып көріңіз.`,
   },
+  en: {
+    placeholder: 'Search the docs — for example, “templates” or “deal stages”',
+    empty: (q: string) => `Nothing found for “${q}”. Try another word.`,
+  },
 }
 
 // Простой substring-поиск по заголовку/описанию/тексту статьи — для базы
 // знаний такого размера полноценный поисковый движок избыточен, а этот
 // работает мгновенно и без сторонних библиотек (см. CDN-ограничения артефактов
 // в целом по проекту — сторонний JS-поиск сюда бы и не подключить).
-export function WabiopediaSearch({ index, basePath = '/wabiopedia', locale = 'ru' }: { index: SearchEntry[]; basePath?: string; locale?: 'ru' | 'kk' }) {
+export function WabiopediaSearch({ index, basePath = '/wabiopedia', locale = 'ru' }: { index: SearchEntry[]; basePath?: string; locale?: 'ru' | 'kk' | 'en' }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const t = UI[locale]

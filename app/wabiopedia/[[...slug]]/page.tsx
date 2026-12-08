@@ -15,7 +15,7 @@ export const dynamic = 'force-static'
 export async function generateMetadata({ params }: { params: Promise<{ slug?: string[] }> }): Promise<Metadata> {
   const { slug = [] } = await params
   return wabiopediaMetadata({
-    chapters, slug, basePath: '/wabiopedia', altBasePath: '/kk/wabiopedia', altLang: 'kk', brandSuffix: ' — Вабиопедия — Wabio',
+    chapters, slug, basePath: '/wabiopedia', brandSuffix: ' — Вабиопедия — Wabio',
     defaultTitle: 'Вабиопедия — база знаний Wabio',
     defaultDescription: 'Полная документация по работе с Wabio: подключение WhatsApp, чаты, сделки, автоматизация, команда и аналитика.',
   })

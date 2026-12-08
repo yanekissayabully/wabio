@@ -3,6 +3,7 @@ import Image from 'next/image'
 import {
   ArrowLeft, ArrowRight, BarChart3, Bot, BookOpen, ChevronRight, HelpCircle,
   Info, KanbanSquare, MessageCircle, Rocket, Settings, UserCircle, Users,
+  MessageSquare, Sparkles, Package, LayoutGrid, CreditCard, ShieldCheck,
 } from 'lucide-react'
 import { Button, Shell } from '@/components/site'
 import { WabiopediaSearch } from '@/components/wabiopedia-search'
@@ -14,7 +15,7 @@ import { articleSchema, breadcrumbSchema, graph, howToSchema, itemListSchema } f
 // путь передаются снаружи, здесь только вёрстка и разметка schema.org, чтобы
 // не дублировать ~250 строк JSX между двумя почти одинаковыми страницами.
 
-const iconMap = { BookOpen, Rocket, MessageCircle, UserCircle, KanbanSquare, Bot, Users, BarChart3, Settings, HelpCircle }
+const iconMap = { BookOpen, Rocket, MessageCircle, UserCircle, KanbanSquare, Bot, Users, BarChart3, Settings, HelpCircle, MessageSquare, Sparkles, Package, LayoutGrid, CreditCard, ShieldCheck }
 
 const UI = {
   ru: {
@@ -53,6 +54,22 @@ const UI = {
     articlesWord: (_n: number) => 'мақала',
     inLanguage: 'kk-KZ',
     homeUrl: '/kk',
+  },
+  en: {
+    eyebrow: 'Wabiopedia',
+    homeLabel: 'Home',
+    overview: 'Wabiopedia overview',
+    homeTitle: 'Wabio knowledge base',
+    homeIntro: 'Everything about how Wabio works: from connecting WhatsApp for the first time to the details of deal routing and automation. Pick a chapter on the left or use the search above. The Wabio interface is in Russian and Kazakh, so menu names are given with the original Russian label.',
+    back: 'Back',
+    next: 'Next',
+    notFoundCrumb: 'Not found',
+    notFoundTitle: 'This article does not exist',
+    notFoundDesc: 'The link may be outdated — use the search or open the Wabiopedia overview.',
+    notFoundCta: 'Go to the Wabiopedia overview',
+    articlesWord: (n: number) => (n === 1 ? 'article' : 'articles'),
+    inLanguage: 'en',
+    homeUrl: '/en',
   },
 } as const
 

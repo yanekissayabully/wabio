@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       company: str(body.company, 200),
       subject: str(body.subject, 200),
       message: str(body.message, 3000),
-      locale: body.locale === 'kk' ? 'kk' : 'ru',
+      locale: ['kk', 'en'].includes(body.locale) ? body.locale : 'ru',
       page: str(body.page, 200),
     },
   })

@@ -14,20 +14,19 @@ export function wabiopediaStaticParams(chapters: Chapter[]) {
 }
 
 export function wabiopediaMetadata({
-  chapters, slug, basePath, altBasePath, altLang, brandSuffix, defaultTitle, defaultDescription,
+  chapters, slug, basePath, brandSuffix, defaultTitle, defaultDescription,
 }: {
   chapters: Chapter[]
   slug: string[]
-  basePath: string // '/wabiopedia' | '/kk/wabiopedia'
-  altBasePath: string // путь той же статьи на другом языке — та же структура slug'ов, см. lib/wabiopedia/content.kk.ts
-  altLang: 'ru' | 'kk'
+  basePath: string // '/wabiopedia' | '/kk/wabiopedia' | '/en/wabiopedia'
   brandSuffix: string // ' — Вабиопедия — Wabio'
   defaultTitle: string
   defaultDescription: string
 }): Metadata {
-  const path = basePath + (slug.length ? '/' + slug.join('/') : '')
-  const altPath = altBasePath + (slug.length ? '/' + slug.join('/') : '')
-  const alternates = { canonical: path, languages: { [altLang]: altPath } }
+  // Все языки — одна структура slug'ов (content.ts, content.kk.ts, content.en.ts), поэтому зеркальный путь известен.
+  const tail = slug.length ? '/' + slug.join('/') : ''
+  const path = basePath + tail
+  const alternates = { canonical: path, languages: { ru: `/wabiopedia${tail}`, kk: `/kk/wabiopedia${tail}`, en: `/en/wabiopedia${tail}` } }
 
   if (slug.length === 2) {
     const ch = chapters.find((c) => c.slug === slug[0])

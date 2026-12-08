@@ -6,22 +6,22 @@ import { ArrowRight, Check, Minus, Plus } from 'lucide-react'
 import { ADDONS, BASE_PRICE_PER_SEAT, LIMITS_PER_SEAT, PRESETS, TRIAL_DAYS, YEARLY_DISCOUNT, basketPrice, type AddonKey } from '@/lib/billing-catalog'
 import { ADDON_TEXT, PRESET_TEXT, money, plural } from '@/lib/pricing-text'
 
-type Locale = 'ru' | 'kk'
+type Locale = 'ru' | 'kk' | 'en'
 
 // Калькулятор стоимости на /pricing. Считает ровно как продукт: цена за место × мест + опции (lib/billing-catalog.ts),
 // поэтому цена на сайте и в счёте совпадают.
 
 export function pricingText(locale: Locale) {
-  const kk = locale === 'kk'
   return {
-    included: kk
-      ? ['WhatsApp ресми API, Instagram және Telegram бір терезеде', 'CRM: мәмілелер, воронкалар, тапсырмалар', 'Үлгілер мен жылдам жауаптар', 'Тауарлар каталогы, шоттар мен Kaspi дүкені', `Әр орынға ${LIMITS_PER_SEAT.contacts.toLocaleString('ru-RU')} контакт және ${LIMITS_PER_SEAT.openDeals.toLocaleString('ru-RU')} ашық мәміле`]
-      : ['Официальный WhatsApp API, Instagram и Telegram в одном окне', 'CRM: сделки, воронки, задачи', 'Шаблоны и быстрые ответы', 'Каталог товаров, счета и магазин Kaspi', `До ${LIMITS_PER_SEAT.contacts.toLocaleString('ru-RU')} контактов и ${LIMITS_PER_SEAT.openDeals.toLocaleString('ru-RU')} открытых сделок на каждое место`],
+    included: {
+      kk: ['WhatsApp ресми API, Instagram және Telegram бір терезеде', 'CRM: мәмілелер, воронкалар, тапсырмалар', 'Үлгілер мен жылдам жауаптар', 'Тауарлар каталогы, шоттар мен Kaspi дүкені', `Әр орынға ${LIMITS_PER_SEAT.contacts.toLocaleString('ru-RU')} контакт және ${LIMITS_PER_SEAT.openDeals.toLocaleString('ru-RU')} ашық мәміле`],
+      ru: ['Официальный WhatsApp API, Instagram и Telegram в одном окне', 'CRM: сделки, воронки, задачи', 'Шаблоны и быстрые ответы', 'Каталог товаров, счета и магазин Kaspi', `До ${LIMITS_PER_SEAT.contacts.toLocaleString('ru-RU')} контактов и ${LIMITS_PER_SEAT.openDeals.toLocaleString('ru-RU')} открытых сделок на каждое место`],
+      en: ['Official WhatsApp API, Instagram and Telegram in one inbox', 'CRM: deals, pipelines, tasks', 'Templates and quick replies', 'Product catalog, invoices and Kaspi store', `Up to ${LIMITS_PER_SEAT.contacts.toLocaleString('en-US')} contacts and ${LIMITS_PER_SEAT.openDeals.toLocaleString('en-US')} open deals per seat`],
+    }[locale],
   }
 }
 
 export function PricingCalculator({ locale = 'ru' }: { locale?: Locale }) {
-  const kk = locale === 'kk'
   const [seats, setSeats] = useState<number>(PRESETS[1].seats)
   const [addons, setAddons] = useState<AddonKey[]>([...PRESETS[1].addons])
   const [yearly, setYearly] = useState(false)
@@ -30,9 +30,11 @@ export function PricingCalculator({ locale = 'ru' }: { locale?: Locale }) {
   const perMonth = yearly ? monthly * (1 - YEARLY_DISCOUNT) : monthly
   const activePreset = useMemo(() => PRESETS.find((p) => p.seats === seats && p.addons.length === addons.length && p.addons.every((a) => addons.includes(a)))?.key ?? null, [seats, addons])
 
-  const t = kk
-    ? { monthly: 'Айлық', yearly: 'Жылдық', presets: 'Дайын жинақтар', seats: 'Қызметкерлер', perSeat: `${money(BASE_PRICE_PER_SEAT)} / орын айына`, addons: 'Опциялар', perMonthShort: 'айына', total: 'Барлығы', perMonth: 'айына', billedYearly: (n: number, save: number) => `Жылына ${money(n)} төленеді · үнем ${money(save)}`, base: (n: number) => `${n} орын × ${money(BASE_PRICE_PER_SEAT)}`, try: `${TRIAL_DAYS} күн тегін көру`, invoice: 'Шот сұрау', note: 'Meta шаблон хабарламаларды өз тарифі бойынша бөлек есептейді. Опцияларды кез келген уақытта қосуға және өшіруге болады.', included: 'Әр орынға кіреді' }
-    : { monthly: 'Помесячно', yearly: 'За год', presets: 'Готовые наборы', seats: 'Сотрудники', perSeat: `${money(BASE_PRICE_PER_SEAT)} за место в месяц`, addons: 'Опции', perMonthShort: 'в мес.', total: 'Итого', perMonth: 'в месяц', billedYearly: (n: number, save: number) => `${money(n)} оплатой за год · экономия ${money(save)}`, base: (n: number) => `${n} ${plural(n, ['место', 'места', 'мест'])} × ${money(BASE_PRICE_PER_SEAT)}`, try: `Попробовать ${TRIAL_DAYS} ${plural(TRIAL_DAYS, ['день', 'дня', 'дней'])} бесплатно`, invoice: 'Запросить счёт', note: 'Шаблонные сообщения WhatsApp Meta тарифицирует отдельно, по своему прайсу. Опции можно подключать и отключать в любой момент.', included: 'В каждое место входит' }
+  const t = {
+    kk: { monthly: 'Айлық', yearly: 'Жылдық', presets: 'Дайын жинақтар', seats: 'Қызметкерлер', perSeat: `${money(BASE_PRICE_PER_SEAT)} / орын айына`, addons: 'Опциялар', perMonthShort: 'айына', total: 'Барлығы', perMonth: 'айына', billedYearly: (n: number, save: number) => `Жылына ${money(n)} төленеді · үнем ${money(save)}`, base: (n: number) => `${n} орын × ${money(BASE_PRICE_PER_SEAT)}`, try: `${TRIAL_DAYS} күн тегін көру`, invoice: 'Шот сұрау', note: 'Meta шаблон хабарламаларды өз тарифі бойынша бөлек есептейді. Опцияларды кез келген уақытта қосуға және өшіруге болады.', included: 'Әр орынға кіреді' },
+    ru: { monthly: 'Помесячно', yearly: 'За год', presets: 'Готовые наборы', seats: 'Сотрудники', perSeat: `${money(BASE_PRICE_PER_SEAT)} за место в месяц`, addons: 'Опции', perMonthShort: 'в мес.', total: 'Итого', perMonth: 'в месяц', billedYearly: (n: number, save: number) => `${money(n)} оплатой за год · экономия ${money(save)}`, base: (n: number) => `${n} ${plural(n, ['место', 'места', 'мест'])} × ${money(BASE_PRICE_PER_SEAT)}`, try: `Попробовать ${TRIAL_DAYS} ${plural(TRIAL_DAYS, ['день', 'дня', 'дней'])} бесплатно`, invoice: 'Запросить счёт', note: 'Шаблонные сообщения WhatsApp Meta тарифицирует отдельно, по своему прайсу. Опции можно подключать и отключать в любой момент.', included: 'В каждое место входит' },
+    en: { monthly: 'Monthly', yearly: 'Yearly', presets: 'Ready-made bundles', seats: 'Team members', perSeat: `${money(BASE_PRICE_PER_SEAT)} per seat per month`, addons: 'Add-ons', perMonthShort: 'mo', total: 'Total', perMonth: 'per month', billedYearly: (n: number, save: number) => `${money(n)} billed yearly · you save ${money(save)}`, base: (n: number) => `${n} ${n === 1 ? 'seat' : 'seats'} × ${money(BASE_PRICE_PER_SEAT)}`, try: `Try ${TRIAL_DAYS} days free`, invoice: 'Request an invoice', note: 'Meta bills WhatsApp template messages separately, at its own rates. Add-ons can be switched on and off at any time.', included: 'Every seat includes' },
+  }[locale]
 
   const toggle = (a: AddonKey) => setAddons((cur) => (cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a]))
   const pick = (p: (typeof PRESETS)[number]) => {
@@ -59,7 +61,7 @@ export function PricingCalculator({ locale = 'ru' }: { locale?: Locale }) {
               <button key={p.key} type="button" onClick={() => pick(p)} aria-pressed={on} className={`rounded-[22px] border p-5 text-left transition ${on ? 'border-primary bg-primary/5 ring-2 ring-primary/30' : 'border-border bg-card hover:border-primary/50'}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-lg font-semibold">{name}</span>
-                  <span className="text-xs text-muted-foreground">{kk ? `${p.seats} орын` : `${p.seats} ${plural(p.seats, ['место', 'места', 'мест'])}`}</span>
+                  <span className="text-xs text-muted-foreground">{{ kk: `${p.seats} орын`, ru: `${p.seats} ${plural(p.seats, ['место', 'места', 'мест'])}`, en: `${p.seats} ${p.seats === 1 ? 'seat' : 'seats'}` }[locale]}</span>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{desc}</p>
                 <p className="mt-4 font-display text-2xl font-semibold tabular-nums">{money(price)}<span className="text-sm font-normal text-muted-foreground"> / {t.perMonthShort}</span></p>
@@ -123,7 +125,7 @@ export function PricingCalculator({ locale = 'ru' }: { locale?: Locale }) {
           </ul>
           <div className="mt-7 flex flex-col gap-2">
             <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:brightness-110">{t.try}<ArrowRight className="size-4" /></Link>
-            <Link href={kk ? '/kk/contact' : '/contact'} className="inline-flex items-center justify-center gap-2 rounded-full border border-ink-foreground/20 px-5 py-3 text-sm font-semibold transition hover:bg-ink-foreground/10">{t.invoice}</Link>
+            <Link href={{ ru: '/contact', kk: '/kk/contact', en: '/en/contact' }[locale]} className="inline-flex items-center justify-center gap-2 rounded-full border border-ink-foreground/20 px-5 py-3 text-sm font-semibold transition hover:bg-ink-foreground/10">{t.invoice}</Link>
           </div>
           <p className="mt-5 text-xs leading-5 text-ink-foreground/45">{t.note}</p>
         </aside>
