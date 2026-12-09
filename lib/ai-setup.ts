@@ -17,10 +17,10 @@ export type SetupPlan = {
   quickReplies: { title: string; body: string }[]
 }
 
-const LIMITS = { stages: 12, dealFields: 20, tags: 20, quickReplies: 15 }
+export const LIMITS = { stages: 12, dealFields: 20, tags: 20, quickReplies: 15 }
 
 // Схема ответа: строгий JSON (все поля обязательны, лишних нет), чтобы план всегда можно было разобрать.
-const PLAN_SCHEMA = {
+export const PLAN_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['summary', 'pipelineName', 'stages', 'dealFields', 'tags', 'quickReplies'],

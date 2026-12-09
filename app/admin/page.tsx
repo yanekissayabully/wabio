@@ -61,7 +61,10 @@ export default async function AdminPage() {
             <h1 className="font-display text-2xl font-semibold">Админ-панель Wabio</h1>
             <p className="mt-1 text-sm text-muted-foreground">{platformUser.name || platformUser.email} · тарифы проставляются вручную после оплаты в WhatsApp</p>
           </div>
-          <SignOutButton redirectTo="/team/login" />
+          <div className="flex items-center gap-2">
+            <a href="/admin/calls" className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Созвоны с AI</a>
+            <SignOutButton redirectTo="/team/login" />
+          </div>
         </div>
         <div className="mt-6">
           <AdminCompaniesTable companies={data} />

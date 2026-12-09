@@ -23,7 +23,7 @@ const TEXT_PRICES: Record<string, [number, number]> = {
   'gpt-5.6-terra': [2, 12],
   'gpt-5.6-luna': [0.2, 1.2],
 }
-const TRANSCRIBE_PER_MINUTE: Record<string, number> = { 'gpt-transcribe': 0.0045, 'gpt-4o-mini-transcribe': 0.003, 'gpt-4o-transcribe': 0.006, 'whisper-1': 0.006 }
+export const TRANSCRIBE_PER_MINUTE: Record<string, number> = { 'gpt-transcribe': 0.0045, 'gpt-4o-mini-transcribe': 0.003, 'gpt-4o-transcribe': 0.006, 'whisper-1': 0.006 }
 
 export class AiError extends Error {
   constructor(public code: 'not_configured' | 'disabled' | 'budget_exceeded' | 'not_found' | 'unsupported' | 'empty' | 'failed', message: string) {

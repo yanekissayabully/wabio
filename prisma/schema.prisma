@@ -261,6 +261,7 @@ model Company {
   instagramAccounts     InstagramAccount[]
   telegramAccounts      TelegramAccount[]
   aiSettings            AiSettings?
+  salesCalls            SalesCall[]
   aiAgent               AiAgent?
   aiUsage               AiUsage[]
   conversationScores    ConversationScore[]
@@ -715,15 +716,15 @@ model Message {
 
   // Медиа (image/video/audio/document). Источник — Meta (~30 дней), Instagram CDN или Telegram; фоновая задача
   // (lib/media-archive.ts) копирует файл в наш Vercel Blob, после этого отдаём копию и от источника не зависим.
-  mediaId       String?
-  mediaMimeType String?
-  mediaFilename String?
-  transcript    String? // расшифровка голосового (AI, lib/ai.ts)
-  aiGenerated   Boolean @default(false) // ответ написал AI-продавец (lib/ai-agent.ts)
-  isVoiceNote   Boolean @default(false)
+  mediaId           String?
+  mediaMimeType     String?
+  mediaFilename     String?
+  transcript        String? // расшифровка голосового (AI, lib/ai.ts)
+  aiGenerated       Boolean @default(false) // ответ написал AI-продавец (lib/ai-agent.ts)
+  isVoiceNote       Boolean @default(false)
   // Instagram отдаёт вложение прямой временной ссылкой (не media_id, как WhatsApp) —
   // храним её и отдаём файл через /api/media, как и у WhatsApp.
-  mediaUrl      String?
+  mediaUrl          String?
   mediaStoredPath   String? // путь копии файла в Vercel Blob (приватно), если уже скопирован
   mediaArchiveTries Int     @default(0) // неудачные попытки скопировать — после 3 бросаем
 
@@ -1561,4 +1562,38 @@ model SiteLead {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// Созвоны отдела продаж Wabio с клиентами (админка → «Созвоны»). Пока идёт звонок в Google Meet, браузер
+// менеджера шлёт звук кусками: каждая расшифровка — SalesCallChunk, а AI по ходу собирает бриф, ТЗ и план
+// CRM (воронка, поля, теги, быстрые ответы). На компанию клиента план применяется только по кнопке.
+model SalesCall {
+  id          String           @id @default(cuid())
+  title       String           @default("")
+  companyId   String?
+  company     Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  createdBy   String // email сотрудника Wabio (PlatformUser)
+  status      String           @default("live") // live | done | applied
+  brief       Json? // последний разбор AI: боли, ТЗ, подсказки, план CRM
+  analyzedAt  DateTime?
+  analyzedLen Int              @default(0) // длина расшифровки на момент разбора — чтобы не гонять AI впустую
+  costUsd     Float            @default(0) // расход на ключе команды Wabio: распознавание + разборы
+  appliedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  chunks      SalesCallChunk[]
+
+  @@index([createdAt])
+}
+
+model SalesCallChunk {
+  id        String    @id @default(cuid())
+  callId    String
+  call      SalesCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  offsetMs  Int // от начала записи — по нему склеиваем реплики двух говорящих
+  speaker   String // client (звук вкладки Meet) | team (микрофон) | note (заметка вручную)
+  text      String
+  createdAt DateTime  @default(now())
+
+  @@index([callId, offsetMs])
 }
