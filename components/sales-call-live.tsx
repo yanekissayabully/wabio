@@ -257,7 +257,7 @@ export function SalesCallLive({ initial, companies, teamAi }: { initial: Initial
 
         {!teamAi && (
           <p className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />Не задан ключ OpenAI команды Wabio (WABIO_TEAM_OPENAI_API_KEY в Vercel) — запись не расшифруется. Можно вести созвон заметками и разобрать их, когда ключ появится.
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /><span>Не подключён ключ OpenAI команды Wabio — запись не расшифруется. Вставьте его на странице <a href="/admin/calls" className="font-semibold underline">«Созвоны с AI»</a> и обновите эту страницу. Можно пока вести созвон заметками.</span>
           </p>
         )}
         {error && <p className="mt-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}

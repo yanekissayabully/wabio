@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { requirePlatformUser, teamAiConfigured } from '@/lib/sales-call'
+import { requirePlatformUser, teamKeyStatus } from '@/lib/sales-call'
 import { companyOptions } from '@/app/admin/calls/companies'
 import { SalesCallLive } from '@/components/sales-call-live'
 import type { CallBrief } from '@/lib/sales-call'
@@ -12,17 +12,18 @@ export default async function SalesCallPage({ params }: { params: Promise<{ id: 
   const me = await requirePlatformUser()
   if (!me) redirect('/team/login')
   const { id } = await params
-  const [call, companies] = await Promise.all([
+  const [call, companies, keyStatus] = await Promise.all([
     db.salesCall.findUnique({
       where: { id },
       include: { chunks: { orderBy: [{ offsetMs: 'asc' }, { createdAt: 'asc' }], select: { id: true, offsetMs: true, speaker: true, text: true } } },
     }),
     companyOptions(),
+    teamKeyStatus(),
   ])
   if (!call) notFound()
   return (
     <SalesCallLive
-      teamAi={teamAiConfigured()}
+      teamAi={keyStatus.configured}
       companies={companies}
       initial={{
         id: call.id,

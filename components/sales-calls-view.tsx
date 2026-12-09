@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Loader2, PhoneCall, AlertTriangle } from 'lucide-react'
+import { ArrowLeft, Loader2, PhoneCall } from 'lucide-react'
 import type { CompanyOption } from '@/app/admin/calls/companies'
+import { TeamKeyCard, type TeamKeyProps } from '@/components/team-key-card'
 
 type CallRow = { id: string; title: string; status: string; createdBy: string; createdAt: string; costUsd: number; company: string | null; chunks: number }
 
@@ -14,7 +15,7 @@ const STATUS: Record<string, [string, string]> = {
 }
 
 // Админка → «Созвоны с AI». Внутренний инструмент команды Wabio, интерфейс только на русском, как вся админка.
-export function SalesCallsView({ calls, companies, teamAi }: { calls: CallRow[]; companies: CompanyOption[]; teamAi: boolean }) {
+export function SalesCallsView({ calls, companies, teamKey }: { calls: CallRow[]; companies: CompanyOption[]; teamKey: TeamKeyProps }) {
   const router = useRouter()
   const [title, setTitle] = useState('')
   const [companyId, setCompanyId] = useState('')
@@ -41,12 +42,7 @@ export function SalesCallsView({ calls, companies, teamAi }: { calls: CallRow[];
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           Ведёте звонок с клиентом в Google Meet — Wabio слушает вкладку Meet и ваш микрофон, расшифровывает разговор и по ходу собирает боли, ТЗ и CRM под клиента: воронку, поля сделки, теги, быстрые ответы и знания для AI-продавца. На компанию клиента всё применяется только по вашей кнопке.
         </p>
-        {!teamAi && (
-          <p className="mt-4 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            Не задан ключ OpenAI команды Wabio (WABIO_TEAM_OPENAI_API_KEY в Vercel). Без него запись не расшифруется и разбор не запустится.
-          </p>
-        )}
+        <TeamKeyCard initial={teamKey} />
 
         <div className="mt-6 rounded-[28px] border border-border bg-card p-6">
           <p className="font-semibold">Новый созвон</p>

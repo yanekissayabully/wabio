@@ -1,5 +1,6 @@
 import OpenAI, { toFile } from 'openai'
 import { db } from '@/lib/db'
+import { decryptToken, encryptToken } from '@/lib/token-crypto'
 import { auth } from '@/lib/auth/server'
 import { AiError, TEXT_MODEL, TRANSCRIBE_MODEL, TRANSCRIBE_PER_MINUTE, textCost } from '@/lib/ai'
 import { LIMITS, PLAN_SCHEMA, applySetupPlan, normalizePlan, type ApplyReport, type SetupPlan } from '@/lib/ai-setup'
@@ -8,20 +9,60 @@ import { defaultPipeline } from '@/lib/pipelines'
 // «Созвон» в админке Wabio: менеджер Wabio ведёт звонок с клиентом в Google Meet, браузер шлёт звук кусками,
 // здесь — распознавание, разбор разговора и применение собранной CRM к компании клиента.
 //
-// Платит команда Wabio, а не клиент: отдельный ключ WABIO_TEAM_OPENAI_API_KEY, только для админки.
+// Платит команда Wabio, а не клиент: отдельный ключ команды (вставляется в админке, запасной вариант —
+// переменная WABIO_TEAM_OPENAI_API_KEY в Vercel), только для админки.
 // Клиентский AI по-прежнему работает на ключах самих клиентов (lib/ai.ts).
 
 export const CALL_MODEL = process.env.WABIO_TEAM_CALL_MODEL || TEXT_MODEL
 const MAX_CHUNK_BYTES = 8 * 1024 * 1024
 const MAX_TRANSCRIPT_CHARS = 120_000 // ~2 часа разговора; длиннее — берём хвост
 
-export function teamOpenai(): OpenAI {
-  const apiKey = process.env.WABIO_TEAM_OPENAI_API_KEY
-  if (!apiKey) throw new AiError('not_configured', 'Ключ OpenAI команды Wabio не задан: добавьте WABIO_TEAM_OPENAI_API_KEY в Vercel')
-  return new OpenAI({ apiKey, baseURL: process.env.WABIO_TEAM_OPENAI_BASE_URL || undefined, maxRetries: 1 })
+const TEAM_KEY = 'team_openai_key'
+const baseURL = () => process.env.WABIO_TEAM_OPENAI_BASE_URL || undefined
+
+// Ключ команды: сначала тот, что вставили в админке (лежит в базе зашифрованным), иначе — переменная Vercel.
+async function teamKey(): Promise<{ key: string; source: 'admin' | 'env' } | null> {
+  const row = await db.platformSetting.findUnique({ where: { key: TEAM_KEY } })
+  if (row) return { key: decryptToken(row.value), source: 'admin' }
+  const env = process.env.WABIO_TEAM_OPENAI_API_KEY
+  return env ? { key: env, source: 'env' } : null
 }
 
-export const teamAiConfigured = () => !!process.env.WABIO_TEAM_OPENAI_API_KEY
+export async function teamOpenai(): Promise<OpenAI> {
+  const k = await teamKey()
+  if (!k) throw new AiError('not_configured', 'Ключ OpenAI команды Wabio не задан: вставьте его в «Админка → Созвоны с AI»')
+  return new OpenAI({ apiKey: k.key, baseURL: baseURL(), maxRetries: 1 })
+}
+
+export type TeamKeyStatus = { configured: boolean; last4: string | null; source: 'admin' | 'env' | null; updatedBy: string | null }
+
+export async function teamKeyStatus(): Promise<TeamKeyStatus> {
+  const k = await teamKey()
+  if (!k) return { configured: false, last4: null, source: null, updatedBy: null }
+  const row = k.source === 'admin' ? await db.platformSetting.findUnique({ where: { key: TEAM_KEY }, select: { updatedBy: true } }) : null
+  return { configured: true, last4: k.key.slice(-4), source: k.source, updatedBy: row?.updatedBy ?? null }
+}
+
+// Сохранить ключ команды из админки (проверяем у OpenAI бесплатным списком моделей) или удалить его.
+export async function setTeamApiKey(apiKey: string | null, by: string) {
+  if (!apiKey) {
+    await db.platformSetting.deleteMany({ where: { key: TEAM_KEY } })
+    return { ok: true as const }
+  }
+  const key = apiKey.trim()
+  if (!/^sk-[A-Za-z0-9_\-]{20,}$/.test(key)) return { ok: false as const, message: 'Это не похоже на ключ OpenAI (он начинается с sk-)' }
+  try {
+    await new OpenAI({ apiKey: key, baseURL: baseURL(), maxRetries: 0, timeout: 15_000 }).models.list()
+  } catch (e) {
+    const status = e instanceof OpenAI.APIError ? e.status : undefined
+    return { ok: false as const, message: status === 401 ? 'OpenAI не принял ключ: проверьте, что он скопирован целиком и не отозван' : 'Не удалось проверить ключ у OpenAI, попробуйте позже' }
+  }
+  const value = encryptToken(key)
+  await db.platformSetting.upsert({ where: { key: TEAM_KEY }, update: { value, updatedBy: by }, create: { key: TEAM_KEY, value, updatedBy: by } })
+  return { ok: true as const }
+}
+
+export const canManageTeamKey = (role: string) => role === 'OWNER' || role === 'ADMIN'
 
 // Только сотрудники Wabio (PlatformUser) — та же проверка, что у остальной админки.
 export async function requirePlatformUser() {
@@ -43,7 +84,7 @@ export async function transcribeChunk(callId: string, bytes: Buffer, mime: strin
   if (bytes.length > MAX_CHUNK_BYTES) throw new AiError('unsupported', 'Кусок записи слишком большой')
   const type = mime.split(';')[0].trim() || 'audio/webm'
   const file = await toFile(bytes, `chunk.${type.includes('ogg') ? 'ogg' : 'webm'}`, { type })
-  const res = await teamOpenai().audio.transcriptions.create({
+  const res = await (await teamOpenai()).audio.transcriptions.create({
     file,
     model: TRANSCRIBE_MODEL,
     // Подсказка распознаванию: о чём разговор и какие слова будут звучать.
@@ -132,7 +173,7 @@ export async function analyzeCall(callId: string, mode: 'live' | 'final') {
     mode === 'live' ? 'Разговор ещё идёт: план и ТЗ — лучшая версия на текущий момент, в askNext — что важно спросить прямо сейчас.' : 'Разговор закончен: дай итоговую, аккуратную версию.',
   ].join('\n')
 
-  const client = teamOpenai()
+  const client = await teamOpenai()
   const res = await client.responses.create({
     model: CALL_MODEL,
     instructions,
@@ -194,7 +235,7 @@ export async function applyCall(callId: string, parts: ApplyParts): Promise<Appl
 
 export function callErrorResponse(e: unknown) {
   if (e instanceof OpenAI.APIError && (e.status === 401 || e.status === 429)) {
-    return Response.json({ error: 'provider_error', message: e.status === 401 ? 'OpenAI не принял ключ команды Wabio (WABIO_TEAM_OPENAI_API_KEY)' : 'OpenAI ограничил запросы: лимит или баланс ключа команды Wabio' }, { status: 409 })
+    return Response.json({ error: 'provider_error', message: e.status === 401 ? 'OpenAI не принял ключ команды Wabio: замените его в «Админка → Созвоны с AI»' : 'OpenAI ограничил запросы: лимит или баланс ключа команды Wabio' }, { status: 409 })
   }
   if (e instanceof AiError) {
     const status = e.code === 'not_found' ? 404 : e.code === 'not_configured' ? 503 : e.code === 'failed' ? 502 : 409

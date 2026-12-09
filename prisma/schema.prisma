@@ -441,6 +441,15 @@ model PlatformUser {
   createdAt DateTime     @default(now())
 }
 
+// Настройки самой платформы Wabio (не компаний-клиентов): ключ → значение. Секреты храним
+// зашифрованными (lib/token-crypto). Сейчас тут ключ OpenAI команды для «Созвонов с AI».
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
 model PlatformInvite {
   id         String       @id @default(cuid())
   email      String
