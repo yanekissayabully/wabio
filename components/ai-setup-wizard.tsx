@@ -39,6 +39,8 @@ const TEXT = {
     mapTitle: 'Куда перенести сделки со старых этапов',
     fieldsNote: 'Теги и быстрые ответы добавятся, только если таких названий ещё нет. Поле с тем же названием не дублируется: текстовое станет списком, варианты списка дополнятся.',
     apply: 'Применить выбранное',
+    brand: 'Как вы представляетесь клиентам (необязательно)',
+    brandPh: 'Например, Arena Flowers — попадёт в приветствие и быстрые ответы',
     placeholderWarn: 'Замените заглушки в [скобках] настоящими вариантами через запятую — или снимите галочку «Поля»',
     applying: 'Применяю…',
     done: (r: Report) => `Готово: ${r.stagesMode === 'created' ? `создана воронка «${r.pipelineName}» (${r.stages} этапов)` : r.stagesMode === 'replaced' ? `этапы воронки «${r.pipelineName}» заменены (${r.stages})${r.movedDeals ? `, перенесено сделок ${r.movedDeals}` : ''}` : 'этапы не трогали'}, полей ${r.dealFields}${r.dealFieldsUpdated ? ` (+ обновлено ${r.dealFieldsUpdated})` : ''}, тегов ${r.tags}, быстрых ответов ${r.quickReplies}. Воронки — во вкладке «Сделки».`,
@@ -63,6 +65,8 @@ const TEXT = {
     mapTitle: 'Ескі кезеңдердегі мәмілелерді қайда көшіру керек',
     fieldsNote: 'Тегтер мен жылдам жауаптар мұндай атаулар жоқ болса ғана қосылады. Аты бірдей өріс қайталанбайды: мәтін тізімге айналады, тізім нұсқалары толықтырылады.',
     apply: 'Таңдалғанды қолдану',
+    brand: 'Клиенттерге өзіңізді қалай таныстырасыз (міндетті емес)',
+    brandPh: 'Мысалы, Arena Flowers — сәлемдесу мен жылдам жауаптарға қосылады',
     placeholderWarn: '[Жақшадағы] толтырғыштарды үтір арқылы нақты нұсқалармен ауыстырыңыз — немесе «Өрістер» белгісін алыңыз',
     applying: 'Қолдануда…',
     done: (r: Report) => `Дайын: ${r.stagesMode === 'created' ? `«${r.pipelineName}» воронкасы құрылды (${r.stages} кезең)` : r.stagesMode === 'replaced' ? `«${r.pipelineName}» кезеңдері ауыстырылды (${r.stages})${r.movedDeals ? `, ${r.movedDeals} мәміле көшірілді` : ''}` : 'кезеңдерге тимедік'}, өрістер ${r.dealFields}${r.dealFieldsUpdated ? ` (+ ${r.dealFieldsUpdated} жаңартылды)` : ''}, тегтер ${r.tags}, жылдам жауаптар ${r.quickReplies}. Воронкалар — «Мәмілелер» қойындысында.`,
@@ -87,6 +91,8 @@ const TEXT = {
     mapTitle: 'Where to move deals from the old stages',
     fieldsNote: 'Tags and quick replies are only added if they don’t already exist. A field with the same name isn’t duplicated: a text field becomes a list and list options are merged.',
     apply: 'Apply selected',
+    brand: 'How you introduce yourself to customers (optional)',
+    brandPh: 'For example, Arena Flowers: used in the greeting and quick replies',
     placeholderWarn: 'Replace the [bracketed] placeholders with real options, separated by commas, or untick “Fields”',
     applying: 'Applying…',
     done: (r: Report) => `Done: ${r.stagesMode === 'created' ? `created pipeline “${r.pipelineName}” (${r.stages} stages)` : r.stagesMode === 'replaced' ? `replaced stages in pipeline “${r.pipelineName}” (${r.stages})${r.movedDeals ? `, moved ${r.movedDeals} deals` : ''}` : 'stages unchanged'}, ${r.dealFields} fields${r.dealFieldsUpdated ? ` (+${r.dealFieldsUpdated} updated)` : ''}, ${r.tags} tags, ${r.quickReplies} quick replies. Find pipelines under “Deals”.`,
@@ -100,6 +106,7 @@ export function AiSetupWizard({ dealCount, onUsage }: { dealCount: number; onUsa
   const { locale } = useLocale()
   const tx = TEXT[locale]
   const [description, setDescription] = useState('')
+  const [brand, setBrand] = useState('') // как компания представляется клиентам (бренд магазина, а не название аккаунта)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [parts, setParts] = useState<Parts>({ stages: true, dealFields: true, tags: true, quickReplies: true })
   const [loading, setLoading] = useState(false)
@@ -148,7 +155,7 @@ export function AiSetupWizard({ dealCount, onUsage }: { dealCount: number; onUsa
     setError('')
     setDone('')
     try {
-      const res = await fetch('/api/ai/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) })
+      const res = await fetch('/api/ai/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description, brand }) })
       const data = await res.json().catch(() => ({}))
       if (res.ok) { setPlan(data.plan); setOptEdits({}); onUsage?.() }
       else setError(data.message || tx.failed)
@@ -200,6 +207,11 @@ export function AiSetupWizard({ dealCount, onUsage }: { dealCount: number; onUsa
             placeholder={tx.placeholder}
             className="mt-4 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
           />
+          <label className="mt-3 flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
+            {tx.brand}
+            <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={80} placeholder={tx.brandPh}
+              className="h-10 rounded-xl border border-border bg-background px-3 text-sm font-normal text-foreground outline-none focus:border-primary" />
+          </label>
           <div className="mt-3 flex items-center gap-3">
             <button onClick={build} disabled={loading || description.trim().length < 15} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               {loading ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}

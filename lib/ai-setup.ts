@@ -121,7 +121,7 @@ export function normalizePlan(raw: unknown): SetupPlan {
   return { summary: clean(r.summary, 400), pipelineName: clean(r.pipelineName, 60) || 'Воронка от AI', stages, dealFields, tags, quickReplies }
 }
 
-export async function buildSetupPlan(companyId: string, description: string): Promise<SetupPlan> {
+export async function buildSetupPlan(companyId: string, description: string, brand = ''): Promise<SetupPlan> {
   const text = description.trim()
   if (text.length < 15) throw new AiError('empty', 'Опишите бизнес хотя бы в одном-двух предложениях')
   const { settings, client } = await guard(companyId)
@@ -146,7 +146,8 @@ export async function buildSetupPlan(companyId: string, description: string): Pr
   const res = await client.responses.create({
     model: TEXT_MODEL,
     instructions,
-    input: `Компания: ${company?.name ?? ''}\nОписание бизнеса от владельца:\n${text.slice(0, 4000)}`,
+    // brand — как магазин представляется клиентам; название аккаунта в Wabio часто юридическое или служебное.
+    input: `${brand ? `Клиентам компания представляется как «${brand}» — в приветствии и быстрых ответах называй её только так.` : `Компания: ${company?.name ?? ''}`}\nОписание бизнеса от владельца:\n${text.slice(0, 4000)}`,
     reasoning: { effort: 'medium' },
     max_output_tokens: 8000,
     store: false,
