@@ -18,7 +18,7 @@ type Pipeline = { id: string; name: string; isDefault: boolean }
 const PIPELINE_KEY = 'wabio.deals.pipeline'
 const COL_STEP = 40 // карточек в колонке за раз
 const LIST_STEP = 150 // строк в списке за раз
-const REQUIREMENTS: [string, string][] = [['budget', 'Сумма сделки'], ['assignee', 'Ответственный'], ['contactName', 'Имя клиента']]
+const REQUIREMENTS: [string, string][] = [['budget', 'Сумма сделки'], ['paidInFull', 'Оплачено полностью (подтверждённые оплаты не меньше суммы сделки)'], ['assignee', 'Ответственный'], ['contactName', 'Имя клиента']]
 type Deal = {
   id: string
   title: string

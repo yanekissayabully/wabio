@@ -77,6 +77,7 @@ async function processMessage(account: { id: string; companyId: string; botId: s
       ...(m.outbound ? { status: 'sent' } : {}),
       type: m.type,
       body: m.text,
+      replyToWaId: m.replyToMessageId != null ? tgMessageKey(account.botId, m.chatId, m.replyToMessageId) : null,
       mediaId: m.fileId,
       mediaMimeType: m.mime,
       mediaFilename: m.filename,

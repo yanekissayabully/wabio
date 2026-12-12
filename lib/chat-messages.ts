@@ -25,9 +25,12 @@ type MessageRow = {
   aiGenerated: boolean
   createdAt: Date
   sender: { id: string; name: string | null; email: string } | null
+  replyToWaId?: string | null
 }
 
-export function serializeMessage(m: MessageRow) {
+export type ReplyPreview = { id: string; direction: string; type: string; body: string | null; mediaId: string | null }
+
+export function serializeMessage(m: MessageRow, replies?: Map<string, ReplyPreview>) {
   return {
     id: m.id,
     direction: m.direction,
@@ -42,7 +45,16 @@ export function serializeMessage(m: MessageRow) {
     transcript: m.transcript,
     createdAt: m.createdAt.toISOString(),
     senderName: m.aiGenerated ? '🤖 AI-продавец' : m.sender?.name || m.sender?.email || null,
+    replyTo: m.replyToWaId ? replies?.get(m.replyToWaId) ?? null : null,
   }
+}
+
+// Сообщения, на которые ответил клиент, одним запросом (для превью-цитаты над ответом).
+export async function replyPreviews(contactId: string, rows: { replyToWaId?: string | null }[]) {
+  const ids = [...new Set(rows.map((r) => r.replyToWaId).filter((x): x is string => !!x))]
+  if (!ids.length) return new Map<string, ReplyPreview>()
+  const found = await db.message.findMany({ where: { contactId, waMessageId: { in: ids } }, select: { id: true, waMessageId: true, direction: true, type: true, body: true, mediaId: true } })
+  return new Map(found.map((f) => [f.waMessageId!, { id: f.id, direction: f.direction, type: f.type, body: f.body?.slice(0, 160) ?? null, mediaId: f.mediaId }]))
 }
 
 // Последнее сообщение каждого контакта компании одним запросом (LATERAL по индексу contactId+createdAt).
@@ -71,5 +83,21 @@ export async function messagePage(contactId: string, limit: number, before?: Dat
   })
   const hasMore = rows.length > limit
   const page = rows.slice(0, limit).reverse()
-  return { messages: page.map(serializeMessage), hasMore }
+  const replies = await replyPreviews(contactId, page)
+  return { messages: page.map((m) => serializeMessage(m, replies)), hasMore }
+}
+
+// Для AI: «(в ответ на фото «Букет Нежность, 25 000 ₸»)» — чтобы AI не гадал, о каком фото или сообщении речь.
+// Фото без подписи нумеруем по порядку среди фото в переписке, как их видит менеджер.
+type HintRow = { waMessageId: string | null; type: string; body: string | null; direction: string }
+export function replyHint(m: { replyToWaId?: string | null }, list: HintRow[]) {
+  if (!m.replyToWaId) return ''
+  const target = list.find((x) => x.waMessageId === m.replyToWaId)
+  if (!target) return ' (в ответ на более раннее сообщение)'
+  const photoNo = list.filter((x) => x.type === 'image').indexOf(target) + 1
+  const what =
+    target.type === 'image'
+      ? target.body ? `фото «${target.body.slice(0, 80)}»` : `фото №${photoNo} (без подписи)`
+      : `«${(target.body ?? `[${target.type}]`).slice(0, 80)}»`
+  return ` (в ответ на ${target.direction === 'OUTBOUND' ? 'сообщение менеджера' : 'своё сообщение'}: ${what})`
 }

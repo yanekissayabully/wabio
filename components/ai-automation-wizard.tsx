@@ -44,6 +44,7 @@ const makeText = (tr: Tr) => ({
           return tr("Клиент подписал {0}", types.length ? types.join(', ') : tr('документ'))
         }
         case 'PAYMENT_RECEIVED': return tr("Получена оплата по сделке")
+        case 'PAYMENT_FULL': return tr("Сделка оплачена полностью")
         default: return r.triggerType
       }
     },

@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { runBotAction, type BotAction, type BotActionContext } from '@/lib/bot-actions'
 import { matchesKeyword, isOutsideHours, type KeywordConfig, type NoReplyConfig, type OutsideHoursConfig } from '@/lib/triggers'
 import type { Automation } from '@prisma/client'
+import { stageBlockers } from '@/lib/deal-stage'
 
 // Движок пользовательских автоматизаций ("ботов"): триггер → действия.
 // V1 — плоские правила без ветвлений. Визуальный конструктор цепочек из
@@ -44,6 +45,14 @@ async function fire(automation: Automation, ctx: TriggerContext): Promise<boolea
   const errors: string[] = []
   try {
     const actions = Array.isArray(automation.actions) ? (automation.actions as unknown as AutomationAction[]) : []
+    // Правило переводит сделку на этап, условия которого не выполнены (например, «оплата полностью», а чека ещё нет
+    // или он на меньшую сумму) — не выполняем правило целиком: иначе клиенту уйдёт «Получили оплату», а сделка
+    // окажется в «Оплачен» без денег.
+    const blocked = await moveBlockers(actions, ctx)
+    if (blocked) {
+      errors.push(blocked)
+      return true
+    }
     for (const action of actions) {
       try {
         await runBotAction(action, ctx)
@@ -58,6 +67,24 @@ async function fire(automation: Automation, ctx: TriggerContext): Promise<boolea
     })
   }
   return true
+}
+
+async function moveBlockers(actions: AutomationAction[], ctx: TriggerContext) {
+  const moves = actions.filter((a): a is Extract<AutomationAction, { type: 'MOVE_STAGE' }> => a.type === 'MOVE_STAGE')
+  if (!moves.length) return null
+  const deal =
+    (await db.deal.findFirst({ where: { contactId: ctx.contactId, pipelineStage: { isWon: false, isLost: false } }, orderBy: { createdAt: 'desc' }, select: { id: true } })) ??
+    (await db.deal.findFirst({ where: { contactId: ctx.contactId }, orderBy: { createdAt: 'desc' }, select: { id: true } }))
+  if (!deal) return null
+  for (const m of moves) {
+    const b = await stageBlockers(deal.id, m.stageId)
+    if (b) {
+      const why = `правило не выполнено: этап «${b.stage.name}» требует — ${b.missing.join(', ')}`
+      await db.dealNote.create({ data: { dealId: deal.id, text: `⛔ Автоматизация не сработала, ${why}` } })
+      return why
+    }
+  }
+  return null
 }
 
 // Вызывается из вебхука сразу после того, как создано новое входящее
@@ -156,7 +183,7 @@ export async function runAllNoReplyAutomations() {
   return total
 }
 
-export type EventTrigger = 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED' | 'DEAL_CREATED' | 'STAGE_CHANGED' | 'DEAL_WON' | 'DEAL_LOST' | 'DEAL_STUCK'
+export type EventTrigger = 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED' | 'PAYMENT_FULL' | 'DEAL_CREATED' | 'STAGE_CHANGED' | 'DEAL_WON' | 'DEAL_LOST' | 'DEAL_STUCK'
 type EventConfig = { docTypes?: string[]; pipelineIds?: string[]; stageIds?: string[]; days?: number }
 
 // Контекст действий для события вне переписки: отвечаем с номера WhatsApp, на который клиент писал последним;

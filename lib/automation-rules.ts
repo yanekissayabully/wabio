@@ -5,7 +5,7 @@ import { checkWebhookUrl } from '@/lib/automation-webhook'
 // Какие условия и действия можно сохранять в правилах (общая проверка для создания и правки).
 export const TRIGGER_TYPES: AutomationTriggerType[] = [
   'KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS', 'CLIENT_SILENT',
-  'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED', 'DEAL_CREATED', 'STAGE_CHANGED', 'DEAL_WON', 'DEAL_LOST', 'DEAL_STUCK',
+  'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED', 'PAYMENT_FULL', 'DEAL_CREATED', 'STAGE_CHANGED', 'DEAL_WON', 'DEAL_LOST', 'DEAL_STUCK',
 ]
 export const ACTION_TYPES = ['SEND_TEXT', 'SEND_TEMPLATE', 'ADD_TAG', 'REMOVE_TAG', 'ASSIGN', 'CREATE_TASK', 'MOVE_STAGE', 'NOTIFY', 'WEBHOOK']
 

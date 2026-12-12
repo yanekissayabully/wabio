@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { openMessageMedia } from '@/lib/media-source'
 import { decryptToken, encryptToken } from '@/lib/token-crypto'
 import { catalogForPrompt } from '@/lib/catalog'
+import { paymentLineForAi } from '@/lib/pipelines'
+import { replyHint } from '@/lib/chat-messages'
 
 // AI в CRM на OpenAI: черновик ответа клиенту, сводка переписки, расшифровка голосовых.
 // Модели меняются переменными окружения; по умолчанию — проверенные на 23.11.2026:
@@ -112,12 +114,13 @@ async function chatContext(companyId: string, contactId: string) {
     db.message.findMany({ where: { contactId }, orderBy: { createdAt: 'desc' }, take: 40 }),
   ])
   if (messages.length === 0) throw new AiError('empty', 'В чате ещё нет сообщений')
-  const lines = messages.reverse().map((m) => {
+  const ordered = messages.reverse()
+  const lines = ordered.map((m) => {
     const who = m.direction === 'INBOUND' ? 'Клиент' : 'Менеджер'
-    const text = m.transcript ? `[голосовое] ${m.transcript}` : m.body ? m.body : `[${m.type}]`
-    return `${m.createdAt.toISOString().slice(0, 16).replace('T', ' ')} ${who}: ${text}`
+    const text = m.transcript ? `[голосовое] ${m.transcript}` : m.type === 'image' ? `[фото]${m.body ? ` ${m.body}` : ''}` : m.body ? m.body : `[${m.type}]`
+    return `${m.createdAt.toISOString().slice(0, 16).replace('T', ' ')} ${who}${replyHint(m, ordered)}: ${text}`
   })
-  const dealLine = deal ? `Сделка: «${deal.title}», этап «${deal.pipelineStage.name}»${deal.budget ? `, бюджет ${deal.budget} ₸` : ''}.` : 'Сделки по клиенту нет.'
+  const dealLine = deal ? `Сделка: «${deal.title}», этап «${deal.pipelineStage.name}»${deal.budget ? `, бюджет ${deal.budget} ₸` : ''}. ${await paymentLineForAi(deal.id, deal.budget)}` : 'Сделки по клиенту нет.'
   return {
     companyName: company?.name ?? 'компания',
     clientName: contact.name || 'клиент',
@@ -171,6 +174,7 @@ export async function summarizeChat(companyId: string, contactId: string) {
     'На чём остановились: …',
     'Следующий шаг: … (конкретное действие менеджера)',
     'Риски: … (или «нет»)',
+    'Про оплату пиши только то, что сказано в строке «Оплаты по сделке»: слова клиента «оплатил» и присланный чек — ещё не подтверждённая оплата.',
     'Без markdown и лишних слов. Опирайся только на переписку.',
     settings.knowledge ? `\nСведения о компании (для контекста):\n${settings.knowledge}` : '',
   ].join('\n')

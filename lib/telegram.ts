@@ -95,6 +95,7 @@ export type TgInbound = {
   name: string | null // имя и фамилия в Telegram
   username: string | null
   text: string | null // текст или подпись к файлу
+  replyToMessageId: number | null // клиент ответил на это сообщение (reply)
   type: string // text | image | video | audio | document
   fileId: string | null
   mime: string | null
@@ -129,6 +130,7 @@ export function parseUpdate(update: any): TgInbound | null {
     businessConnectionId: biz && m.business_connection_id ? String(m.business_connection_id) : null,
     outbound,
     text: typeof m.text === 'string' ? m.text : typeof m.caption === 'string' ? m.caption : null,
+    replyToMessageId: m.reply_to_message?.message_id != null ? Number(m.reply_to_message.message_id) : null,
     fileId: null as string | null,
     mime: null as string | null,
     filename: null as string | null,

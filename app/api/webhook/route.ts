@@ -155,6 +155,7 @@ async function processMessages(value: any) {
         mediaMimeType: media?.mimeType ?? null,
         mediaFilename: media?.filename ?? null,
         isVoiceNote: media?.isVoiceNote ?? false,
+        replyToWaId: typeof msg.context?.id === 'string' ? msg.context.id : null,
       },
     })
 

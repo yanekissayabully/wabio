@@ -13,7 +13,7 @@ const KASPI_BIK = 'CASPKZKA'
 
 export type ReceiptCheck =
   | { kind: 'not_kaspi' }
-  | { kind: 'kaspi'; amount: number | null; receiptNo: string; sellerBinMatch: boolean | null; snippet: string }
+  | { kind: 'kaspi'; amount: number | null; receiptNo: string; sellerBinMatch: boolean | null; paidAt: Date | null; snippet: string }
 
 export async function pdfText(bytes: Uint8Array): Promise<string> {
   // pdf.js «забирает» переданный буфер (detached) — отдаём копию, чтобы исходные байты остались целы.
@@ -55,6 +55,15 @@ function findReceiptNo(text: string) {
   return ''
 }
 
+// Дата операции в чеке: «11.12.2026 11:50» / «11.12.2026 11:50:23» / «11.12.2026». Время в чеке — Алматы (UTC+5).
+function findPaidAt(text: string): Date | null {
+  const m = text.match(/(\d{2})\.(\d{2})\.(\d{4})(?:[^\d]{1,3}(\d{1,2}):(\d{2}))?/)
+  if (!m) return null
+  const [, dd, mm, yyyy, hh = '12', mi = '00'] = m
+  const d = new Date(Date.UTC(+yyyy, +mm - 1, +dd, +hh - 5, +mi))
+  return Number.isNaN(d.getTime()) || +mm > 12 || +dd > 31 ? null : d
+}
+
 export function checkReceiptText(text: string, sellerBin: string): ReceiptCheck {
   if (!looksLikeKaspi(text)) return { kind: 'not_kaspi' }
   const bin = sellerBin.replace(/\D/g, '')
@@ -64,6 +73,7 @@ export function checkReceiptText(text: string, sellerBin: string): ReceiptCheck 
     // Номер не распознан — отпечаток текста чека: тот же файл повторно всё равно не засчитается.
     receiptNo: findReceiptNo(text) || `h:${crypto.createHash('sha256').update(text.replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 24)}`,
     sellerBinMatch: bin.length === 12 ? text.replace(/\s/g, '').includes(bin) : null, // null — БИН в реквизитах не указан
+    paidAt: findPaidAt(text),
     snippet: text.replace(/\s+/g, ' ').trim().slice(0, 400),
   }
 }

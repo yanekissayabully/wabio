@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { REQUIREMENT_KEYS } from '@/lib/pipelines'
 import { auth } from '@/lib/auth/server'
 
 export const runtime = 'nodejs'
@@ -35,7 +36,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (typeof body?.description === 'string') data.description = body.description.trim() || null
   // Обязательные поля для перехода на этап: budget, assignee, contactName, field:<id>.
   if (Array.isArray(body?.requiredFields)) {
-    data.requiredFields = [...new Set((body.requiredFields as unknown[]).map(String).filter((f) => ['budget', 'assignee', 'contactName'].includes(f) || /^field:[a-z0-9]+$/i.test(f)))].slice(0, 20)
+    data.requiredFields = [...new Set((body.requiredFields as unknown[]).map(String).filter((f) => REQUIREMENT_KEYS.includes(f) || /^field:[a-z0-9]+$/i.test(f)))].slice(0, 20)
   }
 
   const updated = await db.pipelineStage.update({ where: { id }, data })

@@ -1,7 +1,7 @@
 'use client'
 
 import { EscapeClose } from '@/components/escape-close'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent, useCallback } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature, Wallet, Package } from 'lucide-react'
 import { DealEditor } from '@/components/deal-editor'
@@ -36,6 +36,7 @@ type Message = {
   transcript?: string | null
   createdAt: string
   senderName: string | null
+  replyTo?: { id: string; direction: string; type: string; body: string | null; mediaId: string | null } | null
 }
 
 type Contact = {
@@ -371,6 +372,12 @@ export function InboxView({
   // ввода (как в Wazzup). pendingTemplate — выбран шаблон с переменными,
   // ждём значения перед отправкой.
   const [quickOpen, setQuickOpen] = useState(false)
+  const closeQuick = useCallback(() => setQuickOpen(false), [])
+  // Выбранный файл ждёт отправки: текст из поля ввода уйдёт подписью к нему (как в WhatsApp: фото + название + цена).
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const pendingPreview = useMemo(() => (pendingFile && pendingFile.type.startsWith('image/') ? URL.createObjectURL(pendingFile) : null), [pendingFile])
+  useEffect(() => () => { if (pendingPreview) URL.revokeObjectURL(pendingPreview) }, [pendingPreview])
+  useEffect(() => { setPendingFile(null) }, [selectedId])
   const [pendingTemplate, setPendingTemplate] = useState<TemplateT | null>(null)
   // Шаблон WhatsApp, вставленный в поле ввода: пока текст не менялся, кнопка "отправить"
   // шлёт его именно как шаблон (иначе Meta не пропустит вне 24-часового окна).
@@ -515,17 +522,28 @@ export function InboxView({
     await fetch(`/api/deals/${selected.dealId}/notes/${noteId}`, { method: 'DELETE' })
   }
 
-  // Окно 24 ч WhatsApp: считаем от последнего сообщения клиента. Вне окна обычный текст Meta не доставит.
-  const lastInboundAt = selected?.messages.filter((m) => m.direction === 'INBOUND').at(-1)?.createdAt
+  // Окно 24 ч WhatsApp: считаем от последнего ВХОДЯЩЕГО сообщения клиента по всей загруженной переписке (в списке
+  // чатов у контакта лежит только последнее сообщение — если оно наше, входящего там не видно). Пока история
+  // не пришла, окно не объявляем закрытым.
+  const historyReady = !!selected && (selected.messagesLoaded || !!extra[selected.id])
+  const lastInboundAt = selectedMessages.filter((m) => m.direction === 'INBOUND').at(-1)?.createdAt
   const waMsLeft = lastInboundAt ? 24 * 3_600_000 - (Date.now() - new Date(lastInboundAt).getTime()) : -1
-  const waWindowClosed = selected?.channel === 'WHATSAPP' && waMsLeft <= 0
-  const waHoursLeft = Math.max(1, Math.ceil(waMsLeft / 3_600_000))
+  const neverWrote = historyReady && !lastInboundAt && !hasOlder
+  const waWindowClosed = selected?.channel === 'WHATSAPP' && historyReady && waMsLeft <= 0
+  const waTimeLeft = (() => {
+    const mins = Math.max(1, Math.floor(waMsLeft / 60_000))
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    const [hh, mm] = locale === 'en' ? ['h', 'min'] : locale === 'kk' ? ['сағ', 'мин'] : ['ч', 'мин']
+    return h ? `${h} ${hh} ${m} ${mm}` : `${m} ${mm}`
+  })()
 
   async function send() {
     if (sendLock.current) return
     sendLock.current = true
     try {
-      if (draftTemplate && draft === draftTemplate.rendered) await sendTemplateNow(draftTemplate.template, draftTemplate.variables)
+      if (pendingFile) await sendPendingFile()
+      else if (draftTemplate && draft === draftTemplate.rendered) await sendTemplateNow(draftTemplate.template, draftTemplate.variables)
       else if (waWindowClosed) {
         // Обычный текст вне окна 24 ч WhatsApp не доставит — сразу объясняем и открываем шаблоны, а не молча ждём ошибку.
         setError(t('inbox.windowClosed'))
@@ -623,8 +641,19 @@ export function InboxView({
     }
   }
 
-  async function sendFile(rawFile: File | Blob, isVoiceNote = false) {
-    if (!selected) return
+  // Файл + подпись из поля ввода. Instagram подписи к вложениям не принимает — подпись уходит следом обычным сообщением.
+  async function sendPendingFile() {
+    if (!pendingFile || !selected) return
+    const caption = draft.trim()
+    const ok = await sendFile(pendingFile, false, selected.channel === 'INSTAGRAM' ? undefined : caption || undefined)
+    if (!ok) return
+    setPendingFile(null)
+    if (caption && selected.channel === 'INSTAGRAM') await sendPlain()
+    else if (caption) setDraft('')
+  }
+
+  async function sendFile(rawFile: File | Blob, isVoiceNote = false, caption?: string): Promise<boolean> {
+    if (!selected) return false
     setSending(true)
     setError('')
     try {
@@ -632,7 +661,7 @@ export function InboxView({
       const file = !isVoiceNote && rawFile instanceof File ? await compressImage(rawFile) : rawFile
       if (file.size > MAX_UPLOAD_BYTES) {
         setError(t('inbox.fileTooBig'))
-        return
+        return false
       }
       const form = new FormData()
       const filename = isVoiceNote ? `voice-message.${extFromMime(file.type)}` : (file as File).name
@@ -647,15 +676,18 @@ export function InboxView({
       }
       form.append('file', file, filename)
       if (isVoiceNote) form.append('isVoiceNote', '1')
+      if (caption) form.append('caption', caption.slice(0, 1024))
       const res = await fetch(endpoint, { method: 'POST', body: form })
       const json = await res.json()
       if (!res.ok || !json.ok) {
         setError(json.details?.error?.message || tr(json.message || json.error) || t('inbox.sendFileFailed'))
-        return
+        return false
       }
       router.refresh()
+      return true
     } catch {
       setError(t('inbox.networkError'))
+      return false
     } finally {
       setSending(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -1024,6 +1056,15 @@ export function InboxView({
                   {m.direction === 'OUTBOUND' && m.senderName && (
                     <p className="mb-0.5 text-[10px] font-semibold text-primary">{m.senderName}</p>
                   )}
+                  {m.replyTo && (
+                    <div className="mb-1.5 flex items-center gap-2 rounded-lg border-l-2 border-primary/60 bg-background/60 px-2 py-1">
+                      {m.replyTo.type === 'image' && <img src={`/api/media/${m.replyTo.id}`} alt="" className="size-9 shrink-0 rounded object-cover" />}
+                      <span className="min-w-0 text-[11px] leading-tight text-muted-foreground">
+                        <span className="block font-semibold">{m.replyTo.direction === 'OUTBOUND' ? tr("Ответ на ваше сообщение") : tr("Ответ на сообщение клиента")}</span>
+                        <span className="line-clamp-2">{m.replyTo.body || (m.replyTo.type === 'image' ? tr("Фото") : m.replyTo.type === 'video' ? tr("Видео") : m.replyTo.type === 'document' ? tr("Файл") : '…')}</span>
+                      </span>
+                    </div>
+                  )}
                   {MEDIA_TYPES.has(m.type) && <MediaBubble m={m} t={t} />}
                   {m.type === 'audio' && !m.id.startsWith('tmp') && <VoiceTranscript messageId={m.id} transcript={m.transcript} />}
                   {m.body && <p className={`whitespace-pre-wrap break-words ${MEDIA_TYPES.has(m.type) ? 'mt-1.5' : ''}`}>{m.body}</p>}
@@ -1045,7 +1086,7 @@ export function InboxView({
             выполняет композер. */}
         <div className="relative border-t border-border p-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
           {quickOpen && !pendingTemplate && (
-            <QuickRepliesPicker query={draft.startsWith('/') ? draft.slice(1) : ''} onPick={handleQuickPick} onClose={() => setQuickOpen(false)} />
+            <QuickRepliesPicker query={draft.startsWith('/') ? draft.slice(1) : ''} onPick={handleQuickPick} onClose={closeQuick} templatesOnly={waWindowClosed} />
           )}
           {pendingTemplate && (
             <div className="absolute bottom-full left-0 right-0 z-30 mb-2">
@@ -1099,9 +1140,20 @@ export function InboxView({
           ) : encoding ? (
             <div className="flex h-11 items-center gap-2 rounded-xl border border-border bg-muted px-4 text-sm text-muted-foreground">{t('inbox.encoding')}</div>
           ) : (
+            <div>
+            {pendingFile && (
+              <div className="mb-2 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-2">
+                {pendingPreview ? <img src={pendingPreview} alt="" className="size-12 shrink-0 rounded-lg object-cover" /> : <Paperclip className="size-5 shrink-0 text-primary" />}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{pendingFile.name}</p>
+                  <p className="text-xs text-muted-foreground">{tr("Напишите подпись в поле ниже (название, цена) и нажмите «Отправить»")}</p>
+                </div>
+                <button onClick={() => setPendingFile(null)} disabled={sending} aria-label={tr("Убрать файл")} title={tr("Убрать файл")} className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-muted"><X className="size-4" /></button>
+              </div>
+            )}
             <div className="flex gap-2">
               {/* Файлы — во всех каналах; голосовые — WhatsApp и Telegram (Instagram не принимает mp3); шаблоны — только WhatsApp */}
-              <input ref={fileInputRef} type="file" accept={selected.channel === 'INSTAGRAM' ? 'image/jpeg,image/png,image/heic,video/mp4,video/quicktime,video/webm,audio/aac,audio/mp4,audio/x-m4a,audio/wav,application/pdf' : undefined} className="hidden" onChange={(e) => e.target.files?.[0] && sendFile(e.target.files[0])} />
+              <input ref={fileInputRef} type="file" accept={selected.channel === 'INSTAGRAM' ? 'image/jpeg,image/png,image/heic,video/mp4,video/quicktime,video/webm,audio/aac,audio/mp4,audio/x-m4a,audio/wav,application/pdf' : undefined} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setPendingFile(f); e.target.value = '' }} />
               <button onClick={() => fileInputRef.current?.click()} disabled={sending} title={t('inbox.attachFile')} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted disabled:opacity-50">
                 <Paperclip className="size-4" />
               </button>
@@ -1111,7 +1163,7 @@ export function InboxView({
               </button>
               )}
               {selected.channel === 'WHATSAPP' && (
-              <button onClick={() => setQuickOpen((v) => !v)} disabled={sending} title={t('quickReplies.button')} className={`grid size-11 shrink-0 place-items-center rounded-xl border transition disabled:opacity-50 ${quickOpen ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+              <button data-quick-toggle onClick={() => setQuickOpen((v) => !v)} disabled={sending} title={t('quickReplies.button')} className={`grid size-11 shrink-0 place-items-center rounded-xl border transition disabled:opacity-50 ${quickOpen ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                 <SquareSlash className="size-4" />
               </button>
               )}
@@ -1132,20 +1184,21 @@ export function InboxView({
                   e.preventDefault()
                   if (!e.repeat && !quickOpen) send()
                 }}
-                placeholder={t('inbox.writeMessage')}
+                placeholder={pendingFile ? tr("Подпись к файлу (необязательно)") : t('inbox.writeMessage')}
                 className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-border bg-background px-4 py-3 text-sm leading-5 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
               />
-              <button onClick={send} disabled={sending || templateSending || !draft.trim()} aria-label={t('inbox.sendLabel')} title={t('inbox.sendLabel')} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
+              <button onClick={send} disabled={sending || templateSending || (!draft.trim() && !pendingFile)} aria-label={t('inbox.sendLabel')} title={t('inbox.sendLabel')} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
                 <Send className="size-4" />
               </button>
+            </div>
             </div>
           )}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             {selected.channel === 'WHATSAPP' ? (
               <p title={t('inbox.windowHint')} className={`flex min-w-0 flex-1 items-center gap-1 text-[11px] ${waWindowClosed ? 'font-semibold text-amber-700' : 'text-muted-foreground'}`}>
                 <Info className="size-3 shrink-0" />
-                <span className="truncate">{waWindowClosed ? t('inbox.windowClosed') : t('inbox.windowOpen', { hours: waHoursLeft })}</span>
-                {waWindowClosed && <button onClick={() => setQuickOpen(true)} className="shrink-0 underline">{t('inbox.pickTemplate')}</button>}
+                <span className="truncate">{!historyReady ? '' : neverWrote ? t('inbox.neverWrote') : waWindowClosed ? t('inbox.windowClosed') : t('inbox.windowOpen', { time: waTimeLeft })}</span>
+                {waWindowClosed && <button data-quick-toggle onClick={() => setQuickOpen(true)} className="shrink-0 underline">{t('inbox.pickTemplate')}</button>}
               </p>
             ) : (
               <p title={t('inbox.windowHint')} className="flex min-w-0 flex-1 items-center gap-1 text-[11px] text-muted-foreground">

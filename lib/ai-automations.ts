@@ -9,7 +9,7 @@ import type { BotAction } from '@/lib/bot-actions'
 // названия шаблонов, тегов и сотрудников сверяются с данными компании, а то, что выполнить нельзя, отбрасывается
 // с понятным предупреждением.
 
-const TRIGGERS = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS', 'CLIENT_SILENT', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED'] as const
+const TRIGGERS = ['KEYWORD', 'NEW_CONTACT', 'NO_REPLY_TIMEOUT', 'OUTSIDE_HOURS', 'CLIENT_SILENT', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED', 'PAYMENT_FULL'] as const
 const ACTIONS = ['SEND_TEXT', 'SEND_TEMPLATE', 'ADD_TAG', 'ASSIGN', 'CREATE_TASK', 'MOVE_STAGE'] as const
 const DOC_TYPES = ['QUOTE', 'INVOICE', 'CONTRACT', 'ACT'] as const
 const WHATSAPP_WINDOW_MIN = 24 * 60
@@ -164,7 +164,9 @@ export async function buildAutomationPlan(companyId: string, request: string): P
     '— OUTSIDE_HOURS: клиент написал вне рабочего времени (startTime/endTime в формате ЧЧ:ММ, days — рабочие дни 0=вс … 6=сб);',
     '— CLIENT_SILENT: мы написали последними, а клиент молчит afterMinutes минут;',
     '— DOCUMENT_SIGNED: клиент подписал документ (docTypes: QUOTE — КП, INVOICE — счёт, CONTRACT — договор, ACT — акт; пусто — любой);',
-    '— PAYMENT_RECEIVED: по сделке подтверждена оплата.',
+    '— PAYMENT_RECEIVED: по сделке подтверждена любая оплата, в том числе частичная (предоплата);',
+    '— PAYMENT_FULL: сделка оплачена полностью — подтверждённые оплаты покрыли сумму сделки. Для «оплачен → в работу/сборку» и «спасибо за оплату» используй ИМЕННО его.',
+    'Никогда не переводи сделку на этап «оплачено» и не пиши клиенту «оплату получили» по ключевым словам («оплатил», «скинул», «перевёл»): по словам клиента оплаты ещё нет. На такие слова — только задача менеджеру проверить чек.',
     'Действия: SEND_TEXT (text) — сообщение клиенту; SEND_TEMPLATE (templateName — только из списка ниже); ADD_TAG (tagName); ASSIGN (userEmail — только из списка ниже); CREATE_TASK (title) — задача менеджеру; MOVE_STAGE (stageName — только из этапов воронки ниже) — перевести сделку на этап.',
     'Ограничение WhatsApp: обычный текст можно отправить только в течение 24 часов после последнего сообщения клиента. Для CLIENT_SILENT от суток и дольше используй SEND_TEMPLATE (если подходящий есть) или CREATE_TASK.',
     'Тексты клиенту — коротко, вежливо, как живой менеджер, на русском. Не создавай правила, которые уже есть. Не выдумывай шаблоны и сотрудников. Неиспользуемые поля заполняй null или пустым списком.',

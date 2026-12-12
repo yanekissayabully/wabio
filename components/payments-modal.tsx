@@ -8,7 +8,7 @@ import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Method = 'CASH' | 'TRANSFER' | 'KASPI' | 'CARD' | 'OTHER'
-type Payment = { id: string; amount: number; kind: 'PAYMENT' | 'REFUND'; method: Method; status: 'PENDING' | 'CONFIRMED' | 'REJECTED'; source: string; receiptNo: string | null; note: string; check: { sellerBinMatch: boolean | null } | null; createdAt: string }
+type Payment = { id: string; amount: number; kind: 'PAYMENT' | 'REFUND'; method: Method; status: 'PENDING' | 'CONFIRMED' | 'REJECTED'; source: string; receiptNo: string | null; note: string; check: { sellerBinMatch: boolean | null; problems?: string[] } | null; createdAt: string }
 type Summary = { dealId: string | null; budget: number | null; paid: number; due: number | null; payments: Payment[] }
 
 const METHODS: Record<Method, string> = { KASPI: 'Kaspi', CASH: 'Наличные', TRANSFER: 'Перевод', CARD: 'Карта', OTHER: 'Другое' }
@@ -59,6 +59,9 @@ export function PaymentsModal({ contactId, onClose }: { contactId: string; onClo
 
   async function decide(p: Payment, decision: 'CONFIRMED' | 'REJECTED') {
     let fixed: number | undefined
+    const problems = p.check?.problems ?? []
+    const warning = [tr("В чеке есть замечания:"), ...problems.map((x) => `• ${tr(x)}`), '', tr("Подтвердить оплату всё равно?")].join('\n')
+    if (decision === 'CONFIRMED' && problems.length && !window.confirm(warning)) return
     if (decision === 'CONFIRMED' && p.amount <= 0) {
       const v = Number(window.prompt(tr("Сумма в чеке не распознана. Сколько оплачено, ₸?")) ?? '')
       if (!Number.isFinite(v) || v <= 0) return
@@ -122,12 +125,18 @@ export function PaymentsModal({ contactId, onClose }: { contactId: string; onClo
                     <p className="text-xs text-muted-foreground">
                       {new Date(p.createdAt).toLocaleString(INTL_LOCALE[locale])}
                       {p.source === 'kaspi_receipt' ? tr(" · чек из чата{0}", p.receiptNo ? ` № ${p.receiptNo}` : '') : ''}
-                      {p.check?.sellerBinMatch === false ? tr(" · ⚠ получатель в чеке не ваш БИН") : ''}
+                      {p.check?.sellerBinMatch === false && !p.check.problems ? tr(" · ⚠ получатель в чеке не ваш БИН") : ''}
                       {p.note ? ` · ${p.note}` : ''}
                     </p>
+                    {p.status === 'PENDING' && !!p.check?.problems?.length && (
+                      <ul className="mt-1 space-y-0.5 text-xs text-amber-700">
+                        {p.check.problems.map((x) => <li key={x}>⚠ {tr(x)}</li>)}
+                      </ul>
+                    )}
                   </div>
                   {p.status === 'PENDING' ? (
                     <>
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">{tr("Ждёт проверки")}</span>
                       <button onClick={() => decide(p, 'CONFIRMED')} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white"><Check className="size-3.5" />{tr("Подтвердить")}</button>
                       <button onClick={() => decide(p, 'REJECTED')} className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-red-600"><Ban className="size-3.5" />{tr("Отклонить")}</button>
                     </>

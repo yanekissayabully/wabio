@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { useLocale } from '@/lib/i18n/context'
 
-export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS' | 'CLIENT_SILENT' | 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED' | 'DEAL_CREATED' | 'STAGE_CHANGED' | 'DEAL_WON' | 'DEAL_LOST' | 'DEAL_STUCK'
+export type TriggerType = 'KEYWORD' | 'NEW_CONTACT' | 'NO_REPLY_TIMEOUT' | 'OUTSIDE_HOURS' | 'CLIENT_SILENT' | 'DOCUMENT_SIGNED' | 'PAYMENT_RECEIVED' | 'PAYMENT_FULL' | 'DEAL_CREATED' | 'STAGE_CHANGED' | 'DEAL_WON' | 'DEAL_LOST' | 'DEAL_STUCK'
 // Условия, которые умеют только плоские правила (AutomationsPanel), не боты-цепочки.
-export const RULE_ONLY_TRIGGERS: TriggerType[] = ['CLIENT_SILENT', 'DEAL_CREATED', 'STAGE_CHANGED', 'DEAL_STUCK', 'DEAL_WON', 'DEAL_LOST', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED']
+export const RULE_ONLY_TRIGGERS: TriggerType[] = ['CLIENT_SILENT', 'DEAL_CREATED', 'STAGE_CHANGED', 'DEAL_STUCK', 'DEAL_WON', 'DEAL_LOST', 'DOCUMENT_SIGNED', 'PAYMENT_RECEIVED', 'PAYMENT_FULL']
 export type PipelineOpt = { id: string; name: string }
 export type StageOpt = { id: string; name: string; pipelineId: string }
 const DOC_TYPE_LABELS: Record<string, string> = { QUOTE: 'КП', INVOICE: 'Счёт', CONTRACT: 'Договор', ACT: 'Акт' }
@@ -25,6 +25,7 @@ export function triggerLabels(t: (key: string) => string): Record<TriggerType, s
     CLIENT_SILENT: t('trigger.clientSilent'),
     DOCUMENT_SIGNED: t('trigger.documentSigned'),
     PAYMENT_RECEIVED: t('trigger.paymentReceived'),
+    PAYMENT_FULL: t('trigger.paymentFull'),
     DEAL_CREATED: t('trigger.dealCreated'),
     STAGE_CHANGED: t('trigger.stageChanged'),
     DEAL_WON: t('trigger.dealWon'),

@@ -1,4 +1,6 @@
 import { after } from 'next/server'
+import { paymentLineForAi } from '@/lib/pipelines'
+import { replyHint } from '@/lib/chat-messages'
 import type { AiAgent } from '@prisma/client'
 import { db } from '@/lib/db'
 import { AiError, TEXT_MODEL, getAiSettings, guard, record, textCost, transcribeMessage } from '@/lib/ai'
@@ -260,15 +262,15 @@ export async function agentReply(companyId: string, contactId: string, messageId
   }
 
   const history = await db.message.findMany({ where: { contactId: contact.id }, orderBy: { createdAt: 'desc' }, take: 30 })
-  const transcript = history
-    .reverse()
+  const ordered = history.reverse()
+  const transcript = ordered
     .map((m) => {
       const who = m.direction === 'INBOUND' ? 'Клиент' : m.aiGenerated ? 'Ты' : 'Менеджер'
-      const text = m.id === message.id ? body : m.transcript ? `[голосовое] ${m.transcript}` : m.body || `[${m.type}]`
-      return `${who}: ${text}`
+      const text = m.id === message.id ? body : m.transcript ? `[голосовое] ${m.transcript}` : m.type === 'image' ? `[фото]${m.body ? ` ${m.body}` : ''}` : m.body || `[${m.type}]`
+      return `${who}${replyHint(m, ordered)}: ${text}`
     })
     .join('\n')
-  const dealLine = deal ? `Сделка с клиентом: «${deal.title}», этап «${deal.pipelineStage.name}»${deal.budget ? `, сумма ${deal.budget} ₸` : ''}.` : ''
+  const dealLine = deal ? `Сделка с клиентом: «${deal.title}», этап «${deal.pipelineStage.name}»${deal.budget ? `, сумма ${deal.budget} ₸` : ''}. ${await paymentLineForAi(deal.id, deal.budget)} Никогда не подтверждай клиенту получение оплаты сам — это делает менеджер после проверки чека.` : ''
   const instructions = await buildInstructions(companyId, agent, contact.channel, { dealLine, clientName: contact.name })
   const out = await callModel(companyId, instructions, transcript)
 

@@ -40,7 +40,30 @@ export async function createPipeline(companyId: string, name: string) {
 }
 
 // Что не заполнено для перехода на этап (обязательные поля этапа). Пусто — можно переводить.
-export const REQUIREMENT_LABELS: Record<string, string> = { budget: 'сумма сделки', assignee: 'ответственный', contactName: 'имя клиента' }
+export const REQUIREMENT_LABELS: Record<string, string> = { budget: 'сумма сделки', assignee: 'ответственный', contactName: 'имя клиента', paidInFull: 'оплата полностью' }
+export const REQUIREMENT_KEYS = ['budget', 'assignee', 'contactName', 'paidInFull']
+
+// Оплачено по сделке: подтверждённые оплаты минус возвраты (чеки «ждёт проверки» не считаются).
+export async function dealPaid(dealId: string) {
+  const rows = await db.payment.groupBy({ by: ['kind'], where: { dealId, status: 'CONFIRMED' }, _sum: { amount: true } })
+  const sum = (k: string) => rows.find((r) => r.kind === k)?._sum.amount ?? 0
+  return sum('PAYMENT') - sum('REFUND')
+}
+
+// Строка про оплаты для AI (сводка, черновик, AI-продавец): только факты из модуля оплат, чтобы AI не писал
+// «оплата получена», когда пришёл чек на часть суммы или чек ещё не проверен.
+export async function paymentLineForAi(dealId: string, budget: number | null) {
+  const [paid, pending] = await Promise.all([
+    dealPaid(dealId),
+    db.payment.aggregate({ where: { dealId, status: 'PENDING', kind: 'PAYMENT' }, _sum: { amount: true }, _count: true }),
+  ])
+  const parts = [`подтверждено оплат: ${kzt(paid)}`]
+  if (budget) parts.push(paid >= budget ? 'сделка оплачена полностью' : `не оплачено: ${kzt(budget - paid)}`)
+  if (pending._count) parts.push(`чеков ждут проверки менеджером: ${pending._count} на ${kzt(pending._sum.amount ?? 0)} (это ещё НЕ оплата)`)
+  return `Оплаты по сделке: ${parts.join('; ')}.`
+}
+
+const kzt = (n: number) => `${n.toLocaleString('ru-RU').replace(/ /g, ' ')} ₸`
 
 type Overrides = { budget?: number | null; assigneeId?: string | null; customValues?: { fieldId?: string; value?: string | null }[] }
 
@@ -61,6 +84,11 @@ export async function missingRequirements(dealId: string, stage: { requiredField
     if (req === 'budget' && !budget) missing.push(REQUIREMENT_LABELS.budget)
     else if (req === 'assignee' && !assigneeId) missing.push(REQUIREMENT_LABELS.assignee)
     else if (req === 'contactName' && !deal.contact.name?.trim()) missing.push(REQUIREMENT_LABELS.contactName)
+    else if (req === 'paidInFull') {
+      const paid = await dealPaid(dealId)
+      if (!budget) missing.push(`${REQUIREMENT_LABELS.paidInFull} (не указана сумма сделки)`)
+      else if (paid < budget) missing.push(`${REQUIREMENT_LABELS.paidInFull} (оплачено ${kzt(paid)} из ${kzt(budget)}, не хватает ${kzt(budget - paid)})`)
+    }
     else if (req.startsWith('field:')) {
       const id = req.slice(6)
       const field = fields.find((f) => f.id === id)

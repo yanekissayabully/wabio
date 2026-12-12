@@ -739,6 +739,10 @@ model Message {
   mediaStoredPath   String? // путь копии файла в Vercel Blob (приватно), если уже скопирован
   mediaArchiveTries Int     @default(0) // неудачные попытки скопировать — после 3 бросаем
 
+  // Ответ на сообщение: клиент ответил на конкретное фото или текст (WhatsApp context.id, Telegram reply_to_message).
+  // Храним внешний id цитируемого сообщения (как waMessageId) — само сообщение находим при выдаче переписки.
+  replyToWaId String?
+
   // Пересылка — если сообщение переслано из другого чата, ссылка на оригинал.
   forwardedFromId String?
   forwardedFrom   Message?  @relation("Forward", fields: [forwardedFromId], references: [id], onDelete: SetNull)
@@ -938,6 +942,7 @@ enum AutomationTriggerType {
   CLIENT_SILENT // мы написали последними, а клиент молчит N минут (только плоские правила)
   DOCUMENT_SIGNED // клиент подписал документ (lib/documents.ts)
   PAYMENT_RECEIVED // по сделке подтверждена оплата (lib/payments.ts)
+  PAYMENT_FULL // сделка оплачена полностью: подтверждённые оплаты покрыли сумму сделки (lib/payments.ts)
   DEAL_CREATED // создана сделка (в выбранных воронках)
   STAGE_CHANGED // сделка перешла на выбранные этапы
   DEAL_WON // сделка выиграна
