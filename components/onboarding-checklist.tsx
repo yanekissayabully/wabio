@@ -13,6 +13,7 @@ const TEXT = {
     hide: 'Скрыть',
     steps: {
       channel: ['Подключите канал', 'WhatsApp, Instagram или Telegram — сюда придут сообщения клиентов'],
+      catalog: ['Добавьте товары и цены', 'Списком за минуту: из каталога берут цены сделки, счета и AI-продавец'],
       team: ['Пригласите команду', 'Менеджеры получат свои чаты и уведомления'],
       knowledge: ['Расскажите AI о компании', 'Услуги, цены, адрес, график — по ним AI пишет ответы'],
       agent: ['Включите AI-продавца', 'Он ответит клиентам ночью и в выходные, а горячих передаст вам'],
@@ -28,6 +29,7 @@ const TEXT = {
     hide: 'Жасыру',
     steps: {
       channel: ['Арна қосыңыз', 'WhatsApp, Instagram немесе Telegram — клиенттердің хаттары осында келеді'],
+      catalog: ['Тауарлар мен бағаларды қосыңыз', 'Бір минутта тізіммен: мәмілелер, шоттар және AI-сатушы бағаны каталогтан алады'],
       team: ['Команданы шақырыңыз', 'Менеджерлер өз чаттары мен хабарламаларын алады'],
       knowledge: ['AI-ға компания туралы айтыңыз', 'Қызметтер, бағалар, мекенжай, кесте — AI жауапты солар бойынша жазады'],
       agent: ['AI-сатушыны қосыңыз', 'Түнде және демалыста клиенттерге жауап береді, ыстықтарын сізге береді'],
@@ -43,6 +45,7 @@ const TEXT = {
     hide: 'Hide',
     steps: {
       channel: ['Connect a channel', 'Connect WhatsApp, Instagram, or Telegram to receive customer messages here'],
+      catalog: ['Add products and prices', 'Paste a list in a minute: deals, invoices, and the AI sales agent take prices from the catalog'],
       team: ['Invite your team', 'Managers will get their own chats and notifications'],
       knowledge: ['Tell AI about your company', 'AI uses your services, prices, address, and hours to write replies'],
       agent: ['Enable the AI sales agent', 'It will reply to customers at night and on weekends, and pass hot leads to you'],

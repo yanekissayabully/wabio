@@ -2,11 +2,28 @@
 
 import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useRef, useState } from 'react'
-import { Package, Plus, Search, Loader2, ImagePlus, Trash2, X } from 'lucide-react'
+import { Package, Plus, Search, Loader2, ImagePlus, Trash2, X, ListPlus } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
 
 type Product = { id: string; name: string; description: string; price: number; unit: string; sku: string; category: string; imageUrl: string | null; active: boolean; waStatus: string; waError: string }
 type Draft = { name: string; description: string; price: string; unit: string; sku: string; category: string; imageUrl: string | null; active: boolean }
+
+// Строка «Название — цена» или «Название; цена; категория» (так же через Tab — вставка из Excel/Google Таблиц).
+export function parseProductLine(line: string): { name: string; price: number; category: string } | null {
+  const t = line.trim()
+  if (!t) return null
+  const parts = t.split(/\t|;|\|/).map((x) => x.trim())
+  let name = '', priceRaw = '', category = ''
+  if (parts.length >= 2) [name, priceRaw, category = ''] = parts
+  else {
+    const m = t.match(/^(.+?)\s*[—–:-]\s*([\d\s]+)\s*(?:₸|тг|тенге)?\.?\s*$/i)
+    if (!m) return null
+    name = m[1]; priceRaw = m[2]
+  }
+  const price = Number(priceRaw.replace(/[\s₸]|тг|тенге/gi, ''))
+  if (!name || !Number.isInteger(price) || price < 0) return null
+  return { name: name.slice(0, 200), price, category: category.slice(0, 100) }
+}
 
 const empty: Draft = { name: '', description: '', price: '', unit: 'шт', sku: '', category: '', imageUrl: null, active: true }
 const field = 'h-10 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary'
@@ -18,6 +35,26 @@ export function CatalogPanel({ children }: { children?: React.ReactNode }) {
   const [products, setProducts] = useState<Product[] | null>(null)
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null)
+  // Быстрый ввод списком: каталог пустой — первые 10–20 позиций за минуту, без формы на каждую.
+  const [bulk, setBulk] = useState<string | null>(null)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkMsg, setBulkMsg] = useState('')
+  const bulkRows = (bulk ?? '').split(/\r?\n/).filter((l) => l.trim())
+  const bulkParsed = bulkRows.map(parseProductLine)
+  async function addBulk() {
+    setBulkBusy(true); setBulkMsg('')
+    let ok = 0, failed = 0
+    for (const row of bulkParsed) {
+      if (!row) { failed++; continue }
+      const res = await fetch('/api/products', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...row, unit: 'шт' }) }).catch(() => null)
+      if (res?.ok) ok++; else failed++
+    }
+    setBulkBusy(false)
+    load()
+    if (!failed) { setBulk(null); return }
+    setBulkMsg(tr("Добавлено {0}, не распознано или не сохранено {1} — проверьте эти строки", ok, failed))
+    setBulk(bulkRows.filter((_, i) => !bulkParsed[i]).join('\n'))
+  }
 
   const load = () => fetch('/api/products?all=1').then((r) => (r.ok ? r.json() : null)).then((d) => setProducts(d?.products ?? [])).catch(() => null)
   useEffect(() => { load() }, [])
@@ -33,8 +70,33 @@ export function CatalogPanel({ children }: { children?: React.ReactNode }) {
             <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><Package className="size-5 text-primary" />{tr("Каталог товаров и услуг")}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{tr("Цены отсюда попадают в сделки, счета и КП, их называет AI-продавец, их можно выгрузить в каталог WhatsApp.")}</p>
           </div>
-          <button onClick={() => setEditing({ id: null, draft: { ...empty } })} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4" />{tr("Добавить")}</button>
+          <div className="flex gap-2">
+            <button onClick={() => { setBulk(''); setBulkMsg('') }} className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold"><ListPlus className="size-4" />{tr("Добавить списком")}</button>
+            <button onClick={() => setEditing({ id: null, draft: { ...empty } })} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus className="size-4" />{tr("Добавить")}</button>
+          </div>
         </div>
+
+        {bulk !== null && (
+          <div className="mt-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-sm font-semibold">{tr("Каждая позиция — с новой строки")}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{tr("«Название — цена» или «Название; цена; категория». Можно вставить столбцы из Excel или Google Таблиц. Фото добавите потом в карточке товара.")}</p>
+            <textarea value={bulk} onChange={(e) => setBulk(e.target.value)} rows={7} autoFocus placeholder={['Букет 25 роз — 18000', 'Букет 51 роза; 32000; Букеты', 'Открытка — 1000'].join('\n')}
+              className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary" />
+            {bulkRows.length > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tr("Распознано {0} из {1}", bulkParsed.filter(Boolean).length, bulkRows.length)}
+                {bulkParsed.some((r) => !r) && <span className="text-red-600"> · {tr("не понял: {0}", bulkRows.filter((_, i) => !bulkParsed[i]).slice(0, 3).join(' / '))}</span>}
+              </p>
+            )}
+            {bulkMsg && <p className="mt-1 text-xs text-red-600">{bulkMsg}</p>}
+            <div className="mt-3 flex gap-2">
+              <button onClick={addBulk} disabled={bulkBusy || !bulkParsed.some(Boolean)} className="flex h-9 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+                {bulkBusy && <Loader2 className="size-3.5 animate-spin" />}{tr("Добавить {0}", bulkParsed.filter(Boolean).length)}
+              </button>
+              <button onClick={() => setBulk(null)} disabled={bulkBusy} className="h-9 rounded-xl border border-border px-4 text-xs font-semibold">{tr("Отмена")}</button>
+            </div>
+          </div>
+        )}
 
         {products && products.length > 0 && (
           <div className="relative mt-4">
