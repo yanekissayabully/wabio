@@ -14,7 +14,7 @@ export async function GET() {
 
   const [settings, stages, events, adContacts, account] = await Promise.all([
     db.capiSettings.findUnique({ where: { companyId: user.companyId } }),
-    db.pipelineStage.findMany({ where: { companyId: user.companyId }, orderBy: { order: 'asc' }, select: { id: true, name: true, isWon: true, isLost: true } }),
+    db.pipelineStage.findMany({ where: { companyId: user.companyId }, orderBy: [{ pipeline: { order: 'asc' } }, { pipeline: { createdAt: 'asc' } }, { order: 'asc' }], select: { id: true, name: true, isWon: true, isLost: true, pipelineId: true, pipeline: { select: { name: true } } } }),
     db.capiEvent.findMany({
       where: { companyId: user.companyId },
       orderBy: { createdAt: 'desc' },

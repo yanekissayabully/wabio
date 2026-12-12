@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@/lib/i18n/context'
 
 type Settings = { enabled: boolean; datasetId: string; testEventCode: string; currency: string; stageEvents: Record<string, string> }
-type Stage = { id: string; name: string; isWon: boolean; isLost: boolean }
+type Stage = { id: string; name: string; isWon: boolean; isLost: boolean; pipelineId: string; pipeline: { name: string } }
 type EventRow = { id: string; eventName: string; status: string; error: string | null; httpStatus: number | null; dealId: string | null; createdAt: string }
 type AdContact = { id: string; name: string | null; waId: string; adHeadline: string | null; adSourceId: string | null; adClickAt: string | null }
 type Data = { settings: Settings; stages: Stage[]; events: EventRow[]; adContacts: AdContact[]; eventOptions: string[]; hasAccount: boolean }
@@ -123,8 +123,13 @@ export function CapiPanel() {
       <h4 className="mt-6 text-sm font-semibold">{t('capi.mapping')}</h4>
       <p className="text-xs text-muted-foreground">{t('capi.mappingHint')}</p>
       <div className="mt-2 flex flex-col gap-2">
-        {data.stages.map((s) => (
-          <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm">
+        {data.stages.map((s, i) => (
+          <div key={s.id} className="contents">
+          {/* Этапы сгруппированы по воронкам: заголовок воронки перед её первым этапом (если воронок несколько). */}
+          {new Set(data.stages.map((x) => x.pipelineId)).size > 1 && data.stages[i - 1]?.pipelineId !== s.pipelineId && (
+            <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{s.pipeline.name}</p>
+          )}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm">
             <span className="font-medium">{s.name}</span>
             <select
               className="rounded-lg border border-border bg-background px-2 py-1 text-sm"
@@ -143,6 +148,7 @@ export function CapiPanel() {
                 </option>
               ))}
             </select>
+          </div>
           </div>
         ))}
       </div>

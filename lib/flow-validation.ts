@@ -9,7 +9,7 @@ export function validateFlowNodes(nodes: unknown, startNodeId: unknown): string 
   if (!nodes || typeof nodes !== 'object' || Array.isArray(nodes)) return 'nodes должен быть объектом'
   const map = nodes as Record<string, any>
   const ids = Object.keys(map)
-  if (ids.length === 0) return 'добавь хотя бы один шаг'
+  if (ids.length === 0) return 'добавьте хотя бы один шаг'
   if (typeof startNodeId !== 'string' || !map[startNodeId]) return 'не выбран стартовый шаг'
 
   for (const id of ids) {
@@ -26,12 +26,12 @@ export function validateFlowNodes(nodes: unknown, startNodeId: unknown): string 
       if (node.next !== undefined && node.next !== null && !map[node.next]) return `шаг ${id}: "затем" ведёт в несуществующий шаг`
     }
 
-    if (node.type === 'message' && !String(node.text ?? '').trim()) return 'заполни текст сообщения'
-    if (node.type === 'question' && !String(node.text ?? '').trim()) return 'заполни текст вопроса'
-    if (node.type === 'add_tag' && !node.tagId) return 'выбери тег'
-    if (node.type === 'assign' && !node.userId) return 'выбери сотрудника'
-    if (node.type === 'create_task' && !String(node.title ?? '').trim()) return 'заполни текст задачи'
-    if (node.type === 'send_template' && !node.templateId) return 'выбери шаблон'
+    if (node.type === 'message' && !String(node.text ?? '').trim()) return 'заполните текст сообщения'
+    if (node.type === 'question' && !String(node.text ?? '').trim()) return 'заполните текст вопроса'
+    if (node.type === 'add_tag' && !node.tagId) return 'выберите тег'
+    if (node.type === 'assign' && !node.userId) return 'выберите сотрудника'
+    if (node.type === 'create_task' && !String(node.title ?? '').trim()) return 'заполните текст задачи'
+    if (node.type === 'send_template' && !node.templateId) return 'выберите шаблон'
   }
   return null
 }
