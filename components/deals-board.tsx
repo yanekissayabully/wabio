@@ -11,6 +11,7 @@ import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
 import { LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
 import { phoneLabel, phoneMatches } from '@/lib/phone'
+import { visibleInPipeline } from '@/lib/custom-fields'
 
 type Stage = { id: string; name: string; order: number; isWon: boolean; isLost: boolean; description: string | null; pipelineId: string; requiredFields: string[] }
 type Pipeline = { id: string; name: string; isDefault: boolean }
@@ -47,7 +48,7 @@ function hasNoOpenTask(deal: Deal, stage: Stage | undefined): boolean {
   return deal._count.tasks === 0
 }
 type Member = { id: string; name: string | null; email: string }
-type DealField = { id: string; name: string }
+type DealField = { id: string; name: string; pipelineIds?: string[] }
 
 const SORTS = {
   recent: (a: Deal, b: Deal) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
@@ -395,14 +396,10 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
 
   const allSortedStages = [...stages].sort((a, b) => a.order - b.order)
   const sortedStages = allSortedStages.filter((s) => pipelineStageIds.has(s.id))
-  // Выбор этапа сделки: если воронок несколько — этапы сгруппированы по воронкам (можно перенести в другую воронку).
-  const stageOptions = pipelines.length > 1
-    ? pipelines.map((p) => (
-        <optgroup key={p.id} label={p.name}>
-          {allSortedStages.filter((s) => s.pipelineId === p.id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </optgroup>
-      ))
-    : sortedStages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)
+  // Выбор этапа в строке списка: только этапы воронки самой сделки. Перенос в другую воронку — в карточке сделки,
+  // отдельной кнопкой: раньше этапы всех воронок шли одним списком, и сделка молча «уезжала» в чужую воронку.
+  const stageOptionsFor = (pid: string | undefined) =>
+    allSortedStages.filter((s) => !pid || s.pipelineId === pid).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)
 
   return (
     <div className="rounded-[28px] border border-border bg-card p-4">
@@ -562,7 +559,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                     <div className="mt-2 border-t border-primary/15 pt-2">
                       <p className="text-[11px] font-semibold text-muted-foreground">{t('deals.requiredTitle')}</p>
                       <div className="mt-1 flex flex-col gap-1">
-                        {[...REQUIREMENTS, ...dealFields.map((f) => [`field:${f.id}`, f.name] as [string, string])].map(([key, label]) => (
+                        {[...REQUIREMENTS, ...dealFields.filter((f) => visibleInPipeline(f.pipelineIds, stage.pipelineId) || stage.requiredFields.includes(`field:${f.id}`)).map((f) => [`field:${f.id}`, f.name] as [string, string])].map(([key, label]) => (
                           <label key={key} className="flex items-center gap-1.5 text-[11px]">
                             <input
                               type="checkbox"
@@ -727,7 +724,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                         onChange={(e) => patchDeal(deal.id, { stageId: e.target.value })}
                         className={`h-8 rounded-full border px-2.5 text-xs font-semibold outline-none ${stage?.isWon ? 'border-primary/30 bg-primary/10 text-primary' : stage?.isLost ? 'border-red-200 bg-red-50 text-red-600' : 'border-border bg-background'}`}
                       >
-                        {stageOptions}
+                        {stageOptionsFor(stage?.pipelineId)}
                       </select>
                     </td>
                     <td className="p-3">

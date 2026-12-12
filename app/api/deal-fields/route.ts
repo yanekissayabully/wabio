@@ -3,8 +3,17 @@ import { db } from '@/lib/db'
 import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { CACHE_SHORT_HEADERS } from '@/lib/cache'
+import { isFieldType, parseOptions } from '@/lib/custom-fields'
 
 export const runtime = 'nodejs'
+
+// Воронки из запроса — только свои (чужие id молча отбрасываем).
+async function ownPipelineIds(companyId: string, raw: unknown) {
+  if (!Array.isArray(raw)) return []
+  const ids = [...new Set(raw.map(String))].slice(0, 50)
+  if (!ids.length) return []
+  return (await db.pipeline.findMany({ where: { companyId, id: { in: ids } }, select: { id: true } })).map((p) => p.id)
+}
 
 async function requireCompanyUser() {
   const { data: session } = await auth.getSession()
@@ -31,8 +40,9 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null)
   const name = String(body?.name ?? '').trim()
-  const type = ['TEXT', 'NUMBER', 'DATE', 'SELECT'].includes(body?.type) ? body.type : 'TEXT'
-  const options = Array.isArray(body?.options) ? body.options.filter((o: unknown) => typeof o === 'string' && o.trim()) : []
+  const type = isFieldType(body?.type) ? body.type : 'TEXT'
+  const options = type === 'SELECT' ? parseOptions(body?.options) : []
+  if (type === 'SELECT' && !options.length) return Response.json({ error: 'invalid_options', message: 'Для списка укажите хотя бы один вариант' }, { status: 400 })
   const description = typeof body?.description === 'string' ? body.description.trim() || null : null
   if (!name) return Response.json({ error: 'invalid_name' }, { status: 400 })
   const limitBlocked = await gateLimit(dbUser.companyId, 'customFields')
@@ -46,7 +56,7 @@ export async function POST(req: NextRequest) {
 
   const count = await db.dealCustomField.count({ where: { companyId: dbUser.companyId } })
   const field = await db.dealCustomField.create({
-    data: { companyId: dbUser.companyId, name, type, options, order: count, description, groupId },
+    data: { companyId: dbUser.companyId, name, type, options, order: count, description, groupId, pipelineIds: await ownPipelineIds(dbUser.companyId, body?.pipelineIds) },
   })
   return Response.json({ ok: true, field })
 }

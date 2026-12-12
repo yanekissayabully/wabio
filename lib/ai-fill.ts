@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { AiError, TEXT_MODEL, guard, record, textCost } from '@/lib/ai'
 import { withActorName } from '@/lib/activity-log'
+import { normalizeFieldValue, visibleInPipeline } from '@/lib/custom-fields'
 
 // AI-заполнение карточки по переписке: что клиент сказал в чате (сумма, адрес, дата, способ оплаты, ответы на
 // доп. поля компании), то AI раскладывает по полям сделки и контакта.
@@ -16,7 +17,7 @@ const FILL_MODEL = process.env.OPENAI_FILL_MODEL || 'gpt-6-luna'
 const MAX_MESSAGES = 50
 export const AI_ACTOR = 'AI-автозаполнение'
 
-type FieldType = 'TEXT' | 'NUMBER' | 'DATE' | 'DATETIME' | 'SELECT'
+type FieldType = 'TEXT' | 'NUMBER' | 'DATE' | 'DATETIME' | 'SELECT' | 'BOOLEAN' | 'PHONE' | 'TIME'
 type FieldDef = { key: string; target: 'deal' | 'contact'; label: string; type: FieldType; options?: string[]; hint?: string; current: string | null }
 
 export type FillSuggestion = { key: string; target: 'deal' | 'contact'; label: string; type: FieldType; current: string | null; value: string; quote: string }
@@ -38,6 +39,7 @@ async function loadDeal(companyId: string, dealId: string) {
     where: { id: dealId },
     include: {
       company: { select: { name: true } },
+      pipelineStage: { select: { pipelineId: true } },
       contact: { include: { customValues: true } },
       customValues: true,
       _count: { select: { items: true } },
@@ -62,7 +64,8 @@ async function loadDeal(companyId: string, dealId: string) {
     .filter((f) => !(f.key === 'deal.budget' && deal._count.items > 0))
     .map((f) => ({ ...f, target: f.key.startsWith('contact.') ? 'contact' : 'deal', current: std[f.key] ?? null }))
   const value = (list: { fieldId: string; value: string | null }[], id: string) => list.find((v) => v.fieldId === id)?.value?.trim() || null
-  for (const f of dealFields) defs.push({ key: `df:${f.id}`, target: 'deal', label: f.name, type: f.type, options: f.type === 'SELECT' ? f.options : undefined, hint: f.description ?? undefined, current: value(deal.customValues, f.id) })
+  // Поля другой воронки в этой сделке не показываются — и AI их не заполняет.
+  for (const f of dealFields.filter((x) => visibleInPipeline(x.pipelineIds, deal.pipelineStage.pipelineId))) defs.push({ key: `df:${f.id}`, target: 'deal', label: f.name, type: f.type, options: f.type === 'SELECT' ? f.options : undefined, hint: f.description ?? undefined, current: value(deal.customValues, f.id) })
   for (const f of contactFields) defs.push({ key: `cf:${f.id}`, target: 'contact', label: f.name, type: f.type, options: f.type === 'SELECT' ? f.options : undefined, hint: f.description ?? undefined, current: value(deal.contact.customValues, f.id) })
   return { deal, defs }
 }
@@ -71,6 +74,8 @@ async function loadDeal(companyId: string, dealId: string) {
 function normalize(def: FieldDef, raw: string): string | null {
   const v = String(raw ?? '').trim()
   if (!v) return null
+  // Доп. поля компании — общие правила типов (lib/custom-fields.ts); ниже — стандартные поля сделки.
+  if (def.key.startsWith('df:') || def.key.startsWith('cf:')) return normalizeFieldValue(def.type, v, def.options)
   switch (def.type) {
     case 'NUMBER': {
       const n = Number(v.replace(/[\s ₸]/g, '').replace(',', '.'))
@@ -107,7 +112,7 @@ function buildPrompt(companyName: string, defs: FieldDef[]) {
     'Правила:',
     '— Бери только то, что прямо есть в переписке: клиент сказал сам или подтвердил предложение менеджера. Не угадывай и не додумывай. Нет данных — не включай поле.',
     '— Если поле уже заполнено и в переписке то же самое — не включай его. Если в переписке есть более новое и другое значение — включи.',
-    '— Формат value: NUMBER — только число, без пробелов и валюты; DATE — ГГГГ-ММ-ДД; DATETIME — ГГГГ-ММ-ДДTчч:мм; SELECT — ровно один вариант из списка, слово в слово; TEXT — коротко, до 200 символов, на языке переписки.',
+    '— Формат value: NUMBER — только число, без пробелов и валюты; DATE — ГГГГ-ММ-ДД; DATETIME — ГГГГ-ММ-ДДTчч:мм; SELECT — ровно один вариант из списка, слово в слово; TEXT — коротко, до 200 символов, на языке переписки; BOOLEAN — true или false; PHONE — номер с кодом страны, например +77001234567; TIME — ЧЧ:ММ или интервал ЧЧ:ММ–ЧЧ:ММ.',
     '— quote — дословный короткий фрагмент сообщения (до 120 символов), из которого взято значение.',
     '',
     'Поля карточки (ключ | название | тип | …):',

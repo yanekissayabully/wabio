@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { parseOptions } from '@/lib/custom-fields'
 import { auth } from '@/lib/auth/server'
 
 export const runtime = 'nodejs'
@@ -21,6 +22,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data: Record<string, unknown> = {}
   if (typeof body?.description === 'string') data.description = body.description.trim() || null
   if (typeof body?.name === 'string' && body.name.trim()) data.name = body.name.trim()
+  if (field.type === 'SELECT' && 'options' in (body ?? {})) {
+    const options = parseOptions(body.options)
+    if (options.length) data.options = options
+  }
   if ('groupId' in (body ?? {})) {
     if (!body.groupId) {
       data.groupId = null

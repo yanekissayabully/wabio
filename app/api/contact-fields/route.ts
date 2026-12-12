@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { isFieldType, parseOptions } from '@/lib/custom-fields'
 import { gateLimit } from '@/lib/billing'
 import { auth } from '@/lib/auth/server'
 import { CACHE_SHORT_HEADERS } from '@/lib/cache'
@@ -31,8 +32,9 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null)
   const name = String(body?.name ?? '').trim()
-  const type = ['TEXT', 'NUMBER', 'DATE', 'SELECT'].includes(body?.type) ? body.type : 'TEXT'
-  const options = Array.isArray(body?.options) ? body.options.filter((o: unknown) => typeof o === 'string' && o.trim()) : []
+  const type = isFieldType(body?.type) ? body.type : 'TEXT'
+  const options = type === 'SELECT' ? parseOptions(body?.options) : []
+  if (type === 'SELECT' && !options.length) return Response.json({ error: 'invalid_options', message: 'Для списка укажите хотя бы один вариант' }, { status: 400 })
   const description = typeof body?.description === 'string' ? body.description.trim() || null : null
   if (!name) return Response.json({ error: 'invalid_name' }, { status: 400 })
   const limitBlocked = await gateLimit(dbUser.companyId, 'customFields')

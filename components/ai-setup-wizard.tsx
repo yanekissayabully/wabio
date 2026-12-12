@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Wand2, Loader2, Check } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { defaultStageMapping } from '@/lib/stage-mapping'
 
 type Plan = {
   summary: string
@@ -14,7 +15,8 @@ type Plan = {
 }
 type Parts = { stages: boolean; dealFields: boolean; tags: boolean; quickReplies: boolean }
 type Pipe = { id: string; name: string; isDefault: boolean; dealCount: number }
-type Report = { stagesMode: 'replaced' | 'created' | 'skipped'; pipelineName: string; stages: number; dealFields: number; tags: number; quickReplies: number }
+type Report = { stagesMode: 'replaced' | 'created' | 'skipped'; pipelineName: string; stages: number; movedDeals: number; dealFields: number; dealFieldsUpdated: number; tags: number; quickReplies: number }
+type OldStage = { id: string; name: string; isWon: boolean; isLost: boolean; pipelineId: string }
 
 const TEXT = {
   ru: {
@@ -30,14 +32,15 @@ const TEXT = {
     where: 'Куда поставить этапы',
     newPipeline: 'Новая воронка',
     replaceIn: (n: string) => `Заменить этапы в «${n}»`,
-    hasDeals: (c: number) => `есть сделки (${c}) — нельзя`,
-    fieldsNote: 'Поля, теги и быстрые ответы добавятся, только если таких названий ещё нет.',
+    hasDeals: (c: number) => `сделок: ${c} — перенесём их на новые этапы`,
+    mapTitle: 'Куда перенести сделки со старых этапов',
+    fieldsNote: 'Теги и быстрые ответы добавятся, только если таких названий ещё нет. Поле с тем же названием не дублируется: текстовое станет списком, варианты списка дополнятся.',
     apply: 'Применить выбранное',
     applying: 'Применяю…',
-    done: (r: Report) => `Готово: ${r.stagesMode === 'created' ? `создана воронка «${r.pipelineName}» (${r.stages} этапов)` : r.stagesMode === 'replaced' ? `этапы воронки «${r.pipelineName}» заменены (${r.stages})` : 'этапы не трогали'}, полей ${r.dealFields}, тегов ${r.tags}, быстрых ответов ${r.quickReplies}. Воронки — во вкладке «Сделки».`,
+    done: (r: Report) => `Готово: ${r.stagesMode === 'created' ? `создана воронка «${r.pipelineName}» (${r.stages} этапов)` : r.stagesMode === 'replaced' ? `этапы воронки «${r.pipelineName}» заменены (${r.stages})${r.movedDeals ? `, перенесено сделок ${r.movedDeals}` : ''}` : 'этапы не трогали'}, полей ${r.dealFields}${r.dealFieldsUpdated ? ` (+ обновлено ${r.dealFieldsUpdated})` : ''}, тегов ${r.tags}, быстрых ответов ${r.quickReplies}. Воронки — во вкладке «Сделки».`,
     again: 'Собрать заново',
     failed: 'Не получилось, попробуйте ещё раз',
-    types: { TEXT: 'текст', NUMBER: 'число', DATE: 'дата', SELECT: 'список' } as Record<string, string>,
+    types: { TEXT: 'текст', NUMBER: 'число', DATE: 'дата', SELECT: 'список', BOOLEAN: 'да/нет', PHONE: 'телефон', TIME: 'время' } as Record<string, string>,
   },
   kk: {
     title: 'AI CRM-ді бизнесіңізге қарай жинайды',
@@ -52,14 +55,15 @@ const TEXT = {
     where: 'Кезеңдерді қайда қою керек',
     newPipeline: 'Жаңа воронка',
     replaceIn: (n: string) => `«${n}» кезеңдерін ауыстыру`,
-    hasDeals: (c: number) => `мәмілелер бар (${c}) — болмайды`,
-    fieldsNote: 'Өрістер, тегтер және жылдам жауаптар мұндай атаулар жоқ болса ғана қосылады.',
+    hasDeals: (c: number) => `мәмілелер: ${c} — жаңа кезеңдерге көшіреміз`,
+    mapTitle: 'Ескі кезеңдердегі мәмілелерді қайда көшіру керек',
+    fieldsNote: 'Тегтер мен жылдам жауаптар мұндай атаулар жоқ болса ғана қосылады. Аты бірдей өріс қайталанбайды: мәтін тізімге айналады, тізім нұсқалары толықтырылады.',
     apply: 'Таңдалғанды қолдану',
     applying: 'Қолдануда…',
-    done: (r: Report) => `Дайын: ${r.stagesMode === 'created' ? `«${r.pipelineName}» воронкасы құрылды (${r.stages} кезең)` : r.stagesMode === 'replaced' ? `«${r.pipelineName}» кезеңдері ауыстырылды (${r.stages})` : 'кезеңдерге тимедік'}, өрістер ${r.dealFields}, тегтер ${r.tags}, жылдам жауаптар ${r.quickReplies}. Воронкалар — «Мәмілелер» қойындысында.`,
+    done: (r: Report) => `Дайын: ${r.stagesMode === 'created' ? `«${r.pipelineName}» воронкасы құрылды (${r.stages} кезең)` : r.stagesMode === 'replaced' ? `«${r.pipelineName}» кезеңдері ауыстырылды (${r.stages})${r.movedDeals ? `, ${r.movedDeals} мәміле көшірілді` : ''}` : 'кезеңдерге тимедік'}, өрістер ${r.dealFields}${r.dealFieldsUpdated ? ` (+ ${r.dealFieldsUpdated} жаңартылды)` : ''}, тегтер ${r.tags}, жылдам жауаптар ${r.quickReplies}. Воронкалар — «Мәмілелер» қойындысында.`,
     again: 'Қайта жинау',
     failed: 'Болмады, қайталап көріңіз',
-    types: { TEXT: 'мәтін', NUMBER: 'сан', DATE: 'күн', SELECT: 'тізім' } as Record<string, string>,
+    types: { TEXT: 'мәтін', NUMBER: 'сан', DATE: 'күн', SELECT: 'тізім', BOOLEAN: 'иә/жоқ', PHONE: 'телефон', TIME: 'уақыт' } as Record<string, string>,
   },
   en: {
     title: 'AI will set up your CRM for your business',
@@ -74,14 +78,15 @@ const TEXT = {
     where: 'Where to add the stages',
     newPipeline: 'New pipeline',
     replaceIn: (n: string) => `Replace stages in “${n}”`,
-    hasDeals: (c: number) => `has deals (${c}) — can’t replace`,
-    fieldsNote: 'Fields, tags, and quick replies will only be added if they don’t already exist.',
+    hasDeals: (c: number) => `${c} deals — we’ll move them to the new stages`,
+    mapTitle: 'Where to move deals from the old stages',
+    fieldsNote: 'Tags and quick replies are only added if they don’t already exist. A field with the same name isn’t duplicated: a text field becomes a list and list options are merged.',
     apply: 'Apply selected',
     applying: 'Applying…',
-    done: (r: Report) => `Done: ${r.stagesMode === 'created' ? `created pipeline “${r.pipelineName}” (${r.stages} stages)` : r.stagesMode === 'replaced' ? `replaced stages in pipeline “${r.pipelineName}” (${r.stages})` : 'stages unchanged'}, ${r.dealFields} fields, ${r.tags} tags, ${r.quickReplies} quick replies. Find pipelines under “Deals”.`,
+    done: (r: Report) => `Done: ${r.stagesMode === 'created' ? `created pipeline “${r.pipelineName}” (${r.stages} stages)` : r.stagesMode === 'replaced' ? `replaced stages in pipeline “${r.pipelineName}” (${r.stages})${r.movedDeals ? `, moved ${r.movedDeals} deals` : ''}` : 'stages unchanged'}, ${r.dealFields} fields${r.dealFieldsUpdated ? ` (+${r.dealFieldsUpdated} updated)` : ''}, ${r.tags} tags, ${r.quickReplies} quick replies. Find pipelines under “Deals”.`,
     again: 'Build again',
     failed: 'Something went wrong. Try again',
-    types: { TEXT: 'text', NUMBER: 'number', DATE: 'date', SELECT: 'list' } as Record<string, string>,
+    types: { TEXT: 'text', NUMBER: 'number', DATE: 'date', SELECT: 'list', BOOLEAN: 'yes/no', PHONE: 'phone', TIME: 'time' } as Record<string, string>,
   },
 }
 
@@ -98,6 +103,22 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
   const [pipes, setPipes] = useState<Pipe[]>([])
   const [target, setTarget] = useState<string>('new') // 'new' или id воронки, где заменить этапы
   const [newName, setNewName] = useState('')
+  const [oldStages, setOldStages] = useState<OldStage[]>([])
+  const [mapping, setMapping] = useState<Record<string, number>>({})
+  const targetPipe = pipes.find((p) => p.id === target)
+  const needsMap = !!targetPipe && targetPipe.dealCount > 0 && parts.stages
+  const targetStages = oldStages.filter((s) => s.pipelineId === target)
+
+  // Воронка со сделками: предлагаем, куда переехать сделкам каждого старого этапа (то же название, «успешный» в
+  // «успешный», остальные — по месту в воронке); человек может поправить.
+  useEffect(() => {
+    if (!plan || !targetPipe || targetPipe.dealCount === 0) return
+    fetch('/api/stages').then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const list: OldStage[] = d?.stages ?? []
+      setOldStages(list)
+      setMapping(defaultStageMapping(list.filter((s) => s.pipelineId === targetPipe.id), plan.stages))
+    }).catch(() => null)
+  }, [plan, target, pipes])
 
   // Воронки с числом сделок: заменить этапы можно только в пустой; по умолчанию — пустая основная или новая воронка.
   useEffect(() => {
@@ -131,7 +152,7 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
     setApplying(true)
     setError('')
     try {
-      const res = await fetch('/api/ai/setup/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, parts, target: target === 'new' ? { newName } : { pipelineId: target } }) })
+      const res = await fetch('/api/ai/setup/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, parts, target: target === 'new' ? { newName } : { pipelineId: target, ...(needsMap ? { mapping } : {}) } }) })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         setDone(tx.done(data.report))
@@ -143,7 +164,8 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
     setApplying(false)
   }
 
-  const Section = ({ k, title, children }: { k: keyof Parts; title: string; children: React.ReactNode }) => (
+  // Обычная функция, а не компонент внутри компонента: иначе каждый ввод пересоздаёт блок и поле теряет фокус.
+  const section = (k: keyof Parts, title: string, children: React.ReactNode) => (
     <div className="rounded-2xl border border-border p-4">
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={parts[k]} onChange={(e) => setParts((p) => ({ ...p, [k]: e.target.checked }))} className="size-4" />
@@ -182,7 +204,7 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
       {plan && (
         <div className="mt-4 flex flex-col gap-3">
           {plan.summary && <p className="text-sm text-muted-foreground">{plan.summary}</p>}
-          <Section k="stages" title={tx.stages}>
+          {section('stages', tx.stages, <>
             <div className="flex flex-wrap gap-1.5">
               {plan.stages.map((s) => (
                 <span key={s.name} className={`rounded-full px-3 py-1 text-xs font-medium ${s.kind === 'won' ? 'bg-emerald-100 text-emerald-800' : s.kind === 'lost' ? 'bg-red-100 text-red-700' : 'bg-muted'}`}>{s.name}</span>
@@ -196,16 +218,32 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
                 <input value={newName} onChange={(e) => { setNewName(e.target.value.slice(0, 60)); setTarget('new') }} className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />
               </label>
               {pipes.map((p) => (
-                <label key={p.id} className={`flex items-center gap-2 ${p.dealCount ? 'text-muted-foreground' : ''}`}>
-                  <input type="radio" name="setup-target" disabled={p.dealCount > 0} checked={target === p.id} onChange={() => setTarget(p.id)} className="size-4" />
+                <label key={p.id} className="flex flex-wrap items-center gap-2">
+                  <input type="radio" name="setup-target" checked={target === p.id} onChange={() => setTarget(p.id)} className="size-4" />
                   {tx.replaceIn(p.name)}
-                  {p.dealCount > 0 && <span className="text-xs">· {tx.hasDeals(p.dealCount)}</span>}
+                  {p.dealCount > 0 && <span className="text-xs text-muted-foreground">· {tx.hasDeals(p.dealCount)}</span>}
                 </label>
               ))}
             </div>
-          </Section>
+            {needsMap && targetStages.length > 0 && (
+              <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+                <p className="text-xs font-semibold">{tx.mapTitle}</p>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {targetStages.map((s) => (
+                    <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="min-w-36 flex-1 truncate">{s.name}</span>
+                      <span className="text-muted-foreground">→</span>
+                      <select value={mapping[s.id] ?? 0} onChange={(e) => setMapping((m) => ({ ...m, [s.id]: Number(e.target.value) }))} className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-sm outline-none focus:border-primary">
+                        {plan.stages.map((ns, i) => <option key={i} value={i}>{ns.name}</option>)}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>)}
           <p className="-mt-1 text-xs text-muted-foreground">{tx.fieldsNote}</p>
-          <Section k="dealFields" title={`${tx.fields} (${plan.dealFields.length})`}>
+          {section('dealFields', `${tx.fields} (${plan.dealFields.length})`, <>
             <ul className="space-y-1 text-sm">
               {plan.dealFields.map((f) => (
                 <li key={f.name}>
@@ -213,17 +251,17 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
                 </li>
               ))}
             </ul>
-          </Section>
-          <Section k="tags" title={`${tx.tags} (${plan.tags.length})`}>
+          </>)}
+          {section('tags', `${tx.tags} (${plan.tags.length})`, <>
             <div className="flex flex-wrap gap-1.5">{plan.tags.map((t) => <span key={t.name} className="rounded-full border border-border px-2.5 py-0.5 text-xs">{t.name}</span>)}</div>
-          </Section>
-          <Section k="quickReplies" title={`${tx.replies} (${plan.quickReplies.length})`}>
+          </>)}
+          {section('quickReplies', `${tx.replies} (${plan.quickReplies.length})`, <>
             <ul className="space-y-2 text-sm">
               {plan.quickReplies.map((q) => (
                 <li key={q.title}><p className="font-medium">{q.title}</p><p className="whitespace-pre-wrap text-xs text-muted-foreground">{q.body}</p></li>
               ))}
             </ul>
-          </Section>
+          </>)}
           <div className="flex flex-wrap items-center gap-3">
             <button onClick={apply} disabled={applying || !Object.values(parts).some(Boolean)} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               {applying && <Loader2 className="size-4 animate-spin" />}

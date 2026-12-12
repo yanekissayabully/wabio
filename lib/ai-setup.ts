@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { colorForIndex } from '@/lib/tags'
 import { defaultPipeline } from '@/lib/pipelines'
 import { AiError, TEXT_MODEL, guard, record, textCost } from '@/lib/ai'
+import { defaultStageMapping, stageKey } from '@/lib/stage-mapping'
 
 // «AI собирает CRM»: владелец описывает бизнес своими словами, AI предлагает воронку, поля сделки, теги и быстрые
 // ответы. План сначала показывается человеку и применяется только по кнопке. Этапы никогда не подмешиваются к
@@ -12,10 +13,20 @@ export type SetupPlan = {
   summary: string
   pipelineName: string
   stages: { name: string; kind: 'open' | 'won' | 'lost' }[]
-  dealFields: { name: string; type: 'TEXT' | 'NUMBER' | 'DATE' | 'SELECT'; options: string[]; description: string }[]
+  dealFields: { name: string; type: PlanFieldType; options: string[]; description: string }[]
   tags: { name: string }[]
   quickReplies: { title: string; body: string }[]
 }
+
+const PLAN_FIELD_TYPES = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN', 'PHONE', 'TIME'] as const
+type PlanFieldType = (typeof PLAN_FIELD_TYPES)[number]
+
+// Правило про поля для промпта генератора (и созвона продаж): какие типы есть и что поле должно покрывать.
+export const FIELD_RULES = [
+  'Типы полей: TEXT — текст; NUMBER — число; DATE — дата; SELECT — один вариант из списка (обязательно с вариантами); BOOLEAN — да/нет; PHONE — дополнительный телефон (например, телефон получателя); TIME — время или интервал («13:00–15:00»).',
+  'Обязательно заведи поле под всё, что владелец прямо перечислил как нужное (например, «нужны имя и телефон получателя» → два поля: TEXT и PHONE).',
+  'Не добавляй имя и телефон самого клиента, сумму и ответственного — они в сделке уже есть.',
+].join('\n')
 
 export const LIMITS = { stages: 12, dealFields: 20, tags: 20, quickReplies: 15 }
 
@@ -39,7 +50,7 @@ export const PLAN_SCHEMA = {
         required: ['name', 'type', 'options', 'description'],
         properties: {
           name: { type: 'string' },
-          type: { type: 'string', enum: ['TEXT', 'NUMBER', 'DATE', 'SELECT'] },
+          type: { type: 'string', enum: [...PLAN_FIELD_TYPES] },
           options: { type: 'array', items: { type: 'string' } },
           description: { type: 'string' },
         },
@@ -83,7 +94,7 @@ export function normalizePlan(raw: unknown): SetupPlan {
   const lost = stages.find((s) => s.kind === 'lost') ?? { name: 'Закрыто, не реализовано', kind: 'lost' as const }
   stages = [...(open.length ? open : [{ name: 'Новая заявка', kind: 'open' as const }]), won, lost]
 
-  const types = ['TEXT', 'NUMBER', 'DATE', 'SELECT'] as const
+  const types = PLAN_FIELD_TYPES
   const dealFields = uniq(
     arr(r.dealFields).map((f) => {
       const o = f as Record<string, unknown>
@@ -113,12 +124,17 @@ export async function buildSetupPlan(companyId: string, description: string): Pr
   if (text.length < 15) throw new AiError('empty', 'Опишите бизнес хотя бы в одном-двух предложениях')
   const { settings, client } = await guard(companyId)
   const company = await db.company.findUnique({ where: { id: companyId }, select: { name: true } })
+  const existingFields = await db.dealCustomField.findMany({ where: { companyId }, select: { name: true, type: true }, orderBy: { order: 'asc' }, take: 60 })
 
   const instructions = [
     'Ты эксперт по внедрению CRM для малого бизнеса в Казахстане. Клиенты пишут в WhatsApp, Instagram и Telegram.',
     'По описанию бизнеса спроектируй CRM на русском языке:',
     `— этапы воронки продаж по порядку (4–${LIMITS.stages - 2} рабочих этапов от первой заявки до оплаты/выполнения), затем ровно один этап kind=won и один kind=lost;`,
-    `— до ${LIMITS.dealFields} полей сделки, которые реально нужны менеджеру этого бизнеса (тип SELECT — только с вариантами); не добавляй имя, телефон, сумму и ответственного — они уже есть;`,
+    `— до ${LIMITS.dealFields} полей сделки, которые реально нужны менеджеру этого бизнеса;`,
+    FIELD_RULES,
+    existingFields.length
+      ? `В CRM уже есть поля сделки: ${existingFields.map((f) => `«${f.name}» (${f.type})`).join(', ')}. Если нужное поле уже есть по смыслу (например, «Интервал доставки» и «Интервал получения»), повтори его название в точности, а не придумывай похожее: тогда обновим старое поле, а не создадим дубль.`
+      : '',
     `— до ${LIMITS.tags} коротких тегов (сегменты клиентов, источники, приоритет);`,
     `— до ${LIMITS.quickReplies} быстрых ответов клиенту в мессенджере: приветствие, уточняющие вопросы, реквизиты/оплата, доставка, напоминание. Где нужны цены, адрес или реквизиты, которых нет в описании, оставь заметную заглушку вида [цена].`,
     'Названия короткие и понятные менеджеру. Ничего не выдумывай про конкретные цены и условия.',
@@ -142,47 +158,128 @@ export async function buildSetupPlan(companyId: string, description: string): Pr
   }
 }
 
-export type ApplyReport = { stagesMode: 'replaced' | 'created' | 'skipped'; pipelineId: string | null; pipelineName: string; stages: number; dealFields: number; tags: number; quickReplies: number }
-export type ApplyTarget = { pipelineId?: string | null; newName?: string }
+export type ApplyReport = { stagesMode: 'replaced' | 'created' | 'skipped'; pipelineId: string | null; pipelineName: string; stages: number; movedDeals: number; dealFields: number; dealFieldsUpdated: number; tags: number; quickReplies: number }
+// mapping — куда перенести сделки старых этапов: { id старого этапа: номер этапа в плане }. Без mapping в воронку
+// со сделками этапы не ставим (созвон продаж в таком случае создаёт новую воронку).
+export type ApplyTarget = { pipelineId?: string | null; newName?: string; mapping?: Record<string, number> }
 
-// Применение плана. Этапы: target.pipelineId — заменить этапы этой воронки целиком (только если в ней нет сделок
-// и её этапы не используются в автоматизациях), иначе — создать новую воронку с этапами плана. Поля, теги и
-// быстрые ответы создаются, только если такого названия ещё нет.
+// Ставит этапы плана в существующую воронку. Старый этап, на который пришёлся этап плана, не удаляется, а
+// переименовывается — у него остаются id, сделки, подсказка, обязательные поля и ссылки из автоматизаций, ботов,
+// Meta-событий и Kaspi. Остальные старые этапы сливаются в выбранные: сделки переезжают, ссылки на них
+// перенаправляются, сам этап удаляется. Сделки переносим напрямую, без автоматизаций и проверок этапа —
+// это перестройка воронки, а не движение сделки.
+async function restageInto(companyId: string, pipelineId: string, plan: SetupPlan['stages'], rawMapping: Record<string, number> | undefined) {
+  const old = await db.pipelineStage.findMany({ where: { pipelineId }, orderBy: { order: 'asc' }, select: { id: true, name: true, isWon: true, isLost: true } })
+  const mapping = { ...defaultStageMapping(old, plan) }
+  for (const [id, idx] of Object.entries(rawMapping ?? {})) {
+    if (mapping[id] !== undefined && Number.isInteger(idx) && idx >= 0 && idx < plan.length) mapping[id] = idx
+  }
+  // Кто «держит» этап плана: сначала старый этап с тем же названием, иначе первый по порядку.
+  const keeper = new Map<number, string>()
+  for (const s of old) if (stageKey(s.name) === stageKey(plan[mapping[s.id]].name) && !keeper.has(mapping[s.id])) keeper.set(mapping[s.id], s.id)
+  for (const s of old) if (!keeper.has(mapping[s.id])) keeper.set(mapping[s.id], s.id)
+
+  const ids: string[] = []
+  for (const [i, st] of plan.entries()) {
+    const data = { name: st.name, order: (i + 1) * 100, isWon: st.kind === 'won', isLost: st.kind === 'lost' }
+    const keep = keeper.get(i)
+    if (keep) {
+      await db.pipelineStage.update({ where: { id: keep }, data })
+      ids.push(keep)
+    } else ids.push((await db.pipelineStage.create({ data: { companyId, pipelineId, ...data } })).id)
+  }
+
+  const merged = old.filter((s) => keeper.get(mapping[s.id]) !== s.id).map((s) => ({ from: s.id, to: ids[mapping[s.id]] }))
+  let moved = 0
+  for (const m of merged) moved += (await db.deal.updateMany({ where: { companyId, stageId: m.from }, data: { stageId: m.to } })).count
+  if (merged.length) await remapStageRefs(companyId, merged)
+  if (merged.length) await db.pipelineStage.deleteMany({ where: { id: { in: merged.map((m) => m.from) } } })
+  // Сделки, оказавшиеся в «успешном» / «проваленном» этапе, считаем закрытыми с момента входа в этап — иначе
+  // аналитика не увидит их выигранными (и не стоит ставить «сегодня», чтобы не раздуть выручку дня).
+  const wonIds = ids.filter((_, i) => plan[i].kind === 'won')
+  const lostIds = ids.filter((_, i) => plan[i].kind === 'lost')
+  if (wonIds.length) await db.$executeRaw`UPDATE "Deal" SET "wonAt" = "stageEnteredAt" WHERE "stageId" = ANY(${wonIds}) AND "wonAt" IS NULL`
+  if (lostIds.length) await db.$executeRaw`UPDATE "Deal" SET "lostAt" = "stageEnteredAt" WHERE "stageId" = ANY(${lostIds}) AND "lostAt" IS NULL`
+  return moved
+}
+
+// Перенаправляет ссылки на удалённые этапы: автоматизации и боты (id этапа внутри JSON), Meta-события, Kaspi.
+async function remapStageRefs(companyId: string, merged: { from: string; to: string }[]) {
+  const swap = (v: unknown) => {
+    let s = JSON.stringify(v ?? null)
+    for (const m of merged) s = s.split(m.from).join(m.to)
+    return JSON.parse(s)
+  }
+  const touches = (v: unknown) => merged.some((m) => JSON.stringify(v ?? null).includes(m.from))
+  for (const a of await db.automation.findMany({ where: { companyId }, select: { id: true, actions: true, triggerConfig: true } })) {
+    if (touches(a.actions) || touches(a.triggerConfig)) await db.automation.update({ where: { id: a.id }, data: { actions: swap(a.actions), triggerConfig: swap(a.triggerConfig) } })
+  }
+  for (const f of await db.flow.findMany({ where: { companyId }, select: { id: true, nodes: true, triggerConfig: true } })) {
+    if (touches(f.nodes) || touches(f.triggerConfig)) await db.flow.update({ where: { id: f.id }, data: { nodes: swap(f.nodes), triggerConfig: swap(f.triggerConfig) } })
+  }
+  const capi = await db.capiSettings.findUnique({ where: { companyId }, select: { stageEvents: true } })
+  if (capi && touches(capi.stageEvents)) {
+    const events = { ...((capi.stageEvents ?? {}) as Record<string, unknown>) }
+    for (const m of merged) {
+      if (events[m.from] !== undefined && events[m.to] === undefined) events[m.to] = events[m.from]
+      delete events[m.from]
+    }
+    await db.capiSettings.update({ where: { companyId }, data: { stageEvents: events as object } })
+  }
+  for (const m of merged) await db.kaspiShop.updateMany({ where: { companyId, stageId: m.from }, data: { stageId: m.to } })
+}
+
+// Применение плана. Этапы: target.pipelineId — поставить этапы плана в эту воронку (в воронке со сделками — только
+// с картой переноса target.mapping), иначе — создать новую воронку. Поля: новое название — новое поле; то же
+// название — обновляем старое поле (текст становится списком, варианты списка дополняются, поле начинает
+// показываться в воронке плана). Теги и быстрые ответы создаются, только если такого названия ещё нет.
 export async function applySetupPlan(companyId: string, rawPlan: unknown, parts: { stages: boolean; dealFields: boolean; tags: boolean; quickReplies: boolean }, target: ApplyTarget = {}): Promise<ApplyReport> {
   const plan = normalizePlan(rawPlan)
-  const report: ApplyReport = { stagesMode: 'skipped', pipelineId: null, pipelineName: '', stages: 0, dealFields: 0, tags: 0, quickReplies: 0 }
+  const report: ApplyReport = { stagesMode: 'skipped', pipelineId: null, pipelineName: '', stages: 0, movedDeals: 0, dealFields: 0, dealFieldsUpdated: 0, tags: 0, quickReplies: 0 }
   const lower = (s: string) => s.toLowerCase()
-  const stageRows = (pipelineId: string) => plan.stages.map((s, i) => ({ companyId, pipelineId, name: s.name, order: (i + 1) * 100, isWon: s.kind === 'won', isLost: s.kind === 'lost' }))
 
   if (parts.stages) {
     if (target.pipelineId) {
       const pipeline = await db.pipeline.findFirst({ where: { id: target.pipelineId, companyId } })
       if (!pipeline) throw new AiError('not_found', 'Воронка не найдена')
       const dealCount = await db.deal.count({ where: { companyId, pipelineStage: { pipelineId: pipeline.id } } })
-      if (dealCount > 0) throw new AiError('unsupported', `В воронке «${pipeline.name}» уже есть сделки (${dealCount}) — её этапы нельзя заменить. Выберите «Новая воронка».`)
-      const stageIds = (await db.pipelineStage.findMany({ where: { pipelineId: pipeline.id }, select: { id: true } })).map((s) => s.id)
-      const rules = await db.automation.findMany({ where: { companyId }, select: { name: true, actions: true, triggerConfig: true } })
-      const used = rules.filter((a) => stageIds.some((id) => JSON.stringify(a.actions).includes(id) || JSON.stringify(a.triggerConfig).includes(id)))
-      if (used.length) throw new AiError('unsupported', `Этапы воронки «${pipeline.name}» используются в автоматизациях (${used.map((a) => `«${a.name}»`).join(', ')}) — замена их сломает. Выберите «Новая воронка».`)
-      await db.$transaction([db.pipelineStage.deleteMany({ where: { pipelineId: pipeline.id } }), db.pipelineStage.createMany({ data: stageRows(pipeline.id) })])
+      if (dealCount > 0 && !target.mapping) throw new AiError('unsupported', `В воронке «${pipeline.name}» уже есть сделки (${dealCount}) — укажите, на какие новые этапы их перенести, или выберите «Новая воронка».`)
+      report.movedDeals = await restageInto(companyId, pipeline.id, plan.stages, target.mapping)
       Object.assign(report, { stagesMode: 'replaced', pipelineId: pipeline.id, pipelineName: pipeline.name, stages: plan.stages.length })
     } else {
       await defaultPipeline(companyId) // у старых компаний без воронок сначала появится основная
       const name = (target.newName ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || plan.pipelineName
       const last = await db.pipeline.findFirst({ where: { companyId }, orderBy: { order: 'desc' } })
       const pipeline = await db.pipeline.create({ data: { companyId, name, order: (last?.order ?? 0) + 100 } })
-      await db.pipelineStage.createMany({ data: stageRows(pipeline.id) })
+      await db.pipelineStage.createMany({ data: plan.stages.map((s, i) => ({ companyId, pipelineId: pipeline.id, name: s.name, order: (i + 1) * 100, isWon: s.kind === 'won', isLost: s.kind === 'lost' })) })
       Object.assign(report, { stagesMode: 'created', pipelineId: pipeline.id, pipelineName: name, stages: plan.stages.length })
     }
   }
 
   if (parts.dealFields && plan.dealFields.length) {
-    const existing = await db.dealCustomField.findMany({ where: { companyId }, select: { name: true } })
-    const names = new Set(existing.map((f) => lower(f.name)))
-    const toAdd = plan.dealFields.filter((f) => !names.has(lower(f.name)))
+    // Поля плана — для воронки плана, если воронок несколько (иначе цветочные поля полезут в сделки другой воронки).
+    const scope = report.pipelineId && (await db.pipeline.count({ where: { companyId } })) > 1 ? report.pipelineId : null
+    const existing = await db.dealCustomField.findMany({ where: { companyId }, select: { id: true, name: true, type: true, options: true, pipelineIds: true } })
+    const byKey = new Map(existing.map((f) => [stageKey(f.name), f]))
+    const toAdd: typeof plan.dealFields = []
+    for (const f of plan.dealFields) {
+      const old = byKey.get(stageKey(f.name))
+      if (!old) { toAdd.push(f); continue }
+      const data: { type?: 'SELECT'; options?: string[]; pipelineIds?: string[] } = {}
+      if (f.type === 'SELECT' && (old.type === 'TEXT' || old.type === 'SELECT')) {
+        const options = [...old.options, ...f.options.filter((o) => !old.options.some((x) => lower(x) === lower(o)))].slice(0, 50)
+        if (old.type === 'TEXT') data.type = 'SELECT'
+        if (options.length !== old.options.length) data.options = options
+      }
+      if (scope && old.pipelineIds.length && !old.pipelineIds.includes(scope)) data.pipelineIds = [...old.pipelineIds, scope]
+      if (Object.keys(data).length) {
+        await db.dealCustomField.update({ where: { id: old.id }, data })
+        report.dealFieldsUpdated++
+      }
+    }
     if (toAdd.length) {
       await db.dealCustomField.createMany({
-        data: toAdd.map((f, i) => ({ companyId, name: f.name, type: f.type, options: f.options, description: f.description || null, order: existing.length + i })),
+        data: toAdd.map((f, i) => ({ companyId, name: f.name, type: f.type, options: f.options, description: f.description || null, order: existing.length + i, pipelineIds: scope ? [scope] : [] })),
       })
     }
     report.dealFields = toAdd.length

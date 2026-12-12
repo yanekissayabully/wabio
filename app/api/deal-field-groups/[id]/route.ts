@@ -24,6 +24,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data: Record<string, unknown> = {}
   if (typeof body?.name === 'string' && body.name.trim()) data.name = body.name.trim()
   if (typeof body?.order === 'number') data.order = body.order
+  if (Array.isArray(body?.pipelineIds)) {
+    const ids = [...new Set((body.pipelineIds as unknown[]).map(String))].slice(0, 50)
+    data.pipelineIds = ids.length ? (await db.pipeline.findMany({ where: { companyId: group.companyId, id: { in: ids } }, select: { id: true } })).map((p) => p.id) : []
+  }
 
   const updated = await db.dealFieldGroup.update({ where: { id }, data })
   return Response.json({ ok: true, group: updated })

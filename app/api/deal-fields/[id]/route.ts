@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
+import { parseOptions } from '@/lib/custom-fields'
 
 export const runtime = 'nodejs'
 
@@ -21,6 +22,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data: Record<string, unknown> = {}
   if (typeof body?.description === 'string') data.description = body.description.trim() || null
   if (typeof body?.name === 'string' && body.name.trim()) data.name = body.name.trim()
+  if (field.type === 'SELECT' && 'options' in (body ?? {})) {
+    const options = parseOptions(body.options)
+    if (options.length) data.options = options
+  }
+  if (Array.isArray(body?.pipelineIds)) {
+    const ids = [...new Set((body.pipelineIds as unknown[]).map(String))].slice(0, 50)
+    data.pipelineIds = ids.length ? (await db.pipeline.findMany({ where: { companyId: dbUser.companyId, id: { in: ids } }, select: { id: true } })).map((p) => p.id) : []
+  }
   if ('groupId' in (body ?? {})) {
     if (!body.groupId) {
       data.groupId = null

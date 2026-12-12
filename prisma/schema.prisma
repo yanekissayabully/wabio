@@ -86,6 +86,9 @@ enum CustomFieldType {
   NUMBER
   DATE
   SELECT
+  BOOLEAN // флажок да/нет: значение «true» / «false»
+  PHONE // телефон, хранится как +7XXXXXXXXXX
+  TIME // время или интервал: «13:00» / «13:00–13:30»
 }
 
 // Кастомное поле карточки сделки — настройка на уровне компании (не на одну
@@ -101,6 +104,7 @@ model DealCustomField {
   options     String[] // варианты для SELECT
   order       Int             @default(0)
   description String? // подсказка — что писать в это поле, показывается значком "?" у поля
+  pipelineIds String[]        @default([]) // в каких воронках показывать; пусто — во всех
   createdAt   DateTime        @default(now())
 
   values DealCustomValue[]
@@ -116,9 +120,10 @@ model DealFieldGroup {
   id        String   @id @default(cuid())
   companyId String
   company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  name      String
-  order     Int      @default(0)
-  createdAt DateTime @default(now())
+  name        String
+  order       Int      @default(0)
+  pipelineIds String[] @default([]) // в каких воронках показывать группу; пусто — во всех
+  createdAt   DateTime @default(now())
 
   fields DealCustomField[]
 

@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { decryptToken, encryptToken } from '@/lib/token-crypto'
 import { auth } from '@/lib/auth/server'
 import { AiError, TEXT_MODEL, TRANSCRIBE_MODEL, TRANSCRIBE_PER_MINUTE, textCost } from '@/lib/ai'
-import { LIMITS, PLAN_SCHEMA, applySetupPlan, normalizePlan, type ApplyReport, type SetupPlan } from '@/lib/ai-setup'
+import { FIELD_RULES, LIMITS, PLAN_SCHEMA, applySetupPlan, normalizePlan, type ApplyReport, type SetupPlan } from '@/lib/ai-setup'
 import { defaultPipeline } from '@/lib/pipelines'
 
 // «Созвон» в админке Wabio: менеджер Wabio ведёт звонок с клиентом в Google Meet, браузер шлёт звук кусками,
@@ -168,7 +168,8 @@ export async function analyzeCall(callId: string, mode: 'live' | 'final') {
     'Пиши только то, что следует из разговора. Чего не было — оставь пустым, не выдумывай цены и условия.',
     'План CRM (plan) — под этот бизнес:',
     `— этапы воронки по порядку (4–${LIMITS.stages - 2} рабочих этапов от первой заявки до оплаты/выполнения), затем ровно один этап kind=won и один kind=lost;`,
-    `— до ${LIMITS.dealFields} полей сделки, которые реально нужны менеджерам клиента (SELECT — только с вариантами); не добавляй имя, телефон, сумму и ответственного — они уже есть;`,
+    `— до ${LIMITS.dealFields} полей сделки, которые реально нужны менеджерам клиента;`,
+    FIELD_RULES,
     `— до ${LIMITS.tags} тегов; до ${LIMITS.quickReplies} быстрых ответов клиентам этого бизнеса, где неизвестны цены или адрес — заглушка вида [цена].`,
     mode === 'live' ? 'Разговор ещё идёт: план и ТЗ — лучшая версия на текущий момент, в askNext — что важно спросить прямо сейчас.' : 'Разговор закончен: дай итоговую, аккуратную версию.',
   ].join('\n')

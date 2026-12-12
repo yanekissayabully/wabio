@@ -96,6 +96,8 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
     load()
   }
 
+  const currentPipelineId = stages.find((s) => s.id === deal?.stageId)?.pipelineId ?? deal?.pipelineStage?.pipelineId
+
   if (!deal) {
     return (
       <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
@@ -120,15 +122,26 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
 
           <AiFillPanel dealId={dealId} onApplied={() => { load(); onChanged?.() }} />
 
+          {/* Воронка — отдельно от этапа: в «Этап» только этапы текущей воронки, перенос в другую — явным выбором. */}
+          {pipelines.length > 1 && (
+            <Field label={tr("Воронка")}>
+              <select
+                value={currentPipelineId ?? ''}
+                onChange={(e) => {
+                  const target = stages.find((s) => s.pipelineId === e.target.value && !s.isWon && !s.isLost) ?? stages.find((s) => s.pipelineId === e.target.value)
+                  const name = pipelines.find((p) => p.id === e.target.value)?.name ?? ''
+                  if (target && confirm(tr("Перенести сделку в воронку «{0}», этап «{1}»?", name, target.name))) patchDeal({ stageId: target.id })
+                }}
+                className={sel}
+              >
+                {pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Field>
+          )}
+
           <Field label={t('dealEditor.stage')}>
             <select value={deal.stageId} onChange={(e) => patchDeal({ stageId: e.target.value })} className={sel}>
-              {pipelines.length > 1
-                ? pipelines.map((p) => (
-                    <optgroup key={p.id} label={p.name}>
-                      {stages.filter((s) => s.pipelineId === p.id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </optgroup>
-                  ))
-                : stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {stages.filter((s) => !currentPipelineId || s.pipelineId === currentPipelineId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </Field>
 
@@ -194,7 +207,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
             <Field label={t('dealEditor.channel')}><input defaultValue={deal.channel ?? ''} onBlur={(e) => patchDeal({ channel: e.target.value || null })} className={inp} /></Field>
           </div>
 
-          <CustomFieldsSection kind="deal" values={deal.customValues} onValueChange={setCustomValue} />
+          <CustomFieldsSection kind="deal" values={deal.customValues} onValueChange={setCustomValue} pipelineId={currentPipelineId} />
 
           <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('dealEditor.notes')}</p>
           <DealNotesPanel dealId={dealId} />
