@@ -25,11 +25,11 @@ export async function GET(req: NextRequest) {
   ])
   const steps = [
     { key: 'channel', done: wa + ig + tg > 0, href: '/inbox?tab=settings&section=channels' },
+    { key: 'requisites', done: !!req_?.legalName && req_?.bin.replace(/\D/g, '').length === 12, href: '/inbox?tab=settings&section=documents' },
     { key: 'team', done: users > 1, href: '/inbox?tab=settings&section=team' },
     { key: 'knowledge', done: !!ai?.knowledge?.trim(), href: '/inbox?tab=settings&section=ai' },
     { key: 'agent', done: !!agent?.enabled, href: '/inbox?tab=settings&section=agent' },
     { key: 'automation', done: automations + flows > 0, href: '/inbox?tab=settings&section=automation' },
-    { key: 'requisites', done: !!req_?.legalName && !!req_?.bin, href: '/inbox?tab=settings&section=documents' },
     { key: 'document', done: docs > 0, href: '/inbox' },
     { key: 'app', done: apps > 0, href: '/inbox?tab=apps' },
   ]

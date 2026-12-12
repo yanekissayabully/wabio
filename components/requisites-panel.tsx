@@ -9,7 +9,7 @@ const EMPTY: Req = { legalName: '', bin: '', address: '', bankName: '', iik: '',
 
 const FIELDS: [keyof Req, string, string][] = [
   ['legalName', 'Название', 'ТОО «Ромашка» или ИП Иванов И.И.'],
-  ['bin', 'БИН / ИИН', ''],
+  ['bin', 'БИН / ИИН', '12 цифр'],
   ['address', 'Юридический адрес', ''],
   ['bankName', 'Банк', 'АО «Kaspi Bank»'],
   ['iik', 'ИИК (IBAN)', 'KZ…'],
@@ -27,7 +27,7 @@ export function RequisitesPanel() {
   const { tr } = useLocale()
   const [req, setReq] = useState<Req>(EMPTY)
   const [defaultTerms, setDefaultTerms] = useState('')
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error' | 'bad_bin'>('idle')
 
   useEffect(() => {
     fetch('/api/company/requisites').then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -41,13 +41,18 @@ export function RequisitesPanel() {
   async function save() {
     setStatus('saving')
     const res = await fetch('/api/company/requisites', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) }).catch(() => null)
-    setStatus(res?.ok ? 'saved' : 'error')
+    const err = res && !res.ok ? await res.json().catch(() => null) : null
+    setStatus(res?.ok ? 'saved' : err?.error === 'bad_bin' ? 'bad_bin' : 'error')
   }
+  const binDigits = req.bin.replace(/\D/g, '')
 
   return (
     <div className="rounded-[28px] border border-border bg-card p-6">
       <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><FileSignature className="size-5 text-primary" />{tr("Реквизиты для документов")}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{tr("Попадают в шапку КП, счетов, договоров и актов. Уже выданные документы не меняются.")}</p>
+      {binDigits.length !== 12 && (
+        <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">{tr("Укажите БИН / ИИН: по нему Wabio проверяет, что деньги по чеку Kaspi пришли вам. Без него оплаты из чеков ждут подтверждения менеджера.")}</p>
+      )}
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {FIELDS.map(([k, label, ph]) => (
           <label key={k} className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
@@ -71,6 +76,7 @@ export function RequisitesPanel() {
       <div className="mt-3 flex items-center gap-3">
         <button onClick={save} disabled={status === 'saving'} className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{status === 'saved' ? tr("Сохранено") : tr("Сохранить")}</button>
         {status === 'error' && <span className="text-xs text-red-600">{tr("Не удалось сохранить")}</span>}
+        {status === 'bad_bin' && <span className="text-xs text-red-600">{tr("БИН / ИИН — это 12 цифр")}</span>}
       </div>
     </div>
   )
