@@ -83,6 +83,7 @@ context:function(){return call('context')},
 db:{list:function(c,o){return call('db.list',[c,o||{}])},get:function(id){return call('db.get',[id])},add:function(c,d){return call('db.add',[c,d])},
 update:function(id,d){return call('db.update',[id,d])},remove:function(id){return call('db.remove',[id])}},
 crm:{lead:function(x){return call('crm.lead',[x||{}])}},
+catalog:{list:function(o){return call('catalog.list',[o||{}])}},
 openChat:function(id){return call('openChat',[id])}};})();</script>`
 }
 
@@ -197,6 +198,27 @@ export async function runRpc(opts: {
       return { ok: true }
     }
 
+    // Каталог компании (Настройки → Каталог) — тот же, из которого берут цены сделки, счета и AI-продавец. Приложения
+    // показывают товары отсюда, а не заводят свою коллекцию, чтобы владелец не вводил букеты дважды.
+    case 'catalog.list': {
+      const o = (args[0] ?? {}) as { category?: unknown; search?: unknown; limit?: unknown }
+      const category = str(o.category, 80)
+      const search = str(o.search, 80)
+      const limit = Math.min(500, Math.max(1, Math.round(Number(o.limit) || 200)))
+      const rows = await db.product.findMany({
+        where: {
+          companyId: app.companyId,
+          active: true,
+          ...(category ? { category } : {}),
+          ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
+        },
+        orderBy: [{ category: 'asc' }, { name: 'asc' }],
+        take: limit,
+        select: { id: true, name: true, description: true, price: true, unit: true, category: true, imageUrl: true },
+      })
+      return rows
+    }
+
     case 'crm.lead': {
       if (isPublic) {
         if (!manifest.leads) throw new RpcError('Заявки с этой страницы выключены')
@@ -241,8 +263,17 @@ async function createLead(app: MiniApp, input: Record<string, unknown>, actor: A
       onDealCreated(deal.id)
     }
   }
+  // Заказ из приложения: позиции из каталога компании (цены — из каталога, не от посетителя) → позиции сделки и сумма.
+  const items = await orderItems(app.companyId, input.items)
+  if (deal && items.length) {
+    const existing = await db.dealItem.count({ where: { dealId: deal.id } })
+    await db.dealItem.createMany({ data: items.map((l, i) => ({ dealId: deal!.id, productId: l.productId, name: l.name, qty: l.qty, unit: l.unit, price: l.price, order: existing + i })) })
+    const all = await db.dealItem.findMany({ where: { dealId: deal.id }, select: { qty: true, price: true } })
+    await db.deal.update({ where: { id: deal.id }, data: { budget: all.reduce((s, i) => s + Math.round(i.qty * i.price), 0) } })
+  }
   if (deal) {
-    await db.dealNote.create({ data: { dealId: deal.id, authorId: actor?.id ?? null, text: `🧩 ${app.name}${note ? `: ${note}` : ''}` } })
+    const lines = items.map((l) => `${l.name} × ${l.qty} — ${(l.price * l.qty).toLocaleString('ru-RU')} ₸`)
+    await db.dealNote.create({ data: { dealId: deal.id, authorId: actor?.id ?? null, text: `🧩 ${app.name}${note ? `: ${note}` : ''}${lines.length ? ['', ...lines].join('\n') : ''}` } })
   }
 
   if (!actor) {
@@ -250,6 +281,18 @@ async function createLead(app: MiniApp, input: Record<string, unknown>, actor: A
     sendPushToUsers(admins.map((u) => u.id), { title: `Новая заявка · ${app.name}`, body: `${name || `+${waId}`}${note ? ` — ${note.slice(0, 100)}` : ''}`, data: { contactId: contact.id } }).catch(() => null)
   }
   return { contactId: contact.id, dealId: deal?.id ?? null }
+}
+
+async function orderItems(companyId: string, raw: unknown) {
+  if (!Array.isArray(raw)) return []
+  const wanted = raw.slice(0, 50).map((x) => ({ id: str((x as Record<string, unknown>)?.productId, 40), qty: Math.min(999, Math.max(0, Number((x as Record<string, unknown>)?.qty) || 1)) })).filter((x) => x.id && x.qty > 0)
+  if (!wanted.length) return []
+  const products = await db.product.findMany({ where: { companyId, active: true, id: { in: wanted.map((w) => w.id) } } })
+  const byId = new Map(products.map((p) => [p.id, p]))
+  return wanted.flatMap((w) => {
+    const p = byId.get(w.id)
+    return p ? [{ productId: p.id, name: p.name, qty: w.qty, unit: p.unit, price: p.price }] : []
+  })
 }
 
 // ── Сохранение версий ────────────────────────────────────────────────────────────────────────────────────────

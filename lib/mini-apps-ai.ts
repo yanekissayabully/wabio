@@ -54,6 +54,12 @@ window.wabio API (available immediately, all methods return Promises, errors are
 - await wabio.crm.lead({ phone, name?, title?, note? }) → creates/updates the client and a deal in the CRM; managers get a notification.
     In internal mode returns { ok, contactId, dealId }; in public mode { ok }. Use it whenever a client leaves a request/booking/order,
     put the details (date, time, service, master, sum) into note so the manager sees them in the deal.
+    For an order, also pass items: [{ productId, qty }] with products from wabio.catalog.list — they become the deal's line items
+    with catalog prices and the deal sum is calculated automatically (prices sent by the page are ignored).
+- await wabio.catalog.list({ category?, search?, limit? }) → [{ id, name, description, price, unit, category, imageUrl }] — the company's
+    product catalog (Wabio Settings → Catalog), works in both modes. It is the ONLY place for goods, products, menu items, bouquets and
+    prices: never create your own products/goods/menu collection and never add a product editor — in internal mode, if the catalog is
+    empty, tell the owner to add products in «Настройки → Каталог». Services/masters/schedules that are not goods may still live in collections.
 - wabio.openChat(contactId) — internal only: opens the WhatsApp/Instagram chat with that client in Wabio (store contactId from crm.lead).
 Collections are created implicitly; names: latin letters/digits/_ (e.g. "bookings", "services", "masters").
 
