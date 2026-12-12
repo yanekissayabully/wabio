@@ -141,7 +141,7 @@ async function notifyByTemplate(companyId: string, templateId: string | null, co
   const variables = vars.slice(0, n)
   const sent = await sendWhatsAppMessage(account, phone, { type: 'template', name: tpl.name, language: tpl.language, variables })
   if (!sent.ok) return false
-  await db.message.create({ data: { companyId, whatsappAccountId: account.id, contactId, direction: 'OUTBOUND', waMessageId: sent.waMessageId, type: 'template', body: renderTemplateBody(tpl.body, variables), status: 'sent' } })
+  await db.message.create({ data: { companyId, whatsappAccountId: account.id, contactId, direction: 'OUTBOUND', waMessageId: sent.waMessageId, type: 'template', body: renderTemplateBody(tpl.body, variables), status: 'sent', automated: true } })
   await db.contact.update({ where: { id: contactId }, data: { lastMessageAt: new Date() } })
   await markWaitingClient(contactId)
   return true

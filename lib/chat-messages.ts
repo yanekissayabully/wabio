@@ -23,6 +23,7 @@ type MessageRow = {
   isVoiceNote: boolean
   transcript: string | null
   aiGenerated: boolean
+  automated?: boolean
   createdAt: Date
   sender: { id: string; name: string | null; email: string } | null
   replyToWaId?: string | null
@@ -43,6 +44,7 @@ export function serializeMessage(m: MessageRow, replies?: Map<string, ReplyPrevi
     mediaFilename: m.mediaFilename,
     isVoiceNote: m.isVoiceNote,
     transcript: m.transcript,
+    automated: !!m.automated,
     createdAt: m.createdAt.toISOString(),
     senderName: m.aiGenerated ? '🤖 AI-продавец' : m.sender?.name || m.sender?.email || null,
     replyTo: m.replyToWaId ? replies?.get(m.replyToWaId) ?? null : null,

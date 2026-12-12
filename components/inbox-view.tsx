@@ -34,6 +34,7 @@ type Message = {
   mediaFilename: string | null
   isVoiceNote: boolean
   transcript?: string | null
+  automated?: boolean // бот/автоматизация/рассылка — не ответ человека
   createdAt: string
   senderName: string | null
   replyTo?: { id: string; direction: string; type: string; body: string | null; mediaId: string | null } | null
@@ -68,10 +69,11 @@ type CompanyGroup = {
   nextOffset?: number
 }
 
-// Клиент ждёт ответа: последнее сообщение в чате — от него, чат не закрыт и не рабочий.
+// Клиент ждёт ответа: после его сообщения человек ещё не ответил (автоответ бота не считается), чат не закрыт и не
+// рабочий. Сервер (/api/chats/attention) считает то же по всей переписке; здесь — чтобы чат уходил из вкладки сразу.
 function isAwaitingReply(c: Contact) {
   const last = c.messages[c.messages.length - 1]
-  return !!last && last.direction === 'INBOUND' && !c.dealIsWorkingChat && c.chatStatus !== 'CLOSED' && c.chatStatus !== 'ARCHIVED'
+  return !!last && !(last.direction === 'OUTBOUND' && !last.automated) && !c.dealIsWorkingChat && c.chatStatus !== 'CLOSED' && c.chatStatus !== 'ARCHIVED'
 }
 
 const RENDER_STEP = 80 // сколько строк списка рисовать за раз; дальше — по мере прокрутки

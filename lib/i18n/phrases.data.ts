@@ -693,4 +693,5 @@ export const PHRASES: Record<string, [string, string]> = {
   "Это основная воронка: сюда попадают заявки с каналов, которые не отмечены в других воронках. Куда идёт каждый канал — справа в списке.": ["Бұл негізгі воронка: басқа воронкаларда белгіленбеген арналардан өтінімдер осында түседі. Әр арна қайда баратыны — тізімде оң жақта.", "This is the main pipeline: leads from channels not ticked in other pipelines land here. Where each channel goes is shown on the right."],
   "Ждут ответа": ["Жауап күтуде", "Awaiting reply"],
   "Нужно действие": ["Әрекет керек", "Needs action"],
+  "Создать задачу": ["Тапсырма құру", "New task"],
 }

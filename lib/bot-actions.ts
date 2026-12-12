@@ -43,7 +43,7 @@ export async function runBotAction(action: BotAction, ctx: BotActionContext) {
       // Telegram и Instagram — в их канал; WhatsApp — с номера, на который написал клиент (как раньше).
       const contact = await db.contact.findUnique({ where: { id: ctx.contactId }, select: { channel: true } })
       if (contact && contact.channel !== 'WHATSAPP') {
-        const r = await sendTextToContact({ companyId: ctx.companyId, contactId: ctx.contactId, text: action.text })
+        const r = await sendTextToContact({ companyId: ctx.companyId, contactId: ctx.contactId, text: action.text, automated: true })
         if (!r.ok) throw new Error(r.error)
         break
       }
@@ -61,6 +61,7 @@ export async function runBotAction(action: BotAction, ctx: BotActionContext) {
           type: 'text',
           body: action.text,
           status: 'sent',
+          automated: true,
         },
       })
       await db.contact.update({ where: { id: ctx.contactId }, data: { lastMessageAt: new Date() } })
@@ -94,6 +95,7 @@ export async function runBotAction(action: BotAction, ctx: BotActionContext) {
           type: 'template',
           body: template.body,
           status: 'sent',
+          automated: true,
         },
       })
       await db.contact.update({ where: { id: ctx.contactId }, data: { lastMessageAt: new Date() } })

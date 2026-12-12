@@ -49,7 +49,9 @@ export async function buildToday(user: { id: string; companyId: string; role: st
         SELECT c.id AS "contactId", m.direction::text AS direction, m.body, m.type, m."createdAt"
         FROM unnest(${contactIds}::text[]) AS c(id)
         JOIN LATERAL (
-          SELECT direction, body, type, "createdAt" FROM "Message" WHERE "contactId" = c.id ORDER BY "createdAt" DESC LIMIT 1
+          SELECT direction, body, type, "createdAt" FROM "Message"
+          WHERE "contactId" = c.id AND NOT (direction = 'OUTBOUND' AND automated) -- автоответ бота — не ответ менеджера
+          ORDER BY "createdAt" DESC LIMIT 1
         ) m ON true
       `
     : []

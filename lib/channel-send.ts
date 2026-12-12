@@ -33,7 +33,7 @@ function split(text: string, fits: (s: string) => boolean): string[] {
   return parts.filter(Boolean)
 }
 
-export async function sendTextToContact(opts: { companyId: string; contactId: string; text: string; aiGenerated?: boolean; senderId?: string | null }): Promise<SendResult> {
+export async function sendTextToContact(opts: { companyId: string; contactId: string; text: string; aiGenerated?: boolean; automated?: boolean; senderId?: string | null }): Promise<SendResult> {
   const text = opts.text.trim()
   if (!text) return { ok: false, error: 'пустой текст' }
   const contact = await db.contact.findUnique({ where: { id: opts.contactId } })
@@ -49,6 +49,7 @@ export async function sendTextToContact(opts: { companyId: string; contactId: st
         type: 'text',
         status: 'sent',
         aiGenerated: !!opts.aiGenerated,
+        automated: !!opts.automated,
         senderId: opts.senderId ?? null,
         ...data,
         waMessageId: data.waMessageId ?? undefined,

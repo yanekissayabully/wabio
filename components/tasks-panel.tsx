@@ -21,7 +21,7 @@ type Task = {
 // mineOnly — общий список "мои задачи" по всей компании (сайдбар инбокса).
 // canDelete — только Владелец/Админ может удалять задачи (менеджер — нет).
 export function TasksPanel({ dealId, mineOnly, currentUserId, canDelete }: { dealId?: string; mineOnly?: boolean; currentUserId?: string; canDelete?: boolean }) {
-  const { t, locale } = useLocale()
+  const { t, tr, locale } = useLocale()
   const [tasks, setTasks] = useState<Task[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -64,7 +64,8 @@ export function TasksPanel({ dealId, mineOnly, currentUserId, canDelete }: { dea
     <div className={mineOnly ? 'rounded-[28px] border border-border bg-card p-5' : ''}>
       <div className="mb-2.5 flex items-center justify-between gap-2">
         {mineOnly && <h3 className="truncate font-display text-base font-semibold">{t('tasks.myTasks')}</h3>}
-        <button onClick={() => setCreating(true)} title={t('tasks.newTask')} className="ml-auto grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition hover:bg-primary/20"><Plus className="size-3.5" /></button>
+        {/* С подписью, а не голым «+»: на тесте кнопку создания задачи просто не нашли. */}
+        <button onClick={() => setCreating(true)} className="ml-auto flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary transition hover:bg-primary/20"><Plus className="size-3.5" />{tr('Создать задачу')}</button>
       </div>
       <div className="flex flex-col gap-2">
         {tasks.length === 0 && <p className="text-sm text-muted-foreground">{mineOnly ? t('tasks.none') : t('tasks.noneForDeal')}</p>}

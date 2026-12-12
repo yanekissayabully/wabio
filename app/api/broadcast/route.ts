@@ -123,6 +123,7 @@ export async function POST(req: NextRequest) {
           body: renderedBody,
           status: 'sent',
           senderId: dbUser.id,
+          automated: true,
         },
       })
       messageId = message.id

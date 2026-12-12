@@ -251,7 +251,7 @@ export async function agentReply(companyId: string, contactId: string, messageId
   if (!body.trim()) return skip('нет текста')
 
   if (matchesKeyword({ keywords: agent.handoffKeywords }, body)) {
-    await sendTextToContact({ companyId, contactId: contact.id, text: HANDOFF_TEXT, aiGenerated: true })
+    await sendTextToContact({ companyId, contactId: contact.id, text: HANDOFF_TEXT, aiGenerated: true, automated: true })
     await handoff(companyId, contact.id, agent, 'клиент попросил менеджера')
     return { status: 'handoff', reason: 'ключевое слово' }
   }
@@ -277,7 +277,7 @@ export async function agentReply(companyId: string, contactId: string, messageId
   // Пока AI думал, клиент мог дописать — тогда отвечает обработчик нового сообщения (он увидит всё целиком).
   if (!(await isLatest())) return skip('клиент дописал, пока AI думал')
   if (out.reply) {
-    const sent = await sendTextToContact({ companyId, contactId: contact.id, text: out.reply, aiGenerated: true })
+    const sent = await sendTextToContact({ companyId, contactId: contact.id, text: out.reply, aiGenerated: true, automated: !!out.handoff })
     if (!sent.ok) {
       await handoff(companyId, contact.id, agent, `AI не смог отправить ответ: ${sent.error}`)
       return { status: 'handoff', reason: 'ошибка отправки' }

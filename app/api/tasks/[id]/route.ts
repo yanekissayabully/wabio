@@ -44,7 +44,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (typeof body?.dueAt !== 'undefined') data.dueAt = body.dueAt ? new Date(body.dueAt) : null
   if (typeof body?.resultText !== 'undefined') data.resultText = body.resultText || null
   if (typeof body?.assigneeId !== 'undefined') {
-    const nextAssigneeId = body.assigneeId || null
+    const nextAssigneeId = body.assigneeId
+      ? (await db.user.findFirst({ where: { id: String(body.assigneeId), companyId: dbUser.companyId }, select: { id: true } }))?.id ?? null
+      : null
     data.assigneeId = nextAssigneeId
     // Меняем метку времени назначения только если реально сменился ответственный —
     // используется для уведомления "вам назначена задача".

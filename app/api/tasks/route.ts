@@ -37,7 +37,13 @@ export async function POST(req: NextRequest) {
   const title = String(body?.title ?? '').trim()
   if (!title) return Response.json({ error: 'invalid_title' }, { status: 400 })
 
-  const assigneeId = body?.assigneeId || null
+  // Ответственный и сделка — только из своей компании (чужие id молча отбрасываем).
+  const assigneeId = body?.assigneeId
+    ? (await db.user.findFirst({ where: { id: String(body.assigneeId), companyId: dbUser.companyId }, select: { id: true } }))?.id ?? null
+    : null
+  const dealId = body?.dealId
+    ? (await db.deal.findFirst({ where: { id: String(body.dealId), companyId: dbUser.companyId }, select: { id: true } }))?.id ?? null
+    : null
   const checklist: string[] = Array.isArray(body?.checklist) ? body.checklist.filter((t: unknown) => typeof t === 'string' && t.trim()) : []
 
   const task = await db.task.create({
@@ -45,7 +51,7 @@ export async function POST(req: NextRequest) {
       companyId: dbUser.companyId,
       title,
       description: body?.description ? String(body.description) : null,
-      dealId: body?.dealId || null,
+      dealId,
       assigneeId,
       createdById: dbUser.id,
       assignedAt: assigneeId ? new Date() : null,

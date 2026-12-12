@@ -20,7 +20,7 @@ export async function countAwaitingReply(user: { id: string; companyId: string; 
       AND (${!agentOnly} OR d."assigneeId" = ${user.id} OR d."assigneeId" IS NULL)
       AND (
         SELECT m.direction FROM "Message" m
-        WHERE m."contactId" = d."contactId"
+        WHERE m."contactId" = d."contactId" AND NOT (m.direction = 'OUTBOUND' AND m.automated)
         ORDER BY m."createdAt" DESC LIMIT 1
       ) = 'INBOUND'
   `

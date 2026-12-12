@@ -741,6 +741,7 @@ model Message {
   mediaFilename     String?
   transcript        String? // расшифровка голосового (AI, lib/ai.ts)
   aiGenerated       Boolean @default(false) // ответ написал AI-продавец (lib/ai-agent.ts)
+  automated         Boolean @default(false) // отправил бот, автоматизация, рассылка или магазин — не ответ человека («ждут ответа» это не закрывает)
   isVoiceNote       Boolean @default(false)
   // Instagram отдаёт вложение прямой временной ссылкой (не media_id, как WhatsApp) —
   // храним её и отдаём файл через /api/media, как и у WhatsApp.
