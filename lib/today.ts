@@ -16,6 +16,7 @@ export type TodayItem = {
   detail: string // стадия, превью сообщения и т.п.
   since: string // ISO: с какого момента ждём / молчит / стоит / срок задачи
   assigneeName: string | null
+  taskId?: string // для задач: отметить выполненной прямо из «Сегодня»
 }
 
 const FOLLOW_UP_AFTER_MS = 2 * 86_400_000
@@ -88,7 +89,7 @@ export async function buildToday(user: { id: string; companyId: string; role: st
     select: { id: true, title: true, dueAt: true, deal: { select: { id: true, contactId: true, title: true } } },
   })
   const tasks: TodayItem[] = taskRows.map((t) => ({
-    kind: 'task', contactId: t.deal?.contactId ?? null, dealId: t.deal?.id ?? null, title: t.title, detail: t.deal?.title ?? '', since: (t.dueAt ?? now).toISOString(), assigneeName: null,
+    kind: 'task', taskId: t.id, contactId: t.deal?.contactId ?? null, dealId: t.deal?.id ?? null, title: t.title, detail: t.deal?.title ?? '', since: (t.dueAt ?? now).toISOString(), assigneeName: null,
   }))
 
   // Чеки Kaspi из чатов, которые ждут подтверждения (агент — только по своим и неразобранным сделкам).

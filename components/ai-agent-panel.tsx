@@ -106,7 +106,7 @@ export function AiAgentPanel() {
 
         {!meta.hasKnowledge && (
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            {tr("Заполните «Сведения о компании» в разделе")}{" "}<a href="?section=ai" className="font-semibold underline">{tr("AI-помощник")}</a>{tr(": услуги, цены, адрес, график, доставку. Без этого продавец не знает фактов и будет чаще звать менеджера.")}
+            {tr("Заполните «Сведения о компании» в разделе")}{" "}<a href="/inbox?tab=settings&section=ai" className="font-semibold underline">{tr("AI-помощник")}</a>{tr(": услуги, цены, адрес, график, доставку. Без этого продавец не знает фактов и будет чаще звать менеджера.")}
           </p>
         )}
 

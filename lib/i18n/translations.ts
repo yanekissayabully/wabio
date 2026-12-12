@@ -179,8 +179,8 @@ export const translations: Record<Locale, Dict> = {
     'flows.errNoStepTemplate': 'Выбери шаблон во всех шагах "Шаблон"',
     'flows.errNoElseBranch': 'Шаг-вопрос «{text}» — нужна ветка "иначе" без ключевого слова',
     'flows.namePlaceholder': 'Название бота, например «Запись на консультацию»',
-    'flows.stepsLabel': 'Шаги — добавь и соедини стрелками',
-    'flows.canvasEmpty': 'Пока пусто — добавь первый шаг кнопкой выше.',
+    'flows.stepsLabel': 'Шаги — добавьте и соедините стрелками',
+    'flows.canvasEmpty': 'Пока пусто — добавьте первый шаг кнопкой выше.',
     'flows.startStep': 'Стартовый шаг',
     'flows.makeStart': 'Сделать стартовым',
     'flows.else': 'иначе',
@@ -639,7 +639,7 @@ export const translations: Record<Locale, Dict> = {
     'createDeal.nameOptionalPlaceholder': 'Имя (необязательно)',
     'createDeal.newContactHint': 'Контакт заведётся в CRM, но написать ему можно будет только после того, как подключите шаблон или он напишет первым — так работает WhatsApp.',
     'createDeal.dealTitle': 'Название сделки',
-    'createDeal.dealTitlePlaceholder': 'Например: Продажа станка',
+    'createDeal.dealTitlePlaceholder': 'Например: Заказ на 14 февраля',
     'createDeal.budgetOptional': 'Бюджет (₸, необязательно)',
     'createDeal.creating': 'Создаём…',
 
@@ -1463,7 +1463,7 @@ export const translations: Record<Locale, Dict> = {
     'createDeal.nameOptionalPlaceholder': 'Аты (міндетті емес)',
     'createDeal.newContactHint': 'Контакт CRM-де құрылады, бірақ оған үлгі қосқаннан кейін немесе ол өзі бірінші жазғаннан кейін ғана жазуға болады — WhatsApp осылай жұмыс істейді.',
     'createDeal.dealTitle': 'Мәміле атауы',
-    'createDeal.dealTitlePlaceholder': 'Мысалы: Станок сату',
+    'createDeal.dealTitlePlaceholder': 'Мысалы: 14 ақпанға тапсырыс',
     'createDeal.budgetOptional': 'Бюджет (₸, міндетті емес)',
     'createDeal.creating': 'Жасалуда…',
 
@@ -2287,7 +2287,7 @@ export const translations: Record<Locale, Dict> = {
     'createDeal.nameOptionalPlaceholder': 'Name (optional)',
     'createDeal.newContactHint': 'The contact will be added to your CRM, but you can message them only after connecting a template or once they message you first—that’s how WhatsApp works.',
     'createDeal.dealTitle': 'Deal name',
-    'createDeal.dealTitlePlaceholder': 'E.g., Machine sale',
+    'createDeal.dealTitlePlaceholder': 'E.g., Order for February 14',
     'createDeal.budgetOptional': 'Budget (₸, optional)',
     'createDeal.creating': 'Creating…',
 

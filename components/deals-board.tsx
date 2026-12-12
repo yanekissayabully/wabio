@@ -9,7 +9,7 @@ import { PipelineSettings } from '@/components/pipeline-settings'
 import { TagT } from '@/components/tag-picker'
 import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
-import { LIVE_UPDATE_EVENT } from '@/lib/notify-bus'
+import { LIVE_UPDATE_EVENT, markSelfAction } from '@/lib/notify-bus'
 import { phoneLabel, phoneMatches } from '@/lib/phone'
 import { visibleInPipeline } from '@/lib/custom-fields'
 
@@ -331,6 +331,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
         const json = await res.json().catch(() => ({}))
         if (json.message) alert(json.message)
       }
+      else if ('assigneeId' in patch) markSelfAction()
       await load()
     } finally {
       setBulkBusy(false)

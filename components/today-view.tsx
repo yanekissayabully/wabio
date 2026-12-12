@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import { MessageCircleWarning, BellRing, ListTodo, Hourglass, RefreshCw, ChevronRight, PartyPopper, Wallet } from 'lucide-react'
+import { TaskEditor } from '@/components/task-editor'
+import { markSelfAction } from '@/lib/notify-bus'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 import { OnboardingChecklist } from '@/components/onboarding-checklist'
 
-type Item = { kind: 'waiting' | 'followUp' | 'task' | 'stuck' | 'payment'; contactId: string | null; dealId: string | null; title: string; detail: string; since: string; assigneeName: string | null }
+type Item = { kind: 'waiting' | 'followUp' | 'task' | 'stuck' | 'payment'; contactId: string | null; dealId: string | null; title: string; detail: string; since: string; assigneeName: string | null; taskId?: string }
 type Data = { waiting: Item[]; followUp: Item[]; tasks: Item[]; stuck: Item[]; payments: Item[]; counts: Record<'waiting' | 'followUp' | 'tasks' | 'stuck' | 'payments', number> }
 
 const TEXT = {
@@ -26,6 +29,9 @@ const TEXT = {
     empty: 'Всё сделано — никто не ждёт',
     more: (n: number) => `и ещё ${n}`,
     ago: (s: string) => s,
+    overdue: (s: string) => `просрочено на ${s}`,
+    markDone: 'Отметить выполненной',
+    dueAt: (s: string) => `до ${s}`,
   },
   kk: {
     title: 'Бүгін кімге жазу керек',
@@ -44,6 +50,9 @@ const TEXT = {
     empty: 'Бәрі орындалды — ешкім күтпейді',
     more: (n: number) => `тағы ${n}`,
     ago: (s: string) => s,
+    overdue: (s: string) => `${s} кешікті`,
+    markDone: 'Орындалды деп белгілеу',
+    dueAt: (s: string) => `${s} дейін`,
   },
   en: {
     title: 'Who to message today',
@@ -62,6 +71,9 @@ const TEXT = {
     empty: 'All done — no one’s waiting',
     more: (n: number) => `and ${n} more`,
     ago: (s: string) => s,
+    overdue: (s: string) => `${s} overdue`,
+    markDone: 'Mark as done',
+    dueAt: (s: string) => `by ${s}`,
   },
 }
 
@@ -88,6 +100,16 @@ export function TodayView({ onOpenChat }: { onOpenChat: (contactId: string) => v
     setLoading(false)
   }
   useEffect(() => { load() }, [])
+
+  // Задачу можно закрыть прямо отсюда; если для неё нужен результат — открываем редактор задачи.
+  const [editingTask, setEditingTask] = useState<string | null>(null)
+  async function completeTask(id: string) {
+    const res = await fetch(`/api/tasks/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ done: true }) }).catch(() => null)
+    if (!res) return
+    if (!res.ok) { const j = await res.json().catch(() => null); if (j?.error === 'result_required') setEditingTask(id); return }
+    markSelfAction()
+    load()
+  }
 
   const groups: { key: keyof Data['counts']; items: Item[]; title: string; hint: string; Icon: typeof BellRing; tone: string }[] = data
     ? [
@@ -131,7 +153,10 @@ export function TodayView({ onOpenChat }: { onOpenChat: (contactId: string) => v
             </div>
             <ul className="divide-y divide-border">
               {items.map((it, i) => (
-                <li key={`${it.kind}-${it.dealId ?? i}-${i}`}>
+                <li key={`${it.kind}-${it.dealId ?? i}-${i}`} className="flex items-center gap-2">
+                  {it.taskId && (
+                    <button onClick={() => completeTask(it.taskId!)} title={tx.markDone} aria-label={tx.markDone} className="grid size-5 shrink-0 place-items-center rounded-full border border-border transition hover:border-primary hover:bg-primary/10" />
+                  )}
                   <button
                     onClick={() => it.contactId && onOpenChat(it.contactId)}
                     disabled={!it.contactId}
@@ -141,7 +166,11 @@ export function TodayView({ onOpenChat }: { onOpenChat: (contactId: string) => v
                       <p className="truncate text-sm font-medium">{it.title}</p>
                       <p className="truncate text-xs text-muted-foreground">{[it.detail, it.assigneeName].filter(Boolean).join(' · ')}</p>
                     </div>
-                    <span className="shrink-0 text-xs font-semibold text-muted-foreground">{elapsed(it.since, locale)}</span>
+                    {it.kind === 'task' && new Date(it.since).getTime() > Date.now()
+                      ? <span className="shrink-0 text-xs font-semibold text-muted-foreground">{tx.dueAt(new Date(it.since).toLocaleTimeString(INTL_LOCALE[locale], { hour: '2-digit', minute: '2-digit' }))}</span>
+                      : it.kind === 'task'
+                        ? <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600 dark:bg-red-500/10">{tx.overdue(elapsed(it.since, locale))}</span>
+                        : <span className="shrink-0 text-xs font-semibold text-muted-foreground">{elapsed(it.since, locale)}</span>}
                     {it.contactId && <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
                   </button>
                 </li>
@@ -151,6 +180,7 @@ export function TodayView({ onOpenChat }: { onOpenChat: (contactId: string) => v
           </section>
         ))}
       </div>
+      {editingTask && <TaskEditor taskId={editingTask} onClose={() => setEditingTask(null)} onChanged={load} />}
     </div>
   )
 }

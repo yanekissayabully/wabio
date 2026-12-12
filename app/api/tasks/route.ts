@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
       assignee: { select: { id: true, name: true, email: true } },
       createdBy: { select: { id: true, name: true, email: true } },
       checklist: { orderBy: { order: 'asc' } },
+      deal: { select: { id: true, title: true } }, // в общем списке видно, к какому заказу задача
     },
   })
   return Response.json({ tasks: tasks.map((t) => ({ ...t, resultMediaUrl: undefined, hasResultFile: !!t.resultMediaUrl })) })

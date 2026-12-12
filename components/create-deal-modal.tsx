@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { X, UserPlus, Search } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
 import { phoneLabel, phoneMatches } from '@/lib/phone'
+import { markSelfAction } from '@/lib/notify-bus'
 
 type ContactOption = { id: string; name: string | null; waId: string }
 type Stage = { id: string; name: string }
@@ -81,6 +82,7 @@ export function CreateDealModal({
     const json = await res.json()
     setSaving(false)
     if (!res.ok) { setError(tr(json.message) || t('createDeal.errDealFailed')); return }
+    markSelfAction() // сделку создал сам — тост «Вам назначена заявка» самому себе не нужен
     onCreated()
   }
 

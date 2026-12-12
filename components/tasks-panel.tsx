@@ -15,6 +15,7 @@ type Task = {
   assigneeId: string | null
   assignee: { id: string; name: string | null; email: string } | null
   checklist: { id: string; done: boolean }[]
+  deal?: { id: string; title: string } | null
 }
 
 // dealId — задачи конкретной сделки (встраивается в DealEditor).
@@ -79,7 +80,8 @@ export function TasksPanel({ dealId, mineOnly, currentUserId, canDelete }: { dea
               <button className="flex-1 text-left" onClick={() => setEditingId(task.id)}>
                 <p className={task.done ? 'line-through' : ''}>{task.title}</p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  {task.dueAt && <span className={overdue(task) ? 'font-semibold text-red-600' : ''}>{t('tasks.due', { date: new Date(task.dueAt).toLocaleString(INTL_LOCALE[locale]) })}</span>}
+                  {task.dueAt && <span className={overdue(task) ? 'font-semibold text-red-600' : ''}>{overdue(task) && `${tr('Просрочено')} · `}{t('tasks.due', { date: new Date(task.dueAt).toLocaleString(INTL_LOCALE[locale]) })}</span>}
+                  {mineOnly && task.deal && <span className="max-w-[220px] truncate">· {task.deal.title}</span>}
                   {task.checklist.length > 0 && <span className="flex items-center gap-0.5"><ListChecks className="size-3" />{checklistDone}/{task.checklist.length}</span>}
                   {!mineOnly && task.assignee && <span>· {task.assignee.name || task.assignee.email}</span>}
                 </div>

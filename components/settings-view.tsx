@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { User, Users, Plug, Zap, Megaphone, BarChart3, Database, CreditCard, Sparkles, FileSignature, Bot, Package, ShoppingBag } from 'lucide-react'
 import { TeamPanel } from '@/components/team-panel'
@@ -150,6 +150,10 @@ export function SettingsView(p: Props) {
   const requested = params.get('section')
   const [active, setActive] = useState<SectionKey>(visible.some((s) => s.key === requested) ? (requested as SectionKey) : 'account')
   const current = visible.find((s) => s.key === active) ?? visible[0]
+  // Раздел сменили через адрес (ссылка из другой панели, «Назад») — подсвечиваем и открываем его, а не прежний.
+  useEffect(() => {
+    if (requested && visible.some((s) => s.key === requested)) setActive(requested as SectionKey)
+  }, [requested]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function select(key: SectionKey) {
     setActive(key)

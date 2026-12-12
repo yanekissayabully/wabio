@@ -27,6 +27,16 @@ type Task = {
 // редактирования существующей.
 // canDelete — только Владелец/Админ может удалять задачи (менеджер — нет,
 // по решению пользователя, чтобы задачи не пропадали без следа).
+// Срок — настоящий момент времени (по нему «Сегодня» и уведомления считают просрочку), а поле datetime-local —
+// местное время браузера. Раньше в поле попадало UTC: менеджер в Алматы ставил 18:00, а в списке видел 23:00.
+function toLocalInput(iso: string) {
+  const d = new Date(iso)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+function fromLocalInput(v: string) {
+  return v ? new Date(v).toISOString() : null
+}
+
 export function TaskEditor({
   taskId, dealId, currentUserId, canDelete, onClose, onChanged,
 }: { taskId?: string; dealId?: string; currentUserId?: string; canDelete?: boolean; onClose: () => void; onChanged?: () => void }) {
@@ -61,7 +71,7 @@ export function TaskEditor({
       setTask(loaded)
       setTitle(loaded.title)
       setDescription(loaded.description ?? '')
-      setDueAt(loaded.dueAt ? loaded.dueAt.slice(0, 16) : '')
+      setDueAt(loaded.dueAt ? toLocalInput(loaded.dueAt) : '')
       setAssigneeId(loaded.assignee?.id ?? '')
       setChecklist(loaded.checklist.map((i) => ({ id: i.id, text: i.text, done: i.done })))
       setResultText(loaded.resultText ?? '')
@@ -77,7 +87,7 @@ export function TaskEditor({
         await fetch(`/api/tasks/${taskId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, description, dueAt: dueAt || null, assigneeId: assigneeId || null }),
+          body: JSON.stringify({ title, description, dueAt: fromLocalInput(dueAt), assigneeId: assigneeId || null }),
         })
         markSelfAction()
       } else {
@@ -85,7 +95,7 @@ export function TaskEditor({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            title, description, dueAt: dueAt || null, assigneeId: assigneeId || null, dealId,
+            title, description, dueAt: fromLocalInput(dueAt), assigneeId: assigneeId || null, dealId,
             checklist: checklist.map((i) => i.text),
           }),
         })
