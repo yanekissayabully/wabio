@@ -121,8 +121,14 @@ export async function POST(req: NextRequest) {
 
   const budget = typeof body?.budget === 'number' && body.budget > 0 ? Math.round(body.budget) : null
 
+  // Заведена сразу в закрытом этапе — сразу и дата закрытия (по ней считают аналитику).
+  const closing = await db.pipelineStage.findUnique({ where: { id: stageId }, select: { isWon: true, isLost: true } })
   const deal = await db.deal.create({
-    data: { companyId: dbUser.companyId, contactId, title, assigneeId, stageId, budget, assignedAt: assigneeId ? new Date() : null },
+    data: {
+      companyId: dbUser.companyId, contactId, title, assigneeId, stageId, budget, assignedAt: assigneeId ? new Date() : null,
+      ...(closing?.isWon ? { wonAt: new Date(), chatStatus: 'CLOSED' as const } : {}),
+      ...(closing?.isLost ? { lostAt: new Date(), chatStatus: 'CLOSED' as const } : {}),
+    },
   })
   // Сделка создана сразу в этапе, привязанном к событию Meta (lib/capi.ts).
   after(() => dispatchStageEvent(deal.id))

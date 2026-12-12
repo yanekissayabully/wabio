@@ -694,4 +694,5 @@ export const PHRASES: Record<string, [string, string]> = {
   "Ждут ответа": ["Жауап күтуде", "Awaiting reply"],
   "Нужно действие": ["Әрекет керек", "Needs action"],
   "Создать задачу": ["Тапсырма құру", "New task"],
+  "за всё время": ["барлық уақытта", "all time"],
 }

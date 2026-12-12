@@ -29,7 +29,7 @@ function roleLabels(t: (key: string) => string): Record<string, string> {
 // выигранных сделок, задачи. Права видимости решает сервер: Менеджер видит
 // только свою карточку, Владелец/Админ — всю команду (лидерборд).
 export function TeamProfiles({ currentUserId }: { currentUserId: string }) {
-  const { t, locale } = useLocale()
+  const { t, tr, locale } = useLocale()
   const ROLE_LABELS = roleLabels(t)
   const [stats, setStats] = useState<Stat[]>([])
   const [isManager, setIsManager] = useState(false)
@@ -66,8 +66,8 @@ export function TeamProfiles({ currentUserId }: { currentUserId: string }) {
 
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               <Metric label={t('teamProfiles.deals')} value={s.dealsTotal} sub={t('teamProfiles.inWork', { count: s.dealsOpen })} />
-              <Metric label={t('teamProfiles.efficiency')} value={s.winRate === null ? '—' : `${s.winRate}%`} sub={`${s.dealsWon}W / ${s.dealsLost}L`} />
-              <Metric label={t('teamProfiles.revenueWon')} value={s.revenueWon.toLocaleString(INTL_LOCALE[locale])} sub="₸" />
+              <Metric label={t('teamProfiles.efficiency')} value={s.winRate === null ? '—' : `${s.winRate}%`} sub={`${s.dealsWon}W / ${s.dealsLost}L · ${tr('за всё время')}`} />
+              <Metric label={t('teamProfiles.revenueWon')} value={s.revenueWon.toLocaleString(INTL_LOCALE[locale])} sub={`₸ · ${tr('за всё время')}`} />
               <Metric label={t('teamProfiles.tasks')} value={s.tasksOpen} sub={s.tasksOverdue > 0 ? t('teamProfiles.overdue', { count: s.tasksOverdue }) : t('teamProfiles.allOk')} warn={s.tasksOverdue > 0} />
             </div>
           </div>

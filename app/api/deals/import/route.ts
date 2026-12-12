@@ -117,12 +117,14 @@ export async function POST(req: NextRequest) {
       ? await db.deal.findFirst({ where: { contactId: contact.id, pipelineStage: { isWon: false, isLost: false } } })
       : null
 
+    // Строка в закрытом этапе — ставим дату закрытия, иначе аналитика не увидит выигранную/проигранную сделку.
+    const closed = stage.isWon ? { wonAt: new Date(), chatStatus: 'CLOSED' as const } : stage.isLost ? { lostAt: new Date(), chatStatus: 'CLOSED' as const } : {}
     if (deal) {
-      await db.deal.update({ where: { id: deal.id }, data: { title, stageId: stage.id, assigneeId, budget: budget ?? undefined, source: source ?? undefined, channel: channel ?? undefined } })
+      await db.deal.update({ where: { id: deal.id }, data: { title, stageId: stage.id, assigneeId, budget: budget ?? undefined, source: source ?? undefined, channel: channel ?? undefined, ...closed } })
       updated++
     } else {
       deal = await db.deal.create({
-        data: { companyId, contactId: contact.id, title, stageId: stage.id, assigneeId, assignedAt: assigneeId ? new Date() : null, budget, source, channel },
+        data: { companyId, contactId: contact.id, title, stageId: stage.id, assigneeId, assignedAt: assigneeId ? new Date() : null, budget, source, channel, ...closed },
       })
       created++
     }

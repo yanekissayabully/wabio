@@ -25,6 +25,12 @@ export async function GET(req: NextRequest) {
   const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
   const companyId = dbUser.companyId
 
+  // Выиграна/проиграна за период — сделка сейчас в «успешном»/«проваленном» этапе и закрыта в периоде. Дата закрытия —
+  // wonAt/lostAt, а у сделок без неё (заведены сразу в закрытом этапе, импорт, старые данные) — вход в этап.
+  // Раньше считали только по wonAt, и сделки «Вручено ✅» без даты не попадали в выручку, хотя «Команда» их видит.
+  const wonWhere = { companyId, pipelineStage: { isWon: true }, OR: [{ wonAt: { gte: since } }, { wonAt: null, stageEnteredAt: { gte: since } }] }
+  const lostWhere = { companyId, pipelineStage: { isLost: true }, OR: [{ lostAt: { gte: since } }, { lostAt: null, stageEnteredAt: { gte: since } }] }
+
   const [messages, newContactsCount, dealsCreated, dealsWon, dealsLost, stages, team, outboundBySender] = await Promise.all([
     db.message.findMany({
       where: { companyId, createdAt: { gte: since } },
@@ -33,8 +39,8 @@ export async function GET(req: NextRequest) {
     }),
     db.contact.count({ where: { companyId, createdAt: { gte: since } } }),
     db.deal.count({ where: { companyId, createdAt: { gte: since } } }),
-    db.deal.findMany({ where: { companyId, wonAt: { gte: since } }, select: { budget: true } }),
-    db.deal.count({ where: { companyId, lostAt: { gte: since } } }),
+    db.deal.findMany({ where: wonWhere, select: { budget: true } }),
+    db.deal.count({ where: lostWhere }),
     db.pipelineStage.findMany({ where: { companyId }, orderBy: [{ pipeline: { order: 'asc' } }, { order: 'asc' }], include: { _count: { select: { deals: true } }, pipeline: { select: { name: true } } } }),
     db.user.findMany({ where: { companyId }, select: { id: true, name: true, email: true } }),
     db.message.groupBy({ by: ['senderId'], where: { companyId, direction: 'OUTBOUND', createdAt: { gte: since }, senderId: { not: null } }, _count: { _all: true } }),
@@ -83,7 +89,7 @@ export async function GET(req: NextRequest) {
   const conversionRate = resolvedCount > 0 ? Math.round((dealsWon.length / resolvedCount) * 100) : null
 
   const sentCountBySender = new Map(outboundBySender.map((r) => [r.senderId, r._count._all]))
-  const dealsWonBySender = await db.deal.groupBy({ by: ['assigneeId'], where: { companyId, wonAt: { gte: since }, assigneeId: { not: null } }, _count: { _all: true } })
+  const dealsWonBySender = await db.deal.groupBy({ by: ['assigneeId'], where: { ...wonWhere, assigneeId: { not: null } }, _count: { _all: true } })
   const wonCountByAssignee = new Map(dealsWonBySender.map((r) => [r.assigneeId, r._count._all]))
   const activeDealsBySender = await db.deal.groupBy({ by: ['assigneeId'], where: { companyId, assigneeId: { not: null }, chatStatus: { in: ['IN_PROGRESS', 'WAITING_CLIENT', 'PAUSED'] } }, _count: { _all: true } })
   const activeCountByAssignee = new Map(activeDealsBySender.map((r) => [r.assigneeId, r._count._all]))
