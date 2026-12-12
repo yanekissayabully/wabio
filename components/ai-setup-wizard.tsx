@@ -5,6 +5,9 @@ import { Wand2, Loader2, Check } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
 import { defaultStageMapping } from '@/lib/stage-mapping'
 
+// Заглушка вроде «[название филиала 1]»: применять такое как варианты списка нельзя.
+const PLACEHOLDER = /\[[^\]]{2,}\]/
+
 type Plan = {
   summary: string
   pipelineName: string
@@ -36,6 +39,7 @@ const TEXT = {
     mapTitle: 'Куда перенести сделки со старых этапов',
     fieldsNote: 'Теги и быстрые ответы добавятся, только если таких названий ещё нет. Поле с тем же названием не дублируется: текстовое станет списком, варианты списка дополнятся.',
     apply: 'Применить выбранное',
+    placeholderWarn: 'Замените заглушки в [скобках] настоящими вариантами через запятую — или снимите галочку «Поля»',
     applying: 'Применяю…',
     done: (r: Report) => `Готово: ${r.stagesMode === 'created' ? `создана воронка «${r.pipelineName}» (${r.stages} этапов)` : r.stagesMode === 'replaced' ? `этапы воронки «${r.pipelineName}» заменены (${r.stages})${r.movedDeals ? `, перенесено сделок ${r.movedDeals}` : ''}` : 'этапы не трогали'}, полей ${r.dealFields}${r.dealFieldsUpdated ? ` (+ обновлено ${r.dealFieldsUpdated})` : ''}, тегов ${r.tags}, быстрых ответов ${r.quickReplies}. Воронки — во вкладке «Сделки».`,
     again: 'Собрать заново',
@@ -59,6 +63,7 @@ const TEXT = {
     mapTitle: 'Ескі кезеңдердегі мәмілелерді қайда көшіру керек',
     fieldsNote: 'Тегтер мен жылдам жауаптар мұндай атаулар жоқ болса ғана қосылады. Аты бірдей өріс қайталанбайды: мәтін тізімге айналады, тізім нұсқалары толықтырылады.',
     apply: 'Таңдалғанды қолдану',
+    placeholderWarn: '[Жақшадағы] толтырғыштарды үтір арқылы нақты нұсқалармен ауыстырыңыз — немесе «Өрістер» белгісін алыңыз',
     applying: 'Қолдануда…',
     done: (r: Report) => `Дайын: ${r.stagesMode === 'created' ? `«${r.pipelineName}» воронкасы құрылды (${r.stages} кезең)` : r.stagesMode === 'replaced' ? `«${r.pipelineName}» кезеңдері ауыстырылды (${r.stages})${r.movedDeals ? `, ${r.movedDeals} мәміле көшірілді` : ''}` : 'кезеңдерге тимедік'}, өрістер ${r.dealFields}${r.dealFieldsUpdated ? ` (+ ${r.dealFieldsUpdated} жаңартылды)` : ''}, тегтер ${r.tags}, жылдам жауаптар ${r.quickReplies}. Воронкалар — «Мәмілелер» қойындысында.`,
     again: 'Қайта жинау',
@@ -82,6 +87,7 @@ const TEXT = {
     mapTitle: 'Where to move deals from the old stages',
     fieldsNote: 'Tags and quick replies are only added if they don’t already exist. A field with the same name isn’t duplicated: a text field becomes a list and list options are merged.',
     apply: 'Apply selected',
+    placeholderWarn: 'Replace the [bracketed] placeholders with real options, separated by commas, or untick “Fields”',
     applying: 'Applying…',
     done: (r: Report) => `Done: ${r.stagesMode === 'created' ? `created pipeline “${r.pipelineName}” (${r.stages} stages)` : r.stagesMode === 'replaced' ? `replaced stages in pipeline “${r.pipelineName}” (${r.stages})${r.movedDeals ? `, moved ${r.movedDeals} deals` : ''}` : 'stages unchanged'}, ${r.dealFields} fields${r.dealFieldsUpdated ? ` (+${r.dealFieldsUpdated} updated)` : ''}, ${r.tags} tags, ${r.quickReplies} quick replies. Find pipelines under “Deals”.`,
     again: 'Build again',
@@ -108,6 +114,11 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
   const targetPipe = pipes.find((p) => p.id === target)
   const needsMap = !!targetPipe && targetPipe.dealCount > 0 && parts.stages
   const targetStages = oldStages.filter((s) => s.pipelineId === target)
+  // Варианты списков, поправленные вручную (по названию поля). Отдельно от plan: его смена перезапускает выбор воронки.
+  const [optEdits, setOptEdits] = useState<Record<string, string[]>>({})
+  const optionsOf = (f: Plan['dealFields'][number]) => optEdits[f.name] ?? f.options
+  const placeholderFields = plan ? plan.dealFields.filter((f) => optionsOf(f).some((o) => PLACEHOLDER.test(o)) || f.options.some((o) => PLACEHOLDER.test(o))) : []
+  const blockedByPlaceholders = !!parts.dealFields && placeholderFields.some((f) => optionsOf(f).some((o) => PLACEHOLDER.test(o)))
 
   // Воронка со сделками: предлагаем, куда переехать сделкам каждого старого этапа (то же название, «успешный» в
   // «успешный», остальные — по месту в воронке); человек может поправить.
@@ -139,7 +150,7 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
     try {
       const res = await fetch('/api/ai/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) })
       const data = await res.json().catch(() => ({}))
-      if (res.ok) setPlan(data.plan)
+      if (res.ok) { setPlan(data.plan); setOptEdits({}) }
       else setError(data.message || tx.failed)
     } catch {
       setError(tx.failed)
@@ -152,7 +163,7 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
     setApplying(true)
     setError('')
     try {
-      const res = await fetch('/api/ai/setup/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, parts, target: target === 'new' ? { newName } : { pipelineId: target, ...(needsMap ? { mapping } : {}) } }) })
+      const res = await fetch('/api/ai/setup/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: { ...plan, dealFields: plan.dealFields.map((f) => ({ ...f, options: optionsOf(f) })) }, parts, target: target === 'new' ? { newName } : { pipelineId: target, ...(needsMap ? { mapping } : {}) } }) })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         setDone(tx.done(data.report))
@@ -247,11 +258,20 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
             <ul className="space-y-1 text-sm">
               {plan.dealFields.map((f) => (
                 <li key={f.name}>
-                  <span className="font-medium">{f.name}</span> <span className="text-xs text-muted-foreground">· {tx.types[f.type] ?? f.type}{f.options.length ? `: ${f.options.join(', ')}` : ''}</span>
+                  <span className="font-medium">{f.name}</span> <span className="text-xs text-muted-foreground">· {tx.types[f.type] ?? f.type}{f.options.length && !placeholderFields.includes(f) ? `: ${f.options.join(', ')}` : ''}</span>
+                  {placeholderFields.includes(f) && (() => {
+                    const bad = optionsOf(f).some((o) => PLACEHOLDER.test(o))
+                    return (
+                      <input defaultValue={optionsOf(f).join(', ')} aria-invalid={bad}
+                        onBlur={(e) => { const v = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); setOptEdits((m) => ({ ...m, [f.name]: v })) }}
+                        className={`mt-1 h-9 w-full rounded-lg border bg-background px-3 text-xs outline-none focus:border-primary ${bad ? 'border-red-400' : 'border-border'}`} />
+                    )
+                  })()}
                 </li>
               ))}
             </ul>
           </>)}
+          {blockedByPlaceholders && <p className="-mt-2 text-xs text-red-600">{tx.placeholderWarn}</p>}
           {section('tags', `${tx.tags} (${plan.tags.length})`, <>
             <div className="flex flex-wrap gap-1.5">{plan.tags.map((t) => <span key={t.name} className="rounded-full border border-border px-2.5 py-0.5 text-xs">{t.name}</span>)}</div>
           </>)}
@@ -263,7 +283,7 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
             </ul>
           </>)}
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={apply} disabled={applying || !Object.values(parts).some(Boolean)} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+            <button onClick={apply} disabled={applying || blockedByPlaceholders || !Object.values(parts).some(Boolean)} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               {applying && <Loader2 className="size-4 animate-spin" />}
               {applying ? tx.applying : tx.apply}
             </button>

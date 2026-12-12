@@ -10,6 +10,7 @@ import { TagT } from '@/components/tag-picker'
 import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
 import { LIVE_UPDATE_EVENT, markSelfAction } from '@/lib/notify-bus'
+import { useEscapeClose } from '@/components/escape-close'
 import { phoneLabel, phoneMatches } from '@/lib/phone'
 import { visibleInPipeline } from '@/lib/custom-fields'
 
@@ -89,6 +90,19 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
   const [sortBy, setSortBy] = useState<keyof typeof SORTS>('recent')
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban')
   const [hintOpenFor, setHintOpenFor] = useState<string | null>(null)
+  // Панель подсказки этапа закрывается кликом мимо и Esc. Сначала снимаем фокус — textarea сохранит текст по onBlur.
+  useEscapeClose(() => { (document.activeElement as HTMLElement | null)?.blur(); setHintOpenFor(null) }, !!hintOpenFor)
+  useEffect(() => {
+    if (!hintOpenFor) return
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as Element | null
+      if (el?.closest('[data-stage-hint]') || el?.closest('[data-stage-hint-toggle]')) return
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      setHintOpenFor(null)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [hintOpenFor])
   const [renamingId, setRenamingId] = useState<string | null>(null)
   // Сколько карточек рисовать: по колонке и в списке. При тысяче с лишним сделок доска рисовала всё сразу и тормозила.
   const [colLimit, setColLimit] = useState<Record<string, number>>({})
@@ -559,6 +573,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                   )}
                   <button
                     onClick={(e) => { e.stopPropagation(); setHintOpenFor(hintOpenFor === stage.id ? null : stage.id) }}
+                    data-stage-hint-toggle
                     title={t('deals.stageHint')}
                     className={`grid size-5 shrink-0 place-items-center rounded-full transition ${stage.description || stage.requiredFields?.length ? 'text-primary' : 'text-muted-foreground/50 hover:text-muted-foreground'}`}
                   >
@@ -576,7 +591,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                 </div>
               </div>
               {hintOpenFor === stage.id && (
-                <div className="mx-2 mb-2 rounded-xl border border-primary/20 bg-primary/5 p-2.5" onClick={(e) => e.stopPropagation()}>
+                <div data-stage-hint className="mx-2 mb-2 rounded-xl border border-primary/20 bg-primary/5 p-2.5" onClick={(e) => e.stopPropagation()}>
                   <textarea
                     defaultValue={stage.description ?? ''}
                     onBlur={(e) => updateStageHint(stage.id, e.target.value)}
@@ -798,7 +813,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
       )}
 
       {selectMode && selectedIds.size > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-4">
           <div className="flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-2xl">
             <span className="shrink-0 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary">{t('deals.selectedCount', { count: selectedIds.size })}</span>
 

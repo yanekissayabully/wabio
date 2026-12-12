@@ -108,9 +108,11 @@ export type ChatRow = Awaited<ReturnType<typeof chatRows>>[number]
 
 // Порция чатов по времени последнего сообщения (offset — сколько уже загружено).
 export async function chatPage(viewer: Viewer, offset: number, limit = CHAT_PAGE) {
+  // Только контакты с перепиской: импортированные/созданные вручную без сообщений не вытесняют живые чаты.
+  // Их находит поиск, а открытый, закреплённый или лежащий в папке чат добавляется в список отдельно (initialChatIds).
   const page = await db.contact.findMany({
-    where: { companyId: viewer.companyId },
-    orderBy: [{ lastMessageAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+    where: { companyId: viewer.companyId, lastMessageAt: { not: null } },
+    orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
     skip: offset,
     take: limit + 1,
     select: { id: true },
