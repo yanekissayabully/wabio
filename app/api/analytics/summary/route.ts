@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   const [messages, newContactsCount, dealsCreated, dealsWon, dealsLost, stages, team, outboundBySender] = await Promise.all([
     db.message.findMany({
       where: { companyId, createdAt: { gte: since } },
-      select: { contactId: true, direction: true, createdAt: true },
+      select: { contactId: true, direction: true, createdAt: true, automated: true },
       orderBy: [{ contactId: 'asc' }, { createdAt: 'asc' }],
     }),
     db.contact.count({ where: { companyId, createdAt: { gte: since } } }),
@@ -55,6 +55,8 @@ export async function GET(req: NextRequest) {
     if (m.contactId !== pendingContactId) { pendingContactId = m.contactId; pendingSince = null }
     if (m.direction === 'INBOUND') {
       if (!pendingSince) pendingSince = m.createdAt
+    } else if (m.automated) {
+      // Автоответ бота или AI-передача — не ответ сотрудника: часы идут дальше до живого ответа.
     } else if (pendingSince) {
       const delta = m.createdAt.getTime() - pendingSince.getTime()
       if (delta >= 0 && delta <= RESPONSE_TIME_CAP_MS) responseSamples.push(delta)
@@ -91,7 +93,9 @@ export async function GET(req: NextRequest) {
   const sentCountBySender = new Map(outboundBySender.map((r) => [r.senderId, r._count._all]))
   const dealsWonBySender = await db.deal.groupBy({ by: ['assigneeId'], where: { ...wonWhere, assigneeId: { not: null } }, _count: { _all: true } })
   const wonCountByAssignee = new Map(dealsWonBySender.map((r) => [r.assigneeId, r._count._all]))
-  const activeDealsBySender = await db.deal.groupBy({ by: ['assigneeId'], where: { companyId, assigneeId: { not: null }, chatStatus: { in: ['IN_PROGRESS', 'WAITING_CLIENT', 'PAUSED'] } }, _count: { _all: true } })
+  // «В работе» — открытые сделки (этап не успешный и не проваленный), как в «Команде». Раньше считали по статусу чата,
+  // и туда попадали уже закрытые сделки с живым чатом: 80 против 34.
+  const activeDealsBySender = await db.deal.groupBy({ by: ['assigneeId'], where: { companyId, assigneeId: { not: null }, pipelineStage: { isWon: false, isLost: false } }, _count: { _all: true } })
   const activeCountByAssignee = new Map(activeDealsBySender.map((r) => [r.assigneeId, r._count._all]))
 
   const leaderboard = team
