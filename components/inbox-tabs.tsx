@@ -74,12 +74,14 @@ export function InboxTabs({
   const searchParams = useSearchParams()
   const chatOpen = tab === 'chats' && !!searchParams.get('chat')
 
-  // Десктопный хедер переключает только эти три — Задачи/Шаблоны там живут
-  // в сворачиваемой полоске у переписки (см. ниже), не как отдельные вкладки.
+  // Задачи и Шаблоны — и отдельные вкладки (на тесте их не нашли: раньше на десктопе они были только в полоске у
+  // переписки, которая раскрывается при наведении), и по-прежнему в этой полоске для быстрого доступа из чата.
   const DESKTOP_TABS = [
     ['today', t('app.tabs.today')],
     ['chats', t('app.tabs.chats')],
     ['deals', t('app.tabs.deals')],
+    ['tasks', t('app.tabs.tasks')],
+    ['templates', t('app.tabs.templates')],
     ['apps', t('app.tabs.apps')],
     ['settings', t('app.tabs.settings')],
   ] as const
@@ -195,14 +197,14 @@ export function InboxTabs({
         )}
 
         {tab === 'tasks' && (
-          <div className="flex flex-col gap-5 p-5 md:p-10 lg:hidden">
-            <TodayView onOpenChat={openChat} />
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-5 md:p-10">
+            <div className="lg:hidden"><TodayView onOpenChat={openChat} /></div>
             <TasksPanel mineOnly currentUserId={userId} canDelete={isAdmin} />
           </div>
         )}
 
         {tab === 'templates' && (
-          <div className="flex flex-col gap-5 p-5 md:p-10 lg:hidden">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-5 md:p-10">
             <TemplatesPanel whatsappAccounts={whatsappAccounts} canManage={canManageTemplates} />
             <SnippetsPanel />
           </div>

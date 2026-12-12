@@ -2,12 +2,10 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { CACHE_SHORT_HEADERS } from '@/lib/cache'
-import { slugifyTemplateName, parseNamedTemplateBody } from '@/lib/templates'
+import { createMetaTemplate } from '@/lib/template-create'
 import { canManageTemplates } from '@/lib/permissions'
 
 export const runtime = 'nodejs'
-
-const GRAPH_VERSION = 'v21.0'
 
 async function requireCompanyUser() {
   const { data: session } = await auth.getSession()
@@ -54,46 +52,9 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'forbidden' }, { status: 403 })
   }
 
-  // Подбираем свободный технический slug в пределах компании — просто чтобы
-  // не гонять заведомо обречённый запрос в Meta, если имя уже занято у нас же.
-  const base = slugifyTemplateName(displayName)
-  let name = base
-  let suffix = 1
-  while (await db.template.findFirst({ where: { companyId: dbUser.companyId, name, language } })) {
-    suffix += 1
-    name = `${base}_${suffix}`
-  }
-
-  // Менеджер может писать {{Имя}}, {{Номер}} вместо {{1}}, {{2}} — Meta
-  // такое не примет, поэтому переводим в позиционный вид перед отправкой,
-  // а подписи сохраняем отдельно, чтобы показывать их вместо голых номеров.
-  const { body: positionalText, labels: variableLabels } = parseNamedTemplateBody(text)
-
-  const res = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${account.wabaId}/message_templates`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${account.accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, language, category, components: [{ type: 'BODY', text: positionalText }] }),
-  })
-  const json = await res.json()
-  if (!res.ok) {
-    console.error('Create template failed:', json)
-    return Response.json({ error: 'meta_error', message: json.error?.error_user_msg || json.error?.message || 'Meta отклонила запрос', details: json }, { status: 400 })
-  }
-
-  const template = await db.template.create({
-    data: {
-      companyId: dbUser.companyId,
-      whatsappAccountId: account.id,
-      metaTemplateId: String(json.id),
-      name,
-      displayName,
-      language,
-      category: json.category || category,
-      status: json.status === 'APPROVED' ? 'APPROVED' : 'PENDING',
-      body: positionalText,
-      variableLabels,
-    },
-  })
+  const r = await createMetaTemplate(dbUser.companyId, account, { displayName, language, category, text })
+  if (!r.ok) return Response.json({ error: 'meta_error', message: r.message, details: r.details }, { status: 400 })
+  const template = r.template
 
   return Response.json({ ok: true, template })
 }

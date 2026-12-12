@@ -2,6 +2,7 @@
 
 import { labelStages } from '@/lib/stage-labels'
 import { useEffect, useMemo, useState } from 'react'
+import { TemplatePackPicker } from '@/components/template-pack-picker'
 import { Plus, Send, X, Search, History } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
 import { extractTemplateVariables, guessSourceForLabel, type BroadcastVarBinding } from '@/lib/templates'
@@ -35,6 +36,7 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
   const [templates, setTemplates] = useState<Template[]>([])
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
+  const [packOpen, setPackOpen] = useState(false)
   const [accountId, setAccountId] = useState(whatsappAccounts[0]?.id ?? '')
   const [displayName, setDisplayName] = useState('')
   const [language, setLanguage] = useState('ru')
@@ -241,14 +243,24 @@ export function TemplatesPanel({ whatsappAccounts, canManage }: { whatsappAccoun
             <History className="size-3.5" />
           </button>
           {canManage && (
-            <button onClick={() => setOpen((v) => !v)} title={t('templates.newTemplate')} className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground transition active:scale-[0.95]">
+            <button onClick={() => { setPackOpen((v) => !v); setOpen(false) }} className={`h-7 rounded-full px-2.5 text-xs font-semibold transition ${packOpen ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary hover:bg-primary/20'}`}>
+              {tr('Готовые наборы')}
+            </button>
+          )}
+          {canManage && (
+            <button onClick={() => { setOpen((v) => !v); setPackOpen(false) }} title={t('templates.newTemplate')} className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground transition active:scale-[0.95]">
               <Plus className="size-3.5" />
             </button>
           )}
         </div>
       </div>
 
+      {/* Где запускать рассылку, на тесте не нашли: она начинается с одобренного шаблона. */}
+      <p className="mt-1 text-xs text-muted-foreground">{tr('Рассылка: нажмите «Разослать» у одобренного шаблона и выберите получателей. История — значок часов.')}</p>
+
       {historyOpen && <BroadcastHistoryModal initialBroadcastId={historyInitialId || undefined} onClose={() => setHistoryOpen(false)} />}
+
+      {packOpen && <TemplatePackPicker whatsappAccounts={whatsappAccounts} onDone={load} />}
 
       {open && (
         <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-border p-4">
