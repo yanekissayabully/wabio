@@ -714,4 +714,6 @@ export const PHRASES: Record<string, [string, string]> = {
   "Например, «Производство»": ["Мысалы, «Өндіріс»", "For example, “Production”"],
   "Название новой воронки": ["Жаңа воронка атауы", "New pipeline name"],
   "Просрочено": ["Мерзімі өтті", "Overdue"],
+  "Свернуть": ["Жию", "Minimize"],
+  "На весь экран": ["Толық экран", "Full screen"],
 }

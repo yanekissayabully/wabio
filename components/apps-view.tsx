@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Copy, Check, Globe, History, Loader2, Sparkles, Trash2, Wand2, Download, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Copy, Check, Globe, History, Loader2, Sparkles, Trash2, Wand2, Download, ExternalLink, Maximize2, Minimize2 } from 'lucide-react'
+import { useEscapeClose } from '@/components/escape-close'
 import { MiniAppFrame } from '@/components/mini-app-frame'
 import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
@@ -213,6 +214,9 @@ function AppScreen(props: {
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [showVersions, setShowVersions] = useState(false)
   const [copied, setCopied] = useState(false)
+  // Приложение на весь экран: на ноутбуке окно в странице показывало только половину приложения.
+  const [full, setFull] = useState(false)
+  useEscapeClose(() => setFull(false), full)
   const publicUrl = typeof window !== 'undefined' ? `${window.location.origin}/a/${app.slug}` : `/a/${app.slug}`
 
   async function patch(body: Record<string, unknown>, reloadFrame = false) {
@@ -295,7 +299,18 @@ function AppScreen(props: {
         </div>
       )}
 
-      <div className="h-[75dvh] overflow-hidden rounded-[22px] border border-border bg-white">
+      <div className="-mb-2 flex justify-end">
+        <button onClick={() => setFull(true)} className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
+          <Maximize2 className="size-3.5" />{tr("На весь экран")}
+        </button>
+      </div>
+      <div className={full ? 'fixed inset-0 z-[60] bg-white' : 'h-[calc(100dvh-7rem)] min-h-[560px] overflow-hidden rounded-[22px] border border-border bg-white'}>
+        {full && (
+          <button onClick={() => setFull(false)} title={tr("Свернуть")} aria-label={tr("Свернуть")}
+            className="fixed bottom-4 right-4 z-[61] grid size-10 place-items-center rounded-full border border-border bg-card/90 shadow-lg backdrop-blur hover:bg-card">
+            <Minimize2 className="size-4" />
+          </button>
+        )}
         <MiniAppFrame key={`${app.id}-${props.frameKey}`} src={`/x/${app.id}`} rpcUrl={`/api/apps/${app.id}/rpc`} mode="internal" onOpenChat={props.onOpenChat} />
       </div>
     </div>
