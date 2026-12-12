@@ -6,7 +6,7 @@ import { AiSetupWizard } from '@/components/ai-setup-wizard'
 import { useLocale } from '@/lib/i18n/context'
 
 type Data = {
-  settings: { enabled: boolean; knowledge: string; tone: string; monthlyLimitUsd: number; hasOwnKey: boolean; apiKeyLast4: string | null }
+  settings: { enabled: boolean; autoFill: boolean; knowledge: string; tone: string; monthlyLimitUsd: number; hasOwnKey: boolean; apiKeyLast4: string | null }
   usage: { costUsd: number; requests: number }
   configured: boolean
   platformKey?: boolean
@@ -19,6 +19,8 @@ const TEXT = {
     subtitle: 'Черновики ответов, сводка переписки и расшифровка голосовых. AI никогда не пишет клиенту сам — только предлагает.',
     notConfigured: 'AI работает на ключе OpenAI вашей компании. Подключите его ниже — это пара минут, после этого появятся черновики, сводки, расшифровка голосовых и AI-продавец.',
     enabled: 'AI включён',
+    autoFill: 'Автозаполнение карточек',
+    autoFillHint: 'Раз в 10 минут AI читает новые сообщения клиентов и сам заполняет пустые поля сделки и контакта: сумму, адрес, дату, способ оплаты и ваши доп. поля. То, что заполнил менеджер, не меняет. Обычно меньше цента за разбор одного чата.',
     tone: 'Тон ответов',
     tones: { business: 'Деловой — вежливо и по делу', friendly: 'Дружелюбный — тепло и просто', brief: 'Краткий — только суть' } as Record<string, string>,
     knowledge: 'Что AI должен знать о компании',
@@ -41,6 +43,8 @@ const TEXT = {
     subtitle: 'Жауап жобалары, хат алмасу түйіндемесі және дауыстық хабарламаларды мәтінге айналдыру. AI клиентке өзі ешқашан жазбайды — тек ұсынады.',
     notConfigured: 'AI компанияңыздың OpenAI кілтімен жұмыс істейді. Оны төменде қосыңыз — бірнеше минут қана, содан кейін жауап жобалары, түйіндемелер, дауыстық хабарламаларды мәтінге айналдыру және AI-сатушы қолжетімді болады.',
     enabled: 'AI қосулы',
+    autoFill: 'Карточкаларды автоматты толтыру',
+    autoFillHint: 'AI 10 минут сайын клиенттердің жаңа хабарламаларын оқып, мәміле мен контактінің бос өрістерін өзі толтырады: сома, мекенжай, күн, төлем тәсілі және сіздің қосымша өрістеріңіз. Менеджер толтырғанын өзгертпейді. Бір чатты талдау әдетте бір центтен аз тұрады.',
     tone: 'Жауап үні',
     tones: { business: 'Іскерлік — сыпайы әрі нақты', friendly: 'Достық — жылы әрі қарапайым', brief: 'Қысқа — тек мәні' } as Record<string, string>,
     knowledge: 'AI компания туралы не білуі керек',
@@ -63,6 +67,8 @@ const TEXT = {
     subtitle: 'Reply drafts, conversation summaries, and voice message transcription. AI never messages customers on its own — it only makes suggestions.',
     notConfigured: 'AI runs on your company’s own OpenAI key. Connect it below — it takes a couple of minutes, and then reply drafts, summaries, voice transcription and the AI seller become available.',
     enabled: 'AI enabled',
+    autoFill: 'Auto-fill cards',
+    autoFillHint: 'Every 10 minutes AI reads new customer messages and fills empty deal and contact fields on its own: amount, address, date, payment method and your custom fields. It never changes what a manager entered. Usually under one cent per chat.',
     tone: 'Reply tone',
     tones: { business: 'Professional — polite and to the point', friendly: 'Friendly — warm and casual', brief: 'Brief — just the essentials' } as Record<string, string>,
     knowledge: 'What AI should know about your company',
@@ -87,6 +93,7 @@ export function AiSettingsPanel() {
   const tx = TEXT[locale]
   const [data, setData] = useState<Data | null>(null)
   const [enabled, setEnabled] = useState(true)
+  const [autoFill, setAutoFill] = useState(false)
   const [tone, setTone] = useState('business')
   const [knowledge, setKnowledge] = useState('')
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -101,6 +108,7 @@ export function AiSettingsPanel() {
         if (!d) return
         setData(d)
         setEnabled(d.settings.enabled)
+        setAutoFill(!!d.settings.autoFill)
         setTone(d.settings.tone)
         setKnowledge(d.settings.knowledge)
       })
@@ -109,7 +117,7 @@ export function AiSettingsPanel() {
 
   async function save() {
     setStatus('saving')
-    const res = await fetch('/api/ai/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, tone, knowledge }) }).catch(() => null)
+    const res = await fetch('/api/ai/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, autoFill, tone, knowledge }) }).catch(() => null)
     setStatus(res?.ok ? 'saved' : 'error')
   }
 
@@ -137,6 +145,14 @@ export function AiSettingsPanel() {
       <label className="mt-5 flex items-center gap-2 text-sm font-medium">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="size-4" />
         {tx.enabled}
+      </label>
+
+      <label className={`mt-3 flex items-start gap-2 text-sm ${data.configured ? '' : 'opacity-50'}`}>
+        <input type="checkbox" checked={autoFill} disabled={!data.configured} onChange={(e) => { setAutoFill(e.target.checked); setStatus('idle') }} className="mt-0.5 size-4" />
+        <span>
+          <span className="font-medium">{tx.autoFill}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">{tx.autoFillHint}</span>
+        </span>
       </label>
 
       <p className="mt-5 text-sm font-medium">{tx.tone}</p>

@@ -663,6 +663,8 @@ model Deal {
   wonAt  DateTime?
   lostAt DateTime?
 
+  aiFilledAt DateTime? // до какого момента переписку уже разобрало автозаполнение карточки (lib/ai-fill.ts)
+
   customValues DealCustomValue[]
   tasks        Task[]
   tagLinks     DealTag[]
@@ -1216,6 +1218,8 @@ model AiSettings {
   // Свой ключ OpenAI компании (зашифрован, как токены каналов): AI работает за счёт клиента и без нашего лимита.
   apiKey          String?
   apiKeyLast4     String?
+  // Автозаполнение карточек: раз в 10 минут AI дописывает в пустые поля сделки и контакта то, что клиент сказал в чате.
+  autoFill        Boolean  @default(false)
   updatedAt       DateTime @updatedAt
 }
 

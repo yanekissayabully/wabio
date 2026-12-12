@@ -11,6 +11,7 @@ import { DealNotesPanel } from '@/components/deal-notes-panel'
 import { TagPicker, TagT } from '@/components/tag-picker'
 import { CustomFieldsSection } from '@/components/custom-fields-section'
 import { DealHistoryPanel } from '@/components/deal-history-panel'
+import { AiFillPanel } from '@/components/ai-fill-panel'
 import { markSelfAction } from '@/lib/notify-bus'
 import { useLocale } from '@/lib/i18n/context'
 import { phoneLabel } from '@/lib/phone'
@@ -117,6 +118,8 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
         <div className="flex flex-col gap-4 text-sm">
           <TagPicker tags={deal.tags} endpoint={`/api/deals/${dealId}/tags`} onChanged={load} />
 
+          <AiFillPanel dealId={dealId} onApplied={() => { load(); onChanged?.() }} />
+
           <Field label={t('dealEditor.stage')}>
             <select value={deal.stageId} onChange={(e) => patchDeal({ stageId: e.target.value })} className={sel}>
               {pipelines.length > 1
@@ -165,7 +168,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
 
           <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('dealEditor.aboutDeal')}</p>
           <Field label={t('dealEditor.preorderDate')}>
-            <input type="datetime-local" defaultValue={deal.preorderAt ? deal.preorderAt.slice(0, 16) : ''} onBlur={(e) => patchDeal({ preorderAt: e.target.value || null })} className={inp} />
+            <input key={`preorder-${deal.preorderAt ?? ''}`} type="datetime-local" defaultValue={deal.preorderAt ? deal.preorderAt.slice(0, 16) : ''} onBlur={(e) => patchDeal({ preorderAt: e.target.value || null })} className={inp} />
           </Field>
           <Field label={t('dealEditor.paymentMethod')}>
             <select value={deal.paymentMethod ?? ''} onChange={(e) => patchDeal({ paymentMethod: e.target.value || null })} className={sel}>
@@ -176,7 +179,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
 
           <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('dealEditor.logistics')}</p>
           <Field label={t('dealEditor.deliveryAddress')}>
-            <input defaultValue={deal.deliveryAddress ?? ''} onBlur={(e) => patchDeal({ deliveryAddress: e.target.value || null })} className={inp} />
+            <input key={`address-${deal.deliveryAddress ?? ''}`} defaultValue={deal.deliveryAddress ?? ''} onBlur={(e) => patchDeal({ deliveryAddress: e.target.value || null })} className={inp} />
           </Field>
           <Field label={t('dealEditor.deliveryMethod')}>
             <select value={deal.deliveryMethod ?? ''} onChange={(e) => patchDeal({ deliveryMethod: e.target.value || null })} className={sel}>

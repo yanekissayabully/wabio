@@ -109,6 +109,7 @@ export function CustomFieldsSection({
               </button>
             </span>
             <input
+              key={`${field.id}-${val ?? ''}`}
               type={field.type === 'NUMBER' ? 'number' : field.type === 'DATE' ? 'date' : 'text'}
               defaultValue={val}
               onBlur={(e) => onValueChange(field.id, e.target.value)}

@@ -27,8 +27,9 @@ export async function PUT(req: NextRequest) {
     const r = await setCompanyApiKey(user.companyId, typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey : null)
     if (!r.ok) return Response.json({ error: 'invalid_key', message: r.message }, { status: 400 })
   }
-  const data: { enabled?: boolean; knowledge?: string; tone?: string } = {}
+  const data: { enabled?: boolean; knowledge?: string; tone?: string; autoFill?: boolean } = {}
   if (typeof body?.enabled === 'boolean') data.enabled = body.enabled
+  if (typeof body?.autoFill === 'boolean') data.autoFill = body.autoFill
   if (typeof body?.knowledge === 'string') data.knowledge = body.knowledge.slice(0, 4000)
   if (TONES.includes(body?.tone)) data.tone = body.tone
   const { apiKey, ...settings } = await db.aiSettings.upsert({ where: { companyId: user.companyId }, update: data, create: { companyId: user.companyId, ...data } })

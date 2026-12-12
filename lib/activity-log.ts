@@ -1,4 +1,5 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { auth } from './auth/server'
 
 // Единый перехватчик записей — подключается один раз в lib/db.ts через
@@ -30,7 +31,7 @@ const NOT_LOGGED_MODELS = new Set(['ActivityLog', 'Message', 'PushToken', 'CapiE
 // и chatStatus сделки. Это не действия людей, а их запись в журнал (снимок «до», вставка строки с полными данными) на
 // каждое сообщение раздувала ActivityLog и тратила процессорное время вебхуков. Правка, где меняются только эти поля,
 // в журнал не пишется. Создание записи через upsert по-прежнему логируется (см. ниже).
-const TECHNICAL_FIELDS = new Set(['lastMessageAt', 'chatStatus', 'slaReminderAt', 'name', 'username'])
+const TECHNICAL_FIELDS = new Set(['lastMessageAt', 'chatStatus', 'slaReminderAt', 'name', 'username', 'aiFilledAt'])
 const TECHNICAL_MODELS = new Set(['Contact', 'Deal'])
 
 function onlyTechnical(model: string, operation: string, args: any): boolean {
@@ -41,7 +42,7 @@ function onlyTechnical(model: string, operation: string, args: any): boolean {
   if (!keys.length) return true
   // name/username сами по себе — техническое обновление только вместе с lastMessageAt (профиль из мессенджера при новом
   // сообщении); ручное переименование контакта менеджером логируется как обычно.
-  if (!keys.includes('lastMessageAt') && !keys.includes('chatStatus') && !keys.includes('slaReminderAt')) return false
+  if (!keys.includes('lastMessageAt') && !keys.includes('chatStatus') && !keys.includes('slaReminderAt') && !keys.includes('aiFilledAt')) return false
   return keys.every((k) => TECHNICAL_FIELDS.has(k))
 }
 
@@ -84,6 +85,13 @@ type Actor = {
 
 const SYSTEM_ACTOR: Actor = { companyId: null, actorUserId: null, actorPlatformUserId: null, actorName: 'Система', actorEmail: '' }
 
+// Фоновая работа без сессии (крон), которую в журнале нужно подписать понятным именем, а не «Система»:
+// withActorName('AI', () => ...) — все записи внутри подпишутся этим именем.
+const namedActor = new AsyncLocalStorage<string>()
+export function withActorName<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  return namedActor.run(name, fn)
+}
+
 // auth.getSession() читает cookies текущего запроса (Next.js request-scope
 // работает и из вложенных вызовов, не только из тела роута) — поэтому не
 // нужно нигде руками прокидывать "кто сейчас действует": расширение само
@@ -92,6 +100,8 @@ const SYSTEM_ACTOR: Actor = { companyId: null, actorUserId: null, actorPlatformU
 // пользователя часто пишет 2–4 строки). Держим найденного автора минуту в памяти экземпляра функции.
 const actorCache = new Map<string, { actor: Actor; at: number }>()
 async function resolveActor(basePrisma: PrismaClient): Promise<Actor> {
+  const named = namedActor.getStore()
+  if (named) return { ...SYSTEM_ACTOR, actorName: named }
   try {
     const { data: session } = await auth.getSession()
     const email = session?.user?.email

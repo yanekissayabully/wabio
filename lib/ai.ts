@@ -40,7 +40,7 @@ function platformOpenai(): OpenAI {
 const month = (d = new Date()) => d.toISOString().slice(0, 7)
 
 export async function getAiSettings(companyId: string) {
-  return (await db.aiSettings.findUnique({ where: { companyId } })) ?? { companyId, enabled: true, knowledge: '', tone: 'business', monthlyLimitUsd: 10, apiKey: null, apiKeyLast4: null }
+  return (await db.aiSettings.findUnique({ where: { companyId } })) ?? { companyId, enabled: true, knowledge: '', tone: 'business', monthlyLimitUsd: 10, apiKey: null, apiKeyLast4: null, autoFill: false }
 }
 
 export async function getAiUsage(companyId: string) {
