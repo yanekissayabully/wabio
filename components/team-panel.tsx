@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { UserPlus } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/context'
+import { INTL_LOCALE } from '@/lib/i18n/translations'
 
 type Member = { id: string; email: string; name: string | null; role: string; isTeamLead: boolean }
 type PendingInvite = { id: string; email: string; role: string; token: string }
@@ -15,7 +16,7 @@ function roleLabels(t: (key: string) => string): Record<string, string> {
 // canInvite — OWNER или ADMIN: может приглашать и менять роли остальных.
 // isOwner — только OWNER: может назначать/снимать роль "Владелец".
 export function TeamPanel({ canInvite, isOwner, currentUserId }: { canInvite: boolean; isOwner?: boolean; currentUserId?: string }) {
-  const { t, tr } = useLocale()
+  const { t, tr, locale } = useLocale()
   const roleLabel = roleLabels(t)
   const [members, setMembers] = useState<Member[]>([])
   const [pending, setPending] = useState<PendingInvite[]>([])
@@ -112,8 +113,8 @@ export function TeamPanel({ canInvite, isOwner, currentUserId }: { canInvite: bo
                 <p className="truncate font-medium">{m.name || m.email}{m.id === currentUserId && <span className="ml-1.5 text-xs font-normal text-muted-foreground">({t('team.you')})</span>}</p>
                 <p className="truncate text-xs text-muted-foreground">{m.email}</p>
                 {canInvite && sessions[m.email] && (
-                  <p className="truncate text-[11px] text-muted-foreground/70" title={sessions[m.email].userAgent ?? ''}>
-                    {t('team.lastSeenFrom', { ip: sessions[m.email].ipAddress || '—' })}
+                  <p className="truncate text-[11px] text-muted-foreground/70" title={[sessions[m.email].ipAddress, sessions[m.email].userAgent].filter(Boolean).join(' · ')}>
+                    {t('team.lastSeenFrom', { ip: new Date(sessions[m.email].lastSeenAt).toLocaleString(INTL_LOCALE[locale], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}
                   </p>
                 )}
               </div>
@@ -154,13 +155,13 @@ export function TeamPanel({ canInvite, isOwner, currentUserId }: { canInvite: bo
 
       {canInvite && (
         <div className="mt-5 border-t border-border pt-5">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && invite()}
               placeholder={t('team.emailPlaceholder')}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
+              className="h-11 min-w-[200px] flex-1 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
             />
             <select
               value={inviteRole}
@@ -171,8 +172,8 @@ export function TeamPanel({ canInvite, isOwner, currentUserId }: { canInvite: bo
               <option value="ADMIN">{t('team.roleAdmin')}</option>
               {isOwner && <option value="OWNER">{t('team.roleOwner')}</option>}
             </select>
-            <button onClick={invite} disabled={sending || !email.trim()} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
-              <UserPlus className="size-4" />
+            <button onClick={invite} disabled={sending || !email.trim()} className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition active:scale-[0.95] disabled:opacity-50">
+              <UserPlus className="size-4" />{tr("Пригласить")}
             </button>
           </div>
           {message && <p className="mt-2 text-xs text-red-600">{message}</p>}

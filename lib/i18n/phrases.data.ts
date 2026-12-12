@@ -709,4 +709,8 @@ export const PHRASES: Record<string, [string, string]> = {
   "12 цифр": ["12 сан", "12 digits"],
   "Укажите БИН / ИИН: по нему Wabio проверяет, что деньги по чеку Kaspi пришли вам. Без него оплаты из чеков ждут подтверждения менеджера.": ["БСН / ЖСН көрсетіңіз: Wabio ол арқылы Kaspi чегі бойынша ақша сізге түскенін тексереді. Онсыз чектен түскен төлемдер менеджердің растауын күтеді.", "Enter your BIN / IIN: Wabio uses it to check that the money on a Kaspi receipt went to you. Without it, payments from receipts wait for a manager to confirm."],
   "БИН / ИИН — это 12 цифр": ["БСН / ЖСН — 12 сан", "A BIN / IIN is 12 digits"],
+  "удалённый этап": ["жойылған кезең", "deleted stage"],
+  "Пригласить": ["Шақыру", "Invite"],
+  "Например, «Производство»": ["Мысалы, «Өндіріс»", "For example, “Production”"],
+  "Название новой воронки": ["Жаңа воронка атауы", "New pipeline name"],
 }

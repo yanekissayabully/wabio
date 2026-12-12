@@ -48,7 +48,7 @@ export function DealNotesPanel({ dealId }: { dealId: string }) {
             <StickyNote className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-wrap text-amber-900">{n.text}</p>
-              <p className="mt-1 text-[10px] text-amber-700/70">{n.author?.name || n.author?.email || t('inbox.someone')} · {new Date(n.createdAt).toLocaleString(INTL_LOCALE[locale])}</p>
+              <p className="mt-1 text-[10px] text-amber-700/70">{(n.author ? n.author.name || n.author.email : t('inbox.system'))} · {new Date(n.createdAt).toLocaleString(INTL_LOCALE[locale])}</p>
             </div>
             <button onClick={() => remove(n.id)} className="block shrink-0 rounded-full p-1 text-amber-700/60 transition hover:bg-amber-100 md:hidden md:group-hover:block">
               <Trash2 className="size-3.5" />

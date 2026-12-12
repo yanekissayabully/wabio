@@ -27,7 +27,19 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     take: 100,
   })
 
+  // Названия этапов, упомянутых в журнале (в том числе этапов другой воронки, куда сделку переносили).
+  const stageIds = new Set<string>()
+  for (const e of entries) for (const v of [e.before, e.after]) {
+    const id = v && typeof v === 'object' ? (v as Record<string, unknown>).stageId : null
+    if (typeof id === 'string') stageIds.add(id)
+  }
+  const stageRows = stageIds.size
+    ? await db.pipelineStage.findMany({ where: { id: { in: [...stageIds] }, pipeline: { companyId: dbUser.companyId } }, select: { id: true, name: true, pipeline: { select: { name: true } } } })
+    : []
+  const stageNames = Object.fromEntries(stageRows.map((s) => [s.id, { name: s.name, pipeline: s.pipeline.name }]))
+
   return Response.json({
+    stageNames,
     entries: entries.map((e) => ({
       id: e.id,
       actorName: e.actorName,

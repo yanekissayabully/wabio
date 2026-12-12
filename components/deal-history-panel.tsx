@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { money } from '@/lib/deal-constants'
+import { deliveryMethods, lossReasons, money, paymentMethods } from '@/lib/deal-constants'
 import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
 
@@ -23,14 +23,20 @@ const TRACKED_FIELDS = [
 // уже существующий ActivityLog (см. lib/activity-log.ts) — отдельного
 // хранилища под это заводить не пришлось.
 export function DealHistoryPanel({ dealId, stages, members }: { dealId: string; stages: Stage[]; members: Member[] }) {
-  const { t, locale } = useLocale()
+  const { t, tr, locale } = useLocale()
   const [entries, setEntries] = useState<Entry[] | null>(null)
+  const [stageNames, setStageNames] = useState<Record<string, { name: string; pipeline: string }>>({})
 
   useEffect(() => {
     fetch(`/api/deals/${dealId}/history`).then(async (res) => {
-      if (res.ok) setEntries((await res.json()).entries)
+      if (!res.ok) return
+      const d = await res.json()
+      setStageNames(d.stageNames ?? {})
+      setEntries(d.entries)
     })
   }, [dealId])
+
+  const manyPipelines = new Set(Object.values(stageNames).map((s) => s.pipeline)).size > 1
 
   function fieldLabel(key: string): string {
     return t(`dealHistory.field.${key}`)
@@ -38,10 +44,22 @@ export function DealHistoryPanel({ dealId, stages, members }: { dealId: string; 
 
   function formatValue(key: string, value: unknown): string {
     if (value === null || value === undefined || value === '') return t('dealHistory.empty')
-    if (key === 'stageId') return stages.find((s) => s.id === value)?.name ?? String(value)
+    if (key === 'stageId') {
+      const named = stageNames[String(value)]
+      // Сделку переносили между воронками — у одноимённых этапов («Новая заявка») подписываем воронку.
+      if (named) return manyPipelines ? `${named.name} (${named.pipeline})` : named.name
+      return stages.find((s) => s.id === value)?.name ?? tr('удалённый этап')
+    }
     if (key === 'assigneeId') return members.find((m) => m.id === value)?.name || members.find((m) => m.id === value)?.email || t('dealHistory.empty')
     if (key === 'budget') return money(Number(value), locale) ?? t('dealHistory.empty')
     if (key === 'isWorkingChat') return value ? t('dealHistory.yes') : t('dealHistory.no')
+    const options = key === 'paymentMethod' ? paymentMethods(t) : key === 'deliveryMethod' ? deliveryMethods(t) : key === 'lossReason' ? lossReasons(t) : null
+    if (options) return options.find((o) => o.key === value)?.label ?? String(value)
+    if (key === 'chatStatus') {
+      const k = ({ IN_PROGRESS: 'inProgress', WAITING_CLIENT: 'waitingClient', PAUSED: 'paused', CLOSED: 'closed', ARCHIVED: 'archived' } as Record<string, string>)[String(value)]
+      return k ? t(`inbox.status.${k}`) : String(value)
+    }
+    if (key === 'channel') return ({ WHATSAPP: 'WhatsApp', INSTAGRAM: 'Instagram', TELEGRAM: 'Telegram' } as Record<string, string>)[String(value)] ?? String(value)
     return String(value)
   }
 

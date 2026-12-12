@@ -123,6 +123,17 @@ function actionDotColor(action: string) {
 // Показываем не сырой JSON, а только реально изменившиеся поля — при
 // "абсолютно всё, даже мелкие правки" сырые снимки целиком были бы
 // нечитаемы уже на второй записи.
+// Чем запись называется для человека: название задачи, сделки, поля, шаблона… — чтобы «создал(а) Задача» × 20 различались.
+function recordName(before: any, after: any): string {
+  const row = after ?? before
+  if (!row || typeof row !== 'object') return ''
+  for (const k of ['title', 'name', 'displayName', 'legalName', 'text', 'body', 'email']) {
+    const v = row[k]
+    if (typeof v === 'string' && v.trim()) { const one = v.trim().replace(/\s+/g, ' '); return one.length > 60 ? `${one.slice(0, 60)}…` : one }
+  }
+  return ''
+}
+
 function diffRows(before: any, after: any): { key: string; from: unknown; to: unknown }[] {
   if (before && !after) return Object.keys(before).map((k) => ({ key: k, from: before[k], to: undefined }))
   if (!before && after) return Object.keys(after).map((k) => ({ key: k, from: undefined, to: after[k] }))
@@ -216,6 +227,7 @@ export function ActivityLogView({ scope }: { scope: 'company' | 'admin' }) {
                       <span className="font-semibold">{e.actorName}</span>{' '}
                       {actionLabel(e.action, locale)}{' '}
                       <span className="text-muted-foreground">{modelLabel(e.model, locale)}</span>
+                      {recordName(e.before, e.after) && <span className="font-medium"> «{recordName(e.before, e.after)}»</span>}
                       {scope === 'admin' && e.companyName && <span className="text-muted-foreground"> · {e.companyName}</span>}
                     </span>
                     <span className="block text-xs text-muted-foreground">{new Date(e.createdAt).toLocaleString(INTL_LOCALE[locale])}</span>

@@ -151,12 +151,20 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
     try { localStorage.setItem(PIPELINE_KEY, id) } catch {}
   }
 
+  // Новая воронка — поле прямо в ряду воронок (раньше был window.prompt, который блокирует вкладку).
+  const [newPipeline, setNewPipeline] = useState<string | null>(null)
+  const [newPipelineError, setNewPipelineError] = useState('')
+  const [creatingPipeline, setCreatingPipeline] = useState(false)
   async function addPipeline() {
-    const name = window.prompt(tr("Название новой воронки, например «Производство» или «Сервис»"))?.trim()
-    if (!name) return
-    const res = await fetch('/api/pipelines', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) { alert(tr(json.message) || t('deals.removeFailed')); return }
+    const name = (newPipeline ?? '').trim()
+    if (!name || creatingPipeline) return
+    setCreatingPipeline(true)
+    const res = await fetch('/api/pipelines', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }).catch(() => null)
+    const json = res ? await res.json().catch(() => ({})) : {}
+    setCreatingPipeline(false)
+    if (!res?.ok) { setNewPipelineError(tr(json.message) || t('deals.removeFailed')); return }
+    setNewPipeline(null)
+    setNewPipelineError('')
     setPipelineId(json.pipeline.id)
     load()
   }
@@ -426,10 +434,21 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
               )}
             </button>
           ))}
-          {isAdmin && (
-            <button onClick={addPipeline} className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-3 text-xs font-semibold text-muted-foreground hover:border-primary/40 hover:text-primary">
+          {isAdmin && newPipeline === null && (
+            <button onClick={() => { setNewPipeline(''); setNewPipelineError('') }} className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-3 text-xs font-semibold text-muted-foreground hover:border-primary/40 hover:text-primary">
               <Plus className="size-3.5" />{t('deals.addPipeline')}
             </button>
+          )}
+          {isAdmin && newPipeline !== null && (
+            <form onSubmit={(e) => { e.preventDefault(); addPipeline() }} className="flex shrink-0 items-center gap-1">
+              <input autoFocus value={newPipeline} maxLength={60} onChange={(e) => { setNewPipeline(e.target.value); setNewPipelineError('') }}
+                onKeyDown={(e) => { if (e.key === 'Escape') setNewPipeline(null) }}
+                placeholder={tr("Например, «Производство»")} aria-label={tr("Название новой воронки")}
+                className={`h-9 w-52 rounded-full border bg-background px-3 text-sm outline-none focus:border-primary ${newPipelineError ? 'border-red-400' : 'border-border'}`} />
+              <button type="submit" disabled={!newPipeline.trim() || creatingPipeline} className="h-9 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{tr("Создать")}</button>
+              <button type="button" onClick={() => setNewPipeline(null)} className="h-9 rounded-full px-2 text-xs text-muted-foreground hover:bg-muted">{tr("Отмена")}</button>
+              {newPipelineError && <span className="whitespace-nowrap text-xs text-red-600">{newPipelineError}</span>}
+            </form>
           )}
         </div>
       )}

@@ -53,7 +53,8 @@ export function DealItems({ dealId, onBudget }: { dealId: string; onBudget?: (bu
       <ProductPicker onPick={(p) => change([...items, { productId: p.id, name: p.name, qty: '1', unit: p.unit, price: String(p.price) }])} />
       <button onClick={() => change([...items, { productId: null, name: '', qty: '1', unit: tr("шт"), price: '' }])} className="w-fit text-xs font-semibold text-primary">{tr("+ своя позиция")}</button>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">{tr("Итого:")}{" "}{kzt(total)}</span>
+        {/* Без позиций «Итого 0 ₸» спорит с бюджетом сделки — показываем итог, только когда есть что считать. */}
+        {items.length > 0 ? <span className="text-sm font-semibold">{tr("Итого:")}{" "}{kzt(total)}</span> : <span />}
         {dirty && (
           <button onClick={save} disabled={saving || !!firstProblem} className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
             {saving && <Loader2 className="size-3.5 animate-spin" />}{tr("Сохранить и пересчитать сумму")}

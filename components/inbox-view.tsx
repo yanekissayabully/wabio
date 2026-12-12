@@ -1070,7 +1070,7 @@ export function InboxView({
                   <StickyNote className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
                   <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap break-words text-amber-900">{n.text}</p>
-                    <p className="mt-1 text-[10px] text-amber-700/70">{n.author?.name || n.author?.email || t('inbox.someone')} · {new Date(n.createdAt).toLocaleString(INTL_LOCALE[locale])} · {t('inbox.teamOnly')}</p>
+                    <p className="mt-1 text-[10px] text-amber-700/70">{(n.author ? n.author.name || n.author.email : t('inbox.system'))} · {new Date(n.createdAt).toLocaleString(INTL_LOCALE[locale])} · {t('inbox.teamOnly')}</p>
                   </div>
                   <button onClick={() => removeNote(n.id)} className="block shrink-0 rounded-full p-1 text-amber-700/60 transition hover:bg-amber-100 md:hidden md:group-hover:block">
                     <X className="size-3.5" />
