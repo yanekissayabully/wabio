@@ -25,7 +25,7 @@ export type FillSuggestion = { key: string; target: 'deal' | 'contact'; label: s
 const STANDARD: { key: string; label: string; type: FieldType; options?: string[]; hint: string }[] = [
   { key: 'deal.budget', label: 'Сумма сделки, ₸', type: 'NUMBER', hint: 'итоговая сумма заказа в тенге, о которой договорились (не цена одной позиции, если позиций несколько)' },
   { key: 'deal.preorderAt', label: 'Дата и время предзаказа / записи / визита', type: 'DATETIME', hint: 'когда клиент придёт, заберёт или когда нужно выполнить заказ' },
-  { key: 'deal.paymentMethod', label: 'Способ оплаты', type: 'SELECT', options: ['BANK_TRANSFER', 'REMOTE_PAYMENT'], hint: 'BANK_TRANSFER — безналичный счёт на юрлицо/ИП; REMOTE_PAYMENT — удалённая оплата: Kaspi, перевод, ссылка на оплату' },
+  { key: 'deal.paymentMethod', label: 'Способ оплаты', type: 'SELECT', options: ['KASPI_TRANSFER', 'KASPI_QR', 'CASH', 'CARD', 'BANK_TRANSFER'], hint: 'KASPI_TRANSFER — перевод на Kaspi по номеру; KASPI_QR — Kaspi QR или ссылка на оплату; CASH — наличные (курьеру, при самовывозе); CARD — картой через терминал; BANK_TRANSFER — безнал по счёту на юрлицо/ИП' },
   { key: 'deal.deliveryAddress', label: 'Адрес доставки', type: 'TEXT', hint: 'город, улица, дом, квартира — как написал клиент' },
   { key: 'deal.deliveryMethod', label: 'Способ доставки', type: 'SELECT', options: ['OWN_DELIVERY', 'YANDEX', 'JET_LOGISTIC', 'TRANSPORT_COMPANY'], hint: 'OWN_DELIVERY — своя доставка/курьер компании; YANDEX — Яндекс Доставка; JET_LOGISTIC — JetLogistic; TRANSPORT_COMPANY — транспортная компания в другой город' },
   { key: 'contact.name', label: 'Имя клиента', type: 'TEXT', hint: 'только если клиент сам представился или назвал имя для заказа; без фамилии, если её не называли' },

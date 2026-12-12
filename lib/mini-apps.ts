@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import type { MiniApp, Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
+import { pickAssignee } from '@/lib/distribution'
 import { normalizeWaId } from '@/lib/phone'
 import { sendPushToUsers } from '@/lib/push'
 import { firstStageFor } from '@/lib/pipelines'
@@ -235,7 +236,8 @@ async function createLead(app: MiniApp, input: Record<string, unknown>, actor: A
   if (!deal) {
     const stage = await firstStageFor(app.companyId)
     if (stage) {
-      deal = await db.deal.create({ data: { companyId: app.companyId, contactId: contact.id, title, stageId: stage.id }, select: { id: true } })
+      const assigneeId = await pickAssignee(app.companyId)
+      deal = await db.deal.create({ data: { companyId: app.companyId, contactId: contact.id, title, stageId: stage.id, assigneeId, assignedAt: assigneeId ? new Date() : null }, select: { id: true } })
       onDealCreated(deal.id)
     }
   }

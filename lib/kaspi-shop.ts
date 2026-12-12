@@ -1,5 +1,6 @@
 import { after } from 'next/server'
 import { db } from '@/lib/db'
+import { pickAssignee } from '@/lib/distribution'
 import { encryptToken, decryptToken } from '@/lib/token-crypto'
 import { normalizeWaId } from '@/lib/phone'
 import { firstStageFor } from '@/lib/pipelines'
@@ -226,7 +227,8 @@ async function upsertOrder(companyId: string, shop: NonNullable<Awaited<ReturnTy
     const chosen = shop.stageId ? await db.pipelineStage.findFirst({ where: { id: shop.stageId, companyId } }) : null
     const stage = chosen ?? (await firstStageFor(companyId))
     if (stage) {
-      const deal = await db.deal.create({ data: { companyId, contactId, title: `Kaspi №${code}`, stageId: stage.id, budget: total || null, source: 'Kaspi Магазин', channel: 'Kaspi' } })
+      const assigneeId = await pickAssignee(companyId)
+      const deal = await db.deal.create({ data: { companyId, contactId, title: `Kaspi №${code}`, stageId: stage.id, budget: total || null, source: 'Kaspi Магазин', channel: 'Kaspi', assigneeId, assignedAt: assigneeId ? new Date() : null } })
       dealId = deal.id
       const codes = entries.map((e) => e.code).filter(Boolean)
       const products = codes.length ? await db.product.findMany({ where: { companyId, sku: { in: codes } }, select: { id: true, sku: true } }) : []

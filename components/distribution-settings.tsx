@@ -22,15 +22,17 @@ function methods(t: (key: string) => string): { key: Rule['method']; label: stri
 // Порядок: график — жёсткий фильтр (кто сейчас на смене), затем ОДИН метод
 // выбирает среди отфильтрованных (не смешивание в формулу).
 export function DistributionSettings() {
-  const { t } = useLocale()
+  const { t, tr } = useLocale()
   const METHODS = methods(t)
   const [rule, setRule] = useState<Rule | null>(null)
   const [members, setMembers] = useState<Member[]>([])
+  const [scheduleSlots, setScheduleSlots] = useState<number | null>(null)
 
   async function load() {
-    const [ruleRes, membersRes] = await Promise.all([fetch('/api/distribution'), fetch('/api/distribution/weights')])
+    const [ruleRes, membersRes, scheduleRes] = await Promise.all([fetch('/api/distribution'), fetch('/api/distribution/weights'), fetch('/api/schedule')])
     if (ruleRes.ok) setRule((await ruleRes.json()).rule)
     if (membersRes.ok) setMembers((await membersRes.json()).members)
+    if (scheduleRes.ok) setScheduleSlots(((await scheduleRes.json()).schedule ?? []).length)
   }
 
   useEffect(() => { load() }, [])
@@ -64,6 +66,10 @@ export function DistributionSettings() {
           <input type="checkbox" disabled={!rule.enabled} checked={rule.useSchedule} onChange={(e) => update({ useSchedule: e.target.checked })} />
           {t('distribution.useSchedule')}
         </label>
+        {/* График включён, а смены никому не заполнены — фильтр ничего не делает, сделки идут всем по методу ниже. */}
+        {rule.enabled && rule.useSchedule && scheduleSlots === 0 && (
+          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{tr('Рабочий график ни у кого не заполнен — фильтр по сменам сейчас не работает, сделки распределяются между всеми сотрудниками. Заполните график в разделе «Команда».')}</p>
+        )}
 
         <div className="mt-2 flex flex-col gap-2">
           {METHODS.map((m) => (

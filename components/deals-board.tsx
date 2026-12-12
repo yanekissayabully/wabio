@@ -31,6 +31,15 @@ type Deal = {
   assignee: { id: string; name: string | null; email: string } | null
   tags: TagT[]
   _count: { tasks: number }
+  paid?: number | null // подтверждённые оплаты минус возвраты; null — оплат не было
+}
+
+// Долг по сделке: показываем, когда клиент уже платил, но не всю сумму, или сделка закрыта успешно без полной оплаты.
+function dealDebt(deal: Deal, stage: Stage | undefined): number {
+  if (!deal.budget || deal.budget <= 0 || stage?.isLost) return 0
+  const paid = deal.paid ?? 0
+  if (paid <= 0 && !stage?.isWon) return 0
+  return Math.max(0, deal.budget - paid)
 }
 
 // Сделка "зависла" — давно ни одного изменения (сообщение от клиента тоже
@@ -579,6 +588,9 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                 {stageDeals.slice(0, colLimit[stage.id] ?? COL_STEP).map((deal) => {
                   const stale = isStaleDeal(deal, stage)
                   const noTask = hasNoOpenTask(deal, stage)
+                  const debt = dealDebt(deal, stage)
+                  const paidFull = !!deal.budget && (deal.paid ?? 0) >= deal.budget
+                  const unassigned = !deal.assignee && !stage.isWon && !stage.isLost
                   return (
                     <div
                       key={deal.id}
@@ -605,7 +617,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                           {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
                         </div>
                       )}
-                      {(stale || noTask) && (
+                      {(stale || noTask || debt > 0 || paidFull || unassigned) && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {stale && (
                             <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600" title={t('deals.staleHint')}>
@@ -617,6 +629,13 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                               <AlertCircle className="size-2.5" />{t('deals.noTaskBadge')}
                             </span>
                           )}
+                          {debt > 0 && (
+                            <span className="rounded-full bg-red-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-red-600" title={tr('Оплачено {0} из {1}', money(deal.paid ?? 0, locale) ?? '0', money(deal.budget, locale) ?? '')}>
+                              {tr('Долг {0}', money(debt, locale) ?? '')}
+                            </span>
+                          )}
+                          {paidFull && <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">{tr('Оплачено')}</span>}
+                          {unassigned && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700">{tr('Без ответственного')}</span>}
                         </div>
                       )}
                       <div className="mt-2 flex items-center justify-between">
@@ -685,6 +704,9 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                 const stage = stages.find((s) => s.id === deal.stageId)
                 const stale = isStaleDeal(deal, stage)
                 const noTask = hasNoOpenTask(deal, stage)
+                const debt = dealDebt(deal, stage)
+                const paidFull = !!deal.budget && (deal.paid ?? 0) >= deal.budget
+                const unassigned = !deal.assignee && !!stage && !stage.isWon && !stage.isLost
                 return (
                   <tr key={deal.id} onClick={() => (selectMode ? toggleSelected(deal.id) : setOpenId(deal.id))} className={`cursor-pointer border-b border-border last:border-0 transition hover:bg-muted ${selectedIds.has(deal.id) ? 'bg-primary/5' : ''} ${stale ? 'border-l-[3px] border-l-amber-400' : ''}`}>
                     {selectMode && (
@@ -702,7 +724,7 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                           {deal.tags.map((t) => <span key={t.id} className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: t.color }}>{t.name}</span>)}
                         </div>
                       )}
-                      {(stale || noTask) && (
+                      {(stale || noTask || debt > 0 || paidFull || unassigned) && (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {stale && (
                             <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600" title={t('deals.staleHint')}>
@@ -714,6 +736,13 @@ export function DealsBoard({ currentUserId, isAdmin }: { currentUserId: string; 
                               <AlertCircle className="size-2.5" />{t('deals.noTaskBadge')}
                             </span>
                           )}
+                          {debt > 0 && (
+                            <span className="rounded-full bg-red-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-red-600" title={tr('Оплачено {0} из {1}', money(deal.paid ?? 0, locale) ?? '0', money(deal.budget, locale) ?? '')}>
+                              {tr('Долг {0}', money(debt, locale) ?? '')}
+                            </span>
+                          )}
+                          {paidFull && <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">{tr('Оплачено')}</span>}
+                          {unassigned && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700">{tr('Без ответственного')}</span>}
                         </div>
                       )}
                     </td>

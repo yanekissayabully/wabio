@@ -16,10 +16,15 @@ export function lossReasons(t: (key: string) => string) {
   ]
 }
 
+// legacy — старое значение «Удалённая оплата»: в выборе показываем, только если оно уже стоит в сделке.
 export function paymentMethods(t: (key: string) => string) {
   return [
+    { key: 'KASPI_TRANSFER', label: t('dealConstants.paymentKaspiTransfer') },
+    { key: 'KASPI_QR', label: t('dealConstants.paymentKaspiQr') },
+    { key: 'CASH', label: t('dealConstants.paymentCash') },
+    { key: 'CARD', label: t('dealConstants.paymentCard') },
     { key: 'BANK_TRANSFER', label: t('dealConstants.paymentBank') },
-    { key: 'REMOTE_PAYMENT', label: t('dealConstants.paymentRemote') },
+    { key: 'REMOTE_PAYMENT', label: t('dealConstants.paymentRemote'), legacy: true },
   ]
 }
 

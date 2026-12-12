@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
 import { dealCode } from '@/lib/ids'
 import { dispatchStageEvent } from '@/lib/capi'
-import { missingRequirements } from '@/lib/pipelines'
+import { dealPaid, missingRequirements } from '@/lib/pipelines'
 import { onStageChanged } from '@/lib/deal-events'
 
 export const runtime = 'nodejs'
@@ -46,9 +46,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const companySeq = company ? (await db.company.count({ where: { createdAt: { lt: company.createdAt } } })) + 1 : 0
   const contactSeq = contact ? (await db.contact.count({ where: { companyId: deal.companyId, createdAt: { lt: contact.createdAt } } })) + 1 : 0
   const dealSeq = (await db.deal.count({ where: { contactId: deal.contactId, createdAt: { lt: deal.createdAt } } })) + 1
+  const paid = await dealPaid(deal.id)
 
   return Response.json({
-    deal: { ...deal, tags: deal.tagLinks.map((l) => l.tag), tagLinks: undefined, code: dealCode(companySeq, contactSeq, dealSeq) },
+    deal: { ...deal, tags: deal.tagLinks.map((l) => l.tag), tagLinks: undefined, code: dealCode(companySeq, contactSeq, dealSeq), paid },
   })
 }
 

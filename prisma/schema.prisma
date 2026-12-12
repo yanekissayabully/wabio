@@ -56,8 +56,12 @@ enum LossReason {
 }
 
 enum PaymentMethod {
-  BANK_TRANSFER // безналичный счёт
-  REMOTE_PAYMENT // удалённая оплата
+  BANK_TRANSFER // безнал по счёту
+  REMOTE_PAYMENT // удалённая оплата — старое значение, в списке только у сделок, где уже выбрано
+  KASPI_TRANSFER // перевод на Kaspi
+  KASPI_QR // Kaspi QR или ссылка на оплату
+  CASH // наличные
+  CARD // карта (терминал)
 }
 
 enum DeliveryMethod {

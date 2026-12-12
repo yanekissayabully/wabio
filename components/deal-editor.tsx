@@ -5,7 +5,7 @@ import { DealItems } from '@/components/deal-items'
 
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
-import { lossReasons, paymentMethods, deliveryMethods } from '@/lib/deal-constants'
+import { lossReasons, paymentMethods, deliveryMethods, money } from '@/lib/deal-constants'
 import { TasksPanel } from '@/components/tasks-panel'
 import { DealNotesPanel } from '@/components/deal-notes-panel'
 import { TagPicker, TagT } from '@/components/tag-picker'
@@ -27,6 +27,7 @@ type Deal = {
   pipelineStage: Stage
   chatStatus: string
   budget: number | null
+  paid?: number | null
   contact: { id: string; name: string | null; waId: string }
   assignee: { id: string; name: string | null; email: string } | null
   lossReason: string | null
@@ -45,7 +46,7 @@ type Member = { id: string; email: string; name: string | null }
 // Карточка сделки — один и тот же редактор используется и на канбане, и
 // прямо из чата ("Открыть карточку" рядом с контактом), чтобы не дублировать логику.
 export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: string; canDelete?: boolean; onClose: () => void; onChanged?: () => void }) {
-  const { t, tr } = useLocale()
+  const { t, tr, locale } = useLocale()
   const LOSS_REASONS = lossReasons(t)
   const PAYMENT_METHODS = paymentMethods(t)
   const DELIVERY_METHODS = deliveryMethods(t)
@@ -168,6 +169,12 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
 
           <Field label={t('dealEditor.budget')}>
             <input key={`budget-${deal.budget ?? 'none'}`} type="number" min={0} step={1} inputMode="numeric" defaultValue={deal.budget ?? ''} onBlur={(e) => patchDeal({ budget: e.target.value ? Number(e.target.value) : null })} className={inp} />
+            {/* Оплачено и долг — из модуля оплат (подтверждённые оплаты минус возвраты). */}
+            {!!deal.budget && deal.budget > 0 && (deal.paid ?? 0) > 0 && (
+              (deal.paid ?? 0) >= deal.budget
+                ? <p className="mt-1 text-xs font-semibold text-emerald-700">{tr('Оплачено полностью')} · {money(deal.paid ?? 0, locale)}</p>
+                : <p className="mt-1 text-xs font-semibold text-red-600">{tr('Оплачено {0} из {1}', money(deal.paid ?? 0, locale) ?? '0', money(deal.budget, locale) ?? '')} · {tr('Долг {0}', money(deal.budget - (deal.paid ?? 0), locale) ?? '')}</p>
+            )}
           </Field>
 
           {deal.pipelineStage?.isLost && (
@@ -186,7 +193,7 @@ export function DealEditor({ dealId, canDelete, onClose, onChanged }: { dealId: 
           <Field label={t('dealEditor.paymentMethod')}>
             <select value={deal.paymentMethod ?? ''} onChange={(e) => patchDeal({ paymentMethod: e.target.value || null })} className={sel}>
               <option value="">{t('dealEditor.notSpecified')}</option>
-              {PAYMENT_METHODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+              {PAYMENT_METHODS.filter((p) => !p.legacy || deal.paymentMethod === p.key).map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
           </Field>
 

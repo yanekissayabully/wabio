@@ -1,5 +1,6 @@
 import type { Product, WhatsAppAccount } from '@prisma/client'
 import { db } from '@/lib/db'
+import { pickAssignee } from '@/lib/distribution'
 import { markWaitingClient } from '@/lib/chat-status'
 import { onDealCreated } from '@/lib/deal-events'
 import { firstStageFor } from '@/lib/pipelines'
@@ -256,7 +257,8 @@ export async function handleWaOrder(companyId: string, contactId: string, messag
     const stage = await firstStageFor(companyId)
     if (!stage) return text
     const contact = await db.contact.findUnique({ where: { id: contactId }, select: { name: true, waId: true } })
-    deal = await db.deal.create({ data: { companyId, contactId, title: contact?.name || `+${contact?.waId}`, stageId: stage.id, source: 'Каталог WhatsApp', channel: 'WhatsApp' } })
+    const assigneeId = await pickAssignee(companyId)
+    deal = await db.deal.create({ data: { companyId, contactId, title: contact?.name || `+${contact?.waId}`, stageId: stage.id, source: 'Каталог WhatsApp', channel: 'WhatsApp', assigneeId, assignedAt: assigneeId ? new Date() : null } })
     onDealCreated(deal.id)
   }
   const existing = await db.dealItem.count({ where: { dealId: deal.id } })

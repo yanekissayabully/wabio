@@ -50,10 +50,18 @@ export async function GET() {
     }),
     getCompanySeq(dbUser.companyId),
   ])
-  const [contactSeqById, dealSeqById] = await Promise.all([
+  const [contactSeqById, dealSeqById, payRows] = await Promise.all([
     contactRanks(dbUser.companyId, [...new Set(deals.map((d) => d.contactId))]),
     dealRanks(dbUser.companyId, deals.map((d) => d.id)),
+    // Сколько оплачено по сделке (подтверждённые оплаты минус возвраты) — для бейджа «Долг» на доске.
+    db.payment.groupBy({ by: ['dealId', 'kind'], where: { companyId: dbUser.companyId, status: 'CONFIRMED', dealId: { not: null } }, _sum: { amount: true } }),
   ])
+  const paidByDeal = new Map<string, number>()
+  for (const r of payRows) {
+    if (!r.dealId) continue
+    const sign = r.kind === 'REFUND' ? -1 : 1
+    paidByDeal.set(r.dealId, (paidByDeal.get(r.dealId) ?? 0) + sign * (r._sum.amount ?? 0))
+  }
 
   return Response.json({
     deals: deals.map((d) => ({
@@ -61,6 +69,7 @@ export async function GET() {
       tags: d.tagLinks.map((l) => l.tag),
       tagLinks: undefined,
       code: dealCode(companySeq, contactSeqById.get(d.contactId) ?? 0, dealSeqById.get(d.id) ?? 0),
+      paid: paidByDeal.get(d.id) ?? null,
     })),
   })
 }

@@ -3,7 +3,7 @@
 import { EscapeClose } from '@/components/escape-close'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent, useCallback } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature, Wallet, Package } from 'lucide-react'
+import { Send, Briefcase, IdCard, Paperclip, Forward, FileText, X, User, Search, Mic, Trash2, Pin, FolderPlus, Plus, Pencil, Folder as FolderIcon, StickyNote, ArrowLeft, Inbox, MoreVertical, Info, SquareSlash, FileSignature, Wallet, Package, Clock, AlertCircle } from 'lucide-react'
 import { DealEditor } from '@/components/deal-editor'
 import { ContactEditor } from '@/components/contact-editor'
 import { TagT } from '@/components/tag-picker'
@@ -66,6 +66,12 @@ type CompanyGroup = {
   contacts: Contact[]
   hasMore?: boolean // есть чаты дальше первой порции (догружаются кнопкой, /api/chats/list)
   nextOffset?: number
+}
+
+// Клиент ждёт ответа: последнее сообщение в чате — от него, чат не закрыт и не рабочий.
+function isAwaitingReply(c: Contact) {
+  const last = c.messages[c.messages.length - 1]
+  return !!last && last.direction === 'INBOUND' && !c.dealIsWorkingChat && c.chatStatus !== 'CLOSED' && c.chatStatus !== 'ARCHIVED'
 }
 
 const RENDER_STEP = 80 // сколько строк списка рисовать за раз; дальше — по мере прокрутки
@@ -227,11 +233,38 @@ export function InboxView({
       setLoadingMore(false)
     }
   }
+  // Вкладки «Ждут ответа» / «Нужно действие»: множества чатов считает сервер (/api/chats/attention), потому что
+  // список грузится порциями; строки, которых ещё нет на экране, догружаем. Обновляем по сигналу о новых
+  // сообщениях (с паузой) и раз в минуту.
+  const [attention, setAttention] = useState<{ waiting: Set<string>; action: Map<string, string[]> } | null>(null)
+  const loadAttention = useCallback(async () => {
+    const d = await fetch('/api/chats/attention').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    if (!d) return
+    const waiting = new Set<string>(d.waiting ?? [])
+    const action = new Map<string, string[]>((d.action ?? []).map((a: { id: string; reasons: string[] }) => [a.id, a.reasons]))
+    setAttention({ waiting, action })
+    const have = new Set(allContactsRef.current.map((c) => c.id))
+    const missing = [...new Set([...waiting, ...action.keys()])].filter((id) => !have.has(id))
+    for (let i = 0; i < missing.length; i += 100) {
+      const part = missing.slice(i, i + 100)
+      const r = await fetch(`/api/chats/list?ids=${part.map(encodeURIComponent).join(',')}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+      if (r && Array.isArray(r.rows)) setMoreRows((prev) => { const next = { ...prev }; for (const row of r.rows as Contact[]) if (!next[row.id]) next[row.id] = row; return next })
+    }
+  }, [])
+  useEffect(() => {
+    loadAttention()
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const onChanged = () => { if (timer) clearTimeout(timer); timer = setTimeout(loadAttention, 2000) }
+    window.addEventListener(CHATS_CHANGED_EVENT, onChanged)
+    const every = setInterval(loadAttention, 60_000)
+    return () => { window.removeEventListener(CHATS_CHANGED_EVENT, onChanged); clearInterval(every); if (timer) clearTimeout(timer) }
+  }, [loadAttention])
+
   // Единый выбор "вида" списка — раньше Клиенты/Рабочие чаты были отдельным
   // переключателем над папками, пользователь попросил объединить их в один
   // список: "Все чаты" / "Клиенты" / "Рабочие чаты" / <папка> — как в
   // Телеграме, где обычные папки и "Все чаты" в одном ряду.
-  const [view, setView] = useState<'all' | 'clients' | 'working' | string>('all')
+  const [view, setView] = useState<'all' | 'clients' | 'working' | 'waiting' | 'action' | string>('all')
   const [search, setSearch] = useState('')
   // Поиск по тексту сообщений выполняет сервер (в браузере истории всех чатов больше нет).
   const [searchHits, setSearchHits] = useState<Set<string> | null>(null)
@@ -311,6 +344,8 @@ export function InboxView({
     let list = allContacts
     if (view === 'clients') list = list.filter((c) => !c.dealIsWorkingChat)
     else if (view === 'working') list = list.filter((c) => c.dealIsWorkingChat)
+    else if (view === 'waiting') list = list.filter((c) => attention?.waiting.has(c.id) && isAwaitingReply(c))
+    else if (view === 'action') list = list.filter((c) => attention?.action.has(c.id))
     else if (view !== 'all') {
       // Иначе view — id пользовательской папки.
       const folder = folders.find((f) => f.id === view)
@@ -334,7 +369,7 @@ export function InboxView({
     // Закреплённые — всегда сверху, вне зависимости от выбранной сортировки.
     list = [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned))
     return list
-  }, [allContacts, view, search, searchHits, sortBy, statusFilter, assigneeFilter, folders])
+  }, [allContacts, view, search, searchHits, sortBy, statusFilter, assigneeFilter, folders, attention])
 
   // Открытый чат живёт в URL (?chat=id), а не в чистом useState — пользователь
   // явно попросил "нормальную навигацию", не имитацию через перерисовку:
@@ -481,6 +516,8 @@ export function InboxView({
     }
   }, [selectedMessages.length])
   const workingCount = allContacts.filter((c) => c.dealIsWorkingChat).length
+  const waitingCount = attention ? allContacts.filter((c) => attention.waiting.has(c.id) && isAwaitingReply(c)).length : 0
+  const actionCount = attention?.action.size ?? 0
 
   useEffect(() => {
     if (!selected?.dealId) { setNotes([]); return }
@@ -1308,7 +1345,7 @@ export function InboxView({
             строку: пользователь прислал скриншот, где "Продажа 1"/"+"
             съезжали вниз — так же, как папки в Телеграме, скроллится вбок. */}
         <div className="scrollbar-hide mb-2 flex flex-nowrap items-center gap-1.5 overflow-x-auto">
-          {([['all', t('inbox.allChats')], ['clients', t('inbox.clients')], ['working', `${t('inbox.working')}${workingCount ? ` (${workingCount})` : ''}`]] as const).map(([key, label]) => (
+          {([['all', t('inbox.allChats')], ['waiting', `${tr('Ждут ответа')}${waitingCount ? ` (${waitingCount})` : ''}`], ['action', `${tr('Нужно действие')}${actionCount ? ` (${actionCount})` : ''}`], ['clients', t('inbox.clients')], ['working', `${t('inbox.working')}${workingCount ? ` (${workingCount})` : ''}`]] as const).map(([key, label]) => (
             <button
               key={key}
               onClick={() => { setView(key); closeChat() }}
@@ -1373,7 +1410,7 @@ export function InboxView({
             {/* Клиенты/Рабочие чаты — теперь пункты этого же рельса, а не
                 отдельный переключатель над списком (пользователь попросил
                 объединить их с папками). */}
-            {([['all', t('inbox.allChats'), Inbox], ['clients', t('inbox.clients'), User], ['working', `${t('inbox.working')}${workingCount ? ` (${workingCount})` : ''}`, Briefcase]] as const).map(([key, label, Icon]) => (
+            {([['all', t('inbox.allChats'), Inbox], ['waiting', `${tr('Ждут ответа')}${waitingCount ? ` (${waitingCount})` : ''}`, Clock], ['action', `${tr('Нужно действие')}${actionCount ? ` (${actionCount})` : ''}`, AlertCircle], ['clients', t('inbox.clients'), User], ['working', `${t('inbox.working')}${workingCount ? ` (${workingCount})` : ''}`, Briefcase]] as const).map(([key, label, Icon]) => (
               <button
                 key={key}
                 onClick={() => { setView(key); closeChat() }}

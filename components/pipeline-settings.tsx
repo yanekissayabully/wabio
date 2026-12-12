@@ -45,6 +45,7 @@ export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineI
 
   if (!pipeline) return null
   const owner = (id: string) => all.find((p) => p.id !== pipelineId && p.sources.includes(id))
+  const main = all.find((p) => p.isDefault)
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-card p-5 shadow-2xl sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
@@ -66,7 +67,11 @@ export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineI
               <label key={s.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm">
                 <input type="checkbox" checked={picked.has(s.id)} onChange={() => { const n = new Set(picked); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); setPicked(n) }} className="size-4" />
                 <span className="min-w-0 flex-1 truncate">{s.label}</span>
-                {other && !picked.has(s.id) && <span className="shrink-0 text-[11px] text-muted-foreground">{tr("сейчас:")}{" "}{other.name}</span>}
+                {/* Куда реально пойдёт новая заявка с этого канала после сохранения: сюда, в другую воронку (где канал
+                    отмечен) или в основную. Одна строка вместо общей подписи «сюда попадают со всех каналов». */}
+                <span className={`shrink-0 text-[11px] ${picked.has(s.id) ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+                  {picked.has(s.id) || (!other && pipeline.isDefault) ? tr('→ сюда') : `→ ${other ? other.name : main ? `${main.name} (${tr('основная')})` : tr('основная')}`}
+                </span>
               </label>
             )
           })}
@@ -96,7 +101,7 @@ export function PipelineSettings({ pipelineId, onClose, onChanged }: { pipelineI
             </button>
           )}
         </div>
-        {pipeline.isDefault && <p className="mt-3 text-xs text-muted-foreground">{tr("Это основная воронка: сюда попадают заявки со всех каналов, которые не отмечены в других воронках.")}</p>}
+        {pipeline.isDefault && <p className="mt-3 text-xs text-muted-foreground">{tr("Это основная воронка: сюда попадают заявки с каналов, которые не отмечены в других воронках. Куда идёт каждый канал — справа в списке.")}</p>}
       </div>
     </div>
   )
