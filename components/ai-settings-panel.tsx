@@ -88,6 +88,9 @@ const TEXT = {
   },
 }
 
+// Один запрос стоит доли цента: с двумя знаками расход месяцами показывал $0.00.
+const usd = (n: number) => (n === 0 ? '0.00' : n < 0.01 ? n.toFixed(4) : n.toFixed(2))
+
 export function AiSettingsPanel() {
   const { locale } = useLocale()
   const tx = TEXT[locale]
@@ -100,6 +103,12 @@ export function AiSettingsPanel() {
   const [keyInput, setKeyInput] = useState('')
   const [keyBusy, setKeyBusy] = useState(false)
   const [keyError, setKeyError] = useState('')
+
+  // Расход перечитываем после генерации в мастере ниже — иначе счётчик стоит на месте до перезагрузки.
+  async function refreshUsage() {
+    const d: Data | null = await fetch('/api/ai/settings').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    if (d) setData((cur) => (cur ? { ...cur, usage: d.usage } : d))
+  }
 
   useEffect(() => {
     fetch('/api/ai/settings')
@@ -177,7 +186,7 @@ export function AiSettingsPanel() {
       <p className="mt-1 text-right text-[11px] text-muted-foreground">{knowledge.length} / 4000</p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">{!data.settings.hasOwnKey && !data.platformKey ? '' : data.settings.hasOwnKey ? tx.ownUsage(data.usage.costUsd.toFixed(2), data.usage.requests) : tx.usage(data.usage.costUsd.toFixed(2), data.settings.monthlyLimitUsd.toFixed(0), data.usage.requests)}</p>
+        <p className="text-xs text-muted-foreground">{!data.settings.hasOwnKey && !data.platformKey ? '' : data.settings.hasOwnKey ? tx.ownUsage(usd(data.usage.costUsd), data.usage.requests) : tx.usage(usd(data.usage.costUsd), data.settings.monthlyLimitUsd.toFixed(0), data.usage.requests)}</p>
         <button onClick={save} disabled={status === 'saving'} className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {status === 'saved' ? tx.saved : tx.save}
         </button>
@@ -200,7 +209,7 @@ export function AiSettingsPanel() {
         {keyError && <p className="mt-2 text-xs text-red-600">{keyError}</p>}
       </div>
     </div>
-    {data.configured && <AiSetupWizard dealCount={data.dealCount} />}
+    {data.configured && <AiSetupWizard dealCount={data.dealCount} onUsage={refreshUsage} />}
     </>
   )
 }

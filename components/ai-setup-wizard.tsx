@@ -96,7 +96,7 @@ const TEXT = {
   },
 }
 
-export function AiSetupWizard({ dealCount }: { dealCount: number }) {
+export function AiSetupWizard({ dealCount, onUsage }: { dealCount: number; onUsage?: () => void }) {
   const { locale } = useLocale()
   const tx = TEXT[locale]
   const [description, setDescription] = useState('')
@@ -150,7 +150,7 @@ export function AiSetupWizard({ dealCount }: { dealCount: number }) {
     try {
       const res = await fetch('/api/ai/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ description }) })
       const data = await res.json().catch(() => ({}))
-      if (res.ok) { setPlan(data.plan); setOptEdits({}) }
+      if (res.ok) { setPlan(data.plan); setOptEdits({}); onUsage?.() }
       else setError(data.message || tx.failed)
     } catch {
       setError(tx.failed)
