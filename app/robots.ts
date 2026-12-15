@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/inbox', '/admin', '/api/', '/login', '/signup', '/verify-email', '/team/'],
+      disallow: ['/inbox', '/admin', '/api/', '/login', '/signup', '/forgot-password', '/verify-email', '/team/'],
     },
     sitemap: 'https://wabio.kz/sitemap.xml',
   }

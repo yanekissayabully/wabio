@@ -20,7 +20,10 @@ function LoginForm() {
   // ?accountReady=1 — редирект из /signup, когда email уже был подтверждён
   // Neon Auth раньше (см. app/signup/actions.ts): подтверждать нечего, код
   // никто не пришлёт, компания уже привязана — просто нужно войти паролем.
-  const accountReady = useSearchParams().get('accountReady') === '1'
+  const params = useSearchParams()
+  const accountReady = params.get('accountReady') === '1'
+  // ?passwordReset=1 — пароль только что сменили (app/forgot-password), но войти автоматически не вышло.
+  const passwordReset = params.get('passwordReset') === '1'
 
   return (
     <Shell>
@@ -33,9 +36,11 @@ function LoginForm() {
             <p className="mt-2 text-sm text-muted-foreground">{t('auth.login.subtitle')}</p>
           </div>
           {accountReady && <p className="mb-4 rounded-xl bg-primary/10 p-3 text-sm text-foreground">{t('auth.login.accountReady')}</p>}
+          {passwordReset && <p className="mb-4 rounded-xl bg-primary/10 p-3 text-sm text-foreground">{t('auth.login.passwordChanged')}</p>}
           <form action={formAction} className="flex flex-col gap-4">
             <input name="email" type="email" placeholder={t('auth.emailPlaceholder')} required className="h-12 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30" />
             <input name="password" type="password" placeholder={t('auth.passwordPlaceholder')} required className="h-12 rounded-xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30" />
+            <Link className="-mt-1 self-end text-sm font-semibold text-primary" href="/forgot-password">{t('auth.login.forgot')}</Link>
             {state?.error && <p className="text-sm text-red-600">{state.error === 'GENERIC_LOGIN_ERROR' ? t('auth.login.genericError') : state.error === 'RATE_LIMITED' ? t('auth.rateLimited') : state.error}</p>}
             <button type="submit" disabled={isPending} className="h-12 rounded-xl bg-primary font-semibold text-primary-foreground transition active:scale-[0.98] disabled:opacity-50">
               {isPending ? t('auth.login.submitting') : t('auth.login.submit')}
