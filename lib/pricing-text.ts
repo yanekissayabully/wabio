@@ -1,37 +1,94 @@
-import { PRESETS, TRIAL_DAYS, YEARLY_DISCOUNT, basketPrice, type AddonKey } from '@/lib/billing-catalog'
+import { BASE_PRICE, BASE_STORAGE_GB, EXTRA_SEAT_PRICE, ITEMS, ITEM_KEYS, PRESETS, SETUP_PRICE, TRIAL_DAYS, YEARLY_DISCOUNT, basketPrice, selectedKeys, type ItemKey } from '@/lib/billing-catalog'
 
-// Тексты цен для сайта: опции, базовые функции, готовые наборы, блок тарифов на главной, FAQ.
-// Числа — только из lib/billing-catalog.ts.
+// Тексты цен для сайта: агенты и каналы, состав базы, примеры сборки, блок тарифов на главной, FAQ.
+// Числа — только из lib/billing-catalog.ts. Описания — только то, что продукт действительно делает.
 
-export const ADDON_TEXT: Record<AddonKey, { ru: [string, string]; kk: [string, string]; en: [string, string] }> = {
-  broadcasts: { ru: ['Рассылки', 'Массовые сообщения по базе клиентов'], kk: ['Таратпалар', 'Клиенттер базасына жаппай хабарламалар'], en: ['Broadcasts', 'Bulk messages to your customer base'] },
-  bots: { ru: ['Боты и цепочки', 'Автоответы и сценарии диалога'], kk: ['Боттар мен тізбектер', 'Автожауаптар мен диалог сценарийлері'], en: ['Bots and flows', 'Auto-replies and chat scenarios'] },
-  automation: { ru: ['Автоматизации', 'Напоминания, смена этапов, задачи сами'], kk: ['Автоматтандыру', 'Еске салулар, кезеңдер мен тапсырмалар өздігінен'], en: ['Automations', 'Reminders, stage changes and tasks on autopilot'] },
-  analytics: { ru: ['Аналитика', 'Скорость ответа, конверсия, нагрузка команды'], kk: ['Аналитика', 'Жауап жылдамдығы, конверсия, команда жүктемесі'], en: ['Analytics', 'Response speed, conversion, team workload'] },
-  distribution: { ru: ['Распределение чатов', 'Новые чаты автоматически по менеджерам'], kk: ['Чаттарды бөлу', 'Жаңа чаттар менеджерлерге автоматты түрде'], en: ['Chat routing', 'New chats assigned to managers automatically'] },
-  activityLog: { ru: ['Журнал действий', 'Кто, что и когда изменил'], kk: ['Әрекеттер журналы', 'Кім, нені және қашан өзгертті'], en: ['Activity log', 'Who changed what, and when'] },
-  ads: { ru: ['Meta Ads (CAPI)', 'Продажи из чатов обратно в рекламу Meta'], kk: ['Meta Ads (CAPI)', 'Чаттағы сатылымдар Meta жарнамасына'], en: ['Meta Ads (CAPI)', 'Sales from chats sent back to Meta ads'] },
-  loyalty: { ru: ['Лояльность', 'Бонусы и статусы клиентов'], kk: ['Адалдық', 'Клиенттердің бонустары мен мәртебелері'], en: ['Loyalty', 'Customer bonuses and tiers'] },
-  support: { ru: ['Приоритетная поддержка', 'Ответ вне очереди и помощь с настройкой'], kk: ['Басым қолдау', 'Кезексіз жауап және баптауға көмек'], en: ['Priority support', 'Front-of-queue answers and setup help'] },
-  storage: { ru: ['+10 ГБ файлов', 'Дополнительное место под вложения'], kk: ['+10 ГБ файл', 'Тіркемелерге қосымша орын'], en: ['+10 GB of files', 'Extra space for attachments'] },
+type Pair = [string, string]
+type Text3 = { ru: Pair; kk: Pair; en: Pair }
+
+export const ITEM_TEXT: Record<ItemKey, Text3> = {
+  seller: {
+    ru: ['Продавец', 'AI сам ведёт покупателя 24/7: отвечает на вопросы, подбирает товар из каталога, собирает заказ. Сложное передаёт менеджеру.'],
+    kk: ['Сатушы', 'AI сатып алушыны тәулік бойы өзі жүргізеді: сұраққа жауап береді, каталогтан тауар таңдайды, тапсырыс жинайды. Күрделісін менеджерге береді.'],
+    en: ['Sales agent', 'AI handles the buyer 24/7: answers questions, picks items from your catalog and collects the order. Hands complex cases to a manager.'],
+  },
+  repeat: {
+    ru: ['Агент повторных продаж', 'Рассылки по сегментам базы и сообщения клиентам, которые замолчали. Размер базы не ограничен, сообщения Meta оплачиваются отдельно.'],
+    kk: ['Қайта сату агенті', 'База сегменттері бойынша таратпалар және үндемей қалған клиенттерге хабарламалар. База көлемі шектелмейді, Meta хабарламалары бөлек төленеді.'],
+    en: ['Repeat sales agent', 'Broadcasts to segments of your base and messages to customers who went quiet. No limit on base size; Meta messages are paid separately.'],
+  },
+  assistant: {
+    ru: ['Ассистент менеджера', 'AI подсказывает готовый ответ и коротко пересказывает длинную переписку. До 1 000 подсказок в месяц.'],
+    kk: ['Менеджер ассистенті', 'AI дайын жауап ұсынады және ұзақ хат алмасуды қысқаша баяндайды. Айына 1 000 кеңеске дейін.'],
+    en: ['Manager’s assistant', 'AI drafts replies and sums up long chats. Up to 1,000 suggestions a month.'],
+  },
+  cashier: {
+    ru: ['Кассир', 'Проверяет PDF-чек Kaspi от клиента: сумму, получателя и повторы. Сам отмечает оплату в сделке. До 300 чеков в месяц.'],
+    kk: ['Кассир', 'Клиент жіберген Kaspi PDF-чегін тексереді: сомасын, алушысын және қайталанбауын. Төлемді мәмілеге өзі белгілейді. Айына 300 чекке дейін.'],
+    en: ['Cashier', 'Checks the customer’s Kaspi PDF receipt: amount, recipient and duplicates. Marks the deal as paid. Up to 300 receipts a month.'],
+  },
+  kaspi: {
+    ru: ['Kaspi-приёмщик', 'Забирает заказы из Kaspi Магазина в CRM и следит за их статусами.'],
+    kk: ['Kaspi қабылдаушысы', 'Kaspi Дүкенінен тапсырыстарды CRM-ге алып, мәртебелерін қадағалайды.'],
+    en: ['Kaspi order agent', 'Brings Kaspi Store orders into the CRM and keeps track of their statuses.'],
+  },
+  targetolog: {
+    ru: ['Таргетолог', 'Сообщает Meta, какие чаты из рекламы закончились оплатой, чтобы реклама искала покупателей (Meta CAPI).'],
+    kk: ['Таргетолог', 'Жарнамадан келген қай чат төлеммен аяқталғанын Meta-ға хабарлайды, сонда жарнама сатып алушыларды іздейді (Meta CAPI).'],
+    en: ['Ads agent', 'Tells Meta which ad chats ended in a payment, so your ads look for buyers (Meta CAPI).'],
+  },
+  coach: {
+    ru: ['Наставник', 'AI читает переписки менеджеров, ставит оценку и показывает, что исправить.'],
+    kk: ['Тәлімгер', 'AI менеджерлердің хат алмасуын оқып, баға қояды және нені түзету керегін көрсетеді.'],
+    en: ['Coach', 'AI reads your managers’ chats, scores them and shows what to fix.'],
+  },
+  instagram: { ru: ['Instagram', 'Директ в общем окне. Цена за аккаунт.'], kk: ['Instagram', 'Direct ортақ терезеде. Баға бір аккаунтқа.'], en: ['Instagram', 'Direct messages in the shared inbox. Price per account.'] },
+  telegram: { ru: ['Telegram', 'Чаты в том же окне и в той же воронке.'], kk: ['Telegram', 'Чаттар сол терезеде және сол воронкада.'], en: ['Telegram', 'Chats in the same inbox and the same pipeline.'] },
+  waNumber: { ru: ['Ещё один номер WhatsApp', 'Для филиала или второго направления. Цена за номер.'], kk: ['Тағы бір WhatsApp нөмірі', 'Филиал немесе екінші бағыт үшін. Баға бір нөмірге.'], en: ['Extra WhatsApp number', 'For a branch or a second line of business. Price per number.'] },
+  manager: { ru: ['Персональный менеджер WABIO', 'Вопросы без очереди и помощь с настройкой агентов.'], kk: ['WABIO жеке менеджері', 'Сұрақтарға кезексіз жауап және агенттерді баптауға көмек.'], en: ['Personal WABIO manager', 'Front-of-queue answers and help setting up your agents.'] },
+  files: { ru: ['+10 ГБ для фото и видео', 'Если часто отправляете и получаете фото.'], kk: ['Фото мен видеоға +10 ГБ', 'Фотоны жиі жіберіп, қабылдасаңыз.'], en: ['+10 GB for photos and videos', 'If you send and receive a lot of photos.'] },
 }
 
-// Все функции, уже включённые в базовый тариф (в каждое оплаченное место) — в том же формате, что и опции.
-export const BASE_FEATURES: { ru: [string, string]; kk: [string, string]; en: [string, string] }[] = [
+// Агенты, которые уже входят в базовую команду.
+export const BASE_AGENTS: Text3[] = [
   {
-    ru: ['WhatsApp Business API', 'Официальное подключение, несколько номеров и Coexistence'],
-    kk: ['WhatsApp Business API', 'Ресми қосылу, бірнеше нөмір және Coexistence'],
-    en: ['WhatsApp Business API', 'Official API, multiple numbers and Coexistence'],
+    ru: ['Консультант', 'Бот первым отвечает каждому по вашему сценарию: вопросы кнопками, адрес, время доставки'],
+    kk: ['Кеңесші', 'Бот әркімге сіздің сценариймен бірінші жауап береді: батырмалы сұрақтар, мекенжай, жеткізу уақыты'],
+    en: ['Consultant', 'A bot greets everyone first using your script: button questions, address, delivery time'],
   },
   {
-    ru: ['Instagram Direct', 'Переписка, фото, видео и PDF из Instagram в общем окне'],
-    kk: ['Instagram Direct', 'Instagram хаттары, фото, видео және PDF бір терезеде'],
-    en: ['Instagram Direct', 'Instagram messages, photos, videos and PDFs in one inbox'],
+    ru: ['Автоматизатор', 'Заполняет сделку из переписки, двигает её по этапам и ставит задачи'],
+    kk: ['Автоматтандырушы', 'Мәмілені хат алмасудан толтырады, кезеңдермен жылжытады және тапсырма қояды'],
+    en: ['Automator', 'Fills in the deal from the chat, moves it through stages and creates tasks'],
   },
   {
-    ru: ['Telegram-бот и Telegram Business', 'Сообщения от бота и с личного аккаунта в одном окне'],
-    kk: ['Telegram-бот және Telegram Business', 'Бот пен жеке аккаунт хабарламалары бір терезеде'],
-    en: ['Telegram bot & Business', 'Bot and personal Telegram Business chats in one inbox'],
+    ru: ['Диспетчер', 'Раздаёт новые заявки менеджерам: по очереди, сменам и нагрузке'],
+    kk: ['Диспетчер', 'Жаңа өтінімдерді менеджерлерге бөледі: кезек, ауысым және жүктеме бойынша'],
+    en: ['Dispatcher', 'Assigns new leads to managers by turn, shift and workload'],
+  },
+  {
+    ru: ['Аналитик', 'Выручка, конверсия и скорость ответа по каждому менеджеру'],
+    kk: ['Аналитик', 'Әр менеджер бойынша түсім, конверсия және жауап жылдамдығы'],
+    en: ['Analyst', 'Revenue, conversion and response speed for every manager'],
+  },
+  {
+    ru: ['Ревизор', 'Записывает, кто и что менял в сделках и контактах'],
+    kk: ['Ревизор', 'Мәмілелер мен контактілерде кім нені өзгерткенін жазып отырады'],
+    en: ['Auditor', 'Keeps a record of who changed what in deals and contacts'],
+  },
+  {
+    ru: ['Витрина', 'Каталог с фото и ценами прямо в профиле WhatsApp'],
+    kk: ['Витрина', 'Фотосы мен бағасы бар каталог тікелей WhatsApp профилінде'],
+    en: ['Storefront', 'A catalog with photos and prices right in your WhatsApp profile'],
+  },
+]
+
+// Остальное, что входит в базовую команду.
+export const BASE_FEATURES: Text3[] = [
+  {
+    ru: ['WhatsApp Business API', 'Официальное подключение одного номера, работает и Coexistence'],
+    kk: ['WhatsApp Business API', 'Бір нөмірді ресми қосу, Coexistence те жұмыс істейді'],
+    en: ['WhatsApp Business API', 'Official API for one number, Coexistence supported'],
   },
   {
     ru: ['Единый инбокс команды', 'Статусы чатов, папки, пины, поиск и SLA-напоминания'],
@@ -54,29 +111,14 @@ export const BASE_FEATURES: { ru: [string, string]; kk: [string, string]; en: [s
     en: ['Pipelines and deals', 'Multiple pipelines, Kanban, list view and auto-created deals'],
   },
   {
-    ru: ['Контакты и свои поля', 'Карточка клиента, теги, заметки и до 50 полей на место'],
-    kk: ['Контактілер мен өз өрістері', 'Клиент карточкасы, тегтер, жазбалар және 50 өріске дейін'],
-    en: ['Contacts & custom fields', 'Client profiles, tags, notes and up to 50 fields per seat'],
+    ru: ['Контакты и свои поля', 'Карточка клиента, теги, заметки и свои поля'],
+    kk: ['Контактілер мен өз өрістері', 'Клиент карточкасы, тегтер, жазбалар және өз өрістеріңіз'],
+    en: ['Contacts & custom fields', 'Client profiles, tags, notes and custom fields'],
   },
   {
     ru: ['Задачи и экран «Сегодня»', 'Чек-листы, сроки, кто ждёт ответа и напоминания'],
     kk: ['Тапсырмалар мен «Бүгін»', 'Чек-парақтар, мерзімдер, жауап күтетіндер және еске салулар'],
     en: ['Tasks & “Today” view', 'Checklists, due dates, waiting replies and daily reminders'],
-  },
-  {
-    ru: ['AI-помощник в чате', 'Черновики ответов, сводка переписки и расшифровка голосовых'],
-    kk: ['Чаттағы AI-көмекші', 'Жауап жобасы, диалог түйіні және дауыстықты мәтінге аудару'],
-    en: ['In-chat AI assistant', 'Reply drafts, chat summaries and voice transcription'],
-  },
-  {
-    ru: ['AI-продавец 24/7', 'Сам отвечает по каталогу и правилам, передаёт менеджеру'],
-    kk: ['AI-сатушы 24/7', 'Каталог пен ереже бойынша жауап беріп, менеджерге береді'],
-    en: ['24/7 AI sales agent', 'Replies using catalog & rules, hands off hot leads to managers'],
-  },
-  {
-    ru: ['AI-оценка диалогов', 'Разбор переписок менеджеров по 6 критериям и советы'],
-    kk: ['Диалогтарды AI-бағалау', 'Менеджер хаттарын 6 критерий бойынша талдау және кеңестер'],
-    en: ['AI conversation scoring', 'Evaluates manager chats across 6 criteria with weekly tips'],
   },
   {
     ru: ['AI-настройка CRM', 'Собирает воронку, поля, теги и ответы по описанию бизнеса'],
@@ -94,24 +136,9 @@ export const BASE_FEATURES: { ru: [string, string]; kk: [string, string]; en: [s
     en: ['Product & service catalog', 'Unified price list for deals, documents and AI replies'],
   },
   {
-    ru: ['Каталог в профиле WhatsApp', 'Выгрузка товаров, карточки в чат и заказы из корзины'],
-    kk: ['WhatsApp профиліндегі каталог', 'Тауар жүктеу, чатқа карточка және себеттен тапсырыстар'],
-    en: ['WhatsApp profile catalog', 'Sync products, send cards in chat and receive cart orders'],
-  },
-  {
     ru: ['Документы и подпись в чате', 'КП, счета, договоры и акты с подписью 6-значным кодом'],
     kk: ['Құжаттар және чатта қол қою', 'КҰ, шот, шарт және акт, 6 таңбалы кодпен растау'],
     en: ['Documents & chat signing', 'Quotes, invoices, contracts and acts signed via 6-digit code'],
-  },
-  {
-    ru: ['Оплаты и чеки Kaspi', 'Учёт оплат и долгов, распознавание PDF-чеков Kaspi'],
-    kk: ['Төлемдер мен Kaspi чектері', 'Төлем мен берешек есебі, PDF Kaspi чектерін тану'],
-    en: ['Payments & Kaspi receipts', 'Track payments and balances, auto-detect Kaspi PDF receipts'],
-  },
-  {
-    ru: ['Kaspi Магазин', 'Заказы из Kaspi сразу в сделки, синхронизация статусов'],
-    kk: ['Kaspi Магазин', 'Kaspi тапсырыстары бірден мәмілеге, мәртебе синхрондау'],
-    en: ['Kaspi Store', 'Import Kaspi orders into deals with automatic status sync'],
   },
   {
     ru: ['Мобильное приложение', 'iOS и Android с push-уведомлениями, камерой и голосовыми'],
@@ -130,11 +157,11 @@ export const BASE_FEATURES: { ru: [string, string]; kk: [string, string]; en: [s
   },
 ]
 
-export const PRESET_TEXT = {
-  start: { ru: ['Старт', 'Один менеджер, все мессенджеры в одном окне'], kk: ['Старт', 'Бір менеджер, барлық мессенджер бір терезеде'], en: ['Start', 'One manager, every messenger in one inbox'] },
-  sales: { ru: ['Продажи', 'Небольшой отдел: рассылки, автоматизации, аналитика'], kk: ['Сатылым', 'Шағын бөлім: таратпа, автоматтандыру, аналитика'], en: ['Sales', 'A small team: broadcasts, automations, analytics'] },
-  team: { ru: ['Команда', 'Отдел продаж с ботами и распределением чатов'], kk: ['Команда', 'Боттар мен чат бөлуі бар сату бөлімі'], en: ['Team', 'A sales team with bots and chat routing'] },
-} as const
+export const PRESET_TEXT: Record<(typeof PRESETS)[number]['key'], Text3> = {
+  shop: { ru: ['Небольшой магазин', '2 менеджера, WhatsApp и Instagram в одном окне'], kk: ['Шағын дүкен', '2 менеджер, WhatsApp пен Instagram бір терезеде'], en: ['Small shop', '2 managers, WhatsApp and Instagram in one inbox'] },
+  flow: { ru: ['Магазин с потоком заявок', '5 менеджеров, AI-продавец и проверка оплат'], kk: ['Өтінімі көп дүкен', '5 менеджер, AI-сатушы және төлемді тексеру'], en: ['Busy shop', '5 managers, an AI sales agent and payment checks'] },
+  network: { ru: ['Сеть из 3 филиалов', '10 менеджеров и отдельный номер у каждого филиала'], kk: ['3 филиалдан тұратын желі', '10 менеджер және әр филиалға бөлек нөмір'], en: ['3-branch network', '10 managers and a separate number for every branch'] },
+}
 
 export function plural(n: number, forms: [string, string, string]) {
   const a = Math.abs(n) % 100
@@ -150,18 +177,56 @@ export const money = (n: number) => `${Math.round(n).toLocaleString('ru-RU').rep
 // Блок «Тарифы» на главной: те же готовые наборы, что в калькуляторе.
 export type SiteLocale = 'ru' | 'kk' | 'en'
 
+export const seatsLabel = (n: number, locale: SiteLocale) => ({ ru: `${n} ${plural(n, ['место', 'места', 'мест'])}`, kk: `${n} орын`, en: `${n} ${n === 1 ? 'seat' : 'seats'}` })[locale]
+
+// Подпись объёма: «500 диалогов», «до 1 000 сообщений», «без лимита».
+export function tierLabel(unit: 'dialogs' | 'messages' | 'events', limit: number, locale: SiteLocale) {
+  if (limit === 0) return { ru: 'Без лимита', kk: 'Шектеусіз', en: 'Unlimited' }[locale]
+  const n = limit.toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU')
+  return {
+    dialogs: { ru: `${n} диалогов`, kk: `${n} диалог`, en: `${n} chats` },
+    messages: { ru: `${n} сообщений`, kk: `${n} хабарлама`, en: `${n} messages` },
+    events: { ru: `${n} событий`, kk: `${n} оқиға`, en: `${n} events` },
+  }[unit][locale]
+}
+
+// Строка состава: «Продавец · 500 диалогов», «Ещё один номер WhatsApp × 2».
+export function choiceLabel(key: ItemKey, n: number, locale: SiteLocale) {
+  const i = ITEMS[key]
+  const name = ITEM_TEXT[key][locale][0]
+  if (i.kind === 'tiers') return `${name} · ${tierLabel(i.unit, n, locale).toLowerCase()}`
+  return i.kind === 'qty' && n > 1 ? `${name} × ${n}` : name
+}
+
+// Прайс-лист строками для статьи в Вабиопедии: у агентов с объёмами — строка на каждый объём.
+export const priceRows = (locale: SiteLocale): [string, string][] => [
+  [{ ru: 'Базовая команда, 1 место', kk: 'Базалық команда, 1 орын', en: 'Base team, 1 seat' }[locale], money(BASE_PRICE)],
+  [{ ru: 'Каждое следующее место', kk: 'Әр келесі орын', en: 'Each extra seat' }[locale], money(EXTRA_SEAT_PRICE)],
+  ...ITEM_KEYS.flatMap((k): [string, string][] => {
+    const i = ITEMS[k]
+    return i.kind === 'tiers' ? i.tiers.map((x) => [choiceLabel(k, x.limit, locale), money(x.price)]) : [[ITEM_TEXT[k][locale][0], money(i.price)]]
+  }),
+]
+
 export function homeTiers(locale: SiteLocale) {
   return PRESETS.map((p) => ({
     key: p.key,
     name: PRESET_TEXT[p.key][locale][0],
     desc: PRESET_TEXT[p.key][locale][1],
-    price: money(basketPrice(p.seats, p.addons)),
-    rec: p.key === 'sales',
+    price: money(basketPrice(p.seats, p.items)),
+    rec: p.key === 'flow',
     features: [
-      { ru: `${p.seats} ${plural(p.seats, ['сотрудник', 'сотрудника', 'сотрудников'])}`, kk: `${p.seats} орын`, en: `${p.seats} ${p.seats === 1 ? 'seat' : 'seats'}` }[locale],
-      ...(p.addons.length ? p.addons.slice(0, 3).map((a: AddonKey) => ADDON_TEXT[a][locale][0]) : [{ ru: 'Все мессенджеры в одном окне', kk: 'Барлық мессенджерлер бір терезеде', en: 'Every messenger in one inbox' }[locale], 'CRM']),
+      { ru: `Базовая команда, всего ${seatsLabel(p.seats, 'ru')}`, kk: `Базалық команда, барлығы ${seatsLabel(p.seats, 'kk')}`, en: `Base team, ${seatsLabel(p.seats, 'en')} in total` }[locale],
+      ...selectedKeys(p.items).map((k) => choiceLabel(k, p.items[k]!, locale)),
     ],
   }))
+}
+
+// Вводная фраза блока тарифов на главной.
+export const HOME_PRICING_DESC: Record<SiteLocale, string> = {
+  ru: `Базовая команда — ${money(BASE_PRICE)} в месяц: WhatsApp, CRM, шесть агентов и одно рабочее место. Остальных агентов и каналы добавляете сами.`,
+  kk: `Базалық команда — айына ${money(BASE_PRICE)}: WhatsApp, CRM, алты агент және бір жұмыс орны. Қалған агенттер мен арналарды өзіңіз қосасыз.`,
+  en: `The base team is ${money(BASE_PRICE)} a month: WhatsApp, CRM, six agents and one seat. You add the other agents and channels you need.`,
 }
 
 // Вопросы и ответы под калькулятором на /pricing (и в разметке FAQ для поисковиков). Числа — из каталога цен.
@@ -170,21 +235,36 @@ const days = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3
 
 export const PRICING_FAQ: Record<SiteLocale, [string, string][]> = {
   ru: [
-    ['Есть ли бесплатный период?', `Да, ${TRIAL_DAYS} ${days(TRIAL_DAYS)} полного доступа ко всем опциям. Карта не нужна.`],
-    ['Как оплатить?', `По счёту. После пробного периода напишите нам — выставим счёт на нужное число сотрудников и опций. Можно платить помесячно или сразу за год со скидкой ${pct}%.`],
-    ['Можно ли менять число сотрудников и опции?', 'Да, в любой момент: добавить сотрудника, подключить или отключить опцию. Напишите в поддержку — пересчитаем счёт.'],
-    ['Что Meta берёт отдельно?', 'Отвечать клиентам, которые написали вам сами, — бесплатно. Шаблонные сообщения (рассылки, первое сообщение клиенту) Meta тарифицирует по своему прайсу, эти деньги идут Meta, не нам.'],
+    ['Есть ли бесплатный период?', `Да, ${TRIAL_DAYS} ${days(TRIAL_DAYS)} полного доступа ко всем агентам и каналам. Карта не нужна.`],
+    ['Как оплатить?', `По счёту на ТОО или ИП либо через Kaspi. Помесячно — плюс подключение ${money(SETUP_PRICE)} один раз. За 3 месяца вперёд подключение бесплатно, за 12 месяцев — бесплатно и ещё скидка ${pct}% на всё. Цены без НДС.`],
+    ['Что входит в базовую команду?', `Одно рабочее место, один номер WhatsApp Business, общее окно чатов, CRM, ${BASE_STORAGE_GB} ГБ для фото и видео, мобильное приложение и шесть агентов. Каждое следующее место — ${money(EXTRA_SEAT_PRICE)} в месяц.`],
+    ['Что считается диалогом?', 'Вся переписка с одним покупателем за 24 часа, сколько бы сообщений в ней ни было.'],
+    ['Нужен ли свой ключ OpenAI?', 'Да, для всего, что работает на AI: Продавец, Ассистент, Наставник, заполнение сделок из переписки, AI-настройка CRM и мини-приложения. Вы подключаете свой ключ, а расход по нему оплачиваете напрямую OpenAI. Бот, рассылки, аналитика и Kaspi работают без ключа.'],
+    ['Можно ли менять состав команды?', 'Да, в любой момент: добавить место, подключить или отключить агента, сменить объём. Напишите в поддержку — пересчитаем счёт.'],
+    ['Что Meta берёт отдельно?', 'Отвечать клиенту в течение 24 часов после его сообщения — бесплатно. Рассылки и уведомления, которые вы отправляете первыми, Meta считает по своему тарифу: рекламное сообщение ≈28 ₸, уведомление о заказе ≈8,5 ₸. Мы ничего сверху не берём.'],
   ],
   kk: [
-    ['Тегін кезең бар ма?', `Иә, барлық опцияларға ${TRIAL_DAYS} күн толық қолжетімділік. Карта қажет емес.`],
-    ['Қалай төлеймін?', `Шот бойынша. Тегін кезеңнен кейін бізге жазыңыз — қажетті қызметкерлер мен опциялар санына шот жібереміз. Ай сайын немесе бірден бір жылға ${pct}% жеңілдікпен төлеуге болады.`],
-    ['Қызметкерлер мен опцияларды өзгертуге бола ма?', 'Иә, кез келген уақытта: қызметкер қосу, опцияны қосу немесе өшіру. Қолдауға жазыңыз — шотты қайта есептейміз.'],
-    ['Meta бөлек не алады?', 'Өзі жазған клиенттерге жауап беру — тегін. Шаблон хабарламаларды (таратпалар, клиентке алғашқы хабарлама) Meta өз прайсы бойынша есептейді, бұл ақша бізге емес, Meta-ға түседі.'],
+    ['Тегін кезең бар ма?', `Иә, барлық агенттер мен арналарға ${TRIAL_DAYS} күн толық қолжетімділік. Карта қажет емес.`],
+    ['Қалай төлеймін?', `ЖШС немесе ЖК атына шот бойынша не Kaspi арқылы. Ай сайын төлесеңіз, қосу бір рет ${money(SETUP_PRICE)}. 3 айға алдын ала төлесеңіз, қосу тегін, 12 айға төлесеңіз, қосу тегін және бәріне ${pct}% жеңілдік. Бағалар ҚҚС-сыз.`],
+    ['Базалық командаға не кіреді?', `Бір жұмыс орны, бір WhatsApp Business нөмірі, ортақ чат терезесі, CRM, фото мен видеоға ${BASE_STORAGE_GB} ГБ, мобильді қосымша және алты агент. Әр келесі орын — айына ${money(EXTRA_SEAT_PRICE)}.`],
+    ['Диалог деген не?', 'Бір сатып алушымен 24 сағат ішіндегі барлық хат алмасу, хабарлама саны маңызды емес.'],
+    ['Жеке OpenAI кілті керек пе?', 'Иә, AI арқылы жұмыс істейтіннің бәріне: Сатушы, Ассистент, Тәлімгер, мәмілені хат алмасудан толтыру, CRM-ді AI арқылы баптау және мини-қосымшалар. Өз кілтіңізді қосасыз, ал оның шығынын тікелей OpenAI-ға төлейсіз. Бот, таратпалар, аналитика және Kaspi кілтсіз жұмыс істейді.'],
+    ['Команда құрамын өзгертуге бола ма?', 'Иә, кез келген уақытта: орын қосу, агентті қосу немесе өшіру, көлемін ауыстыру. Қолдауға жазыңыз — шотты қайта есептейміз.'],
+    ['Meta бөлек не алады?', 'Клиент жазғаннан кейін 24 сағат ішінде жауап беру — тегін. Өзіңіз бірінші жіберетін таратпалар мен хабарландыруларды Meta өз тарифімен есептейді: жарнамалық хабарлама ≈28 ₸, тапсырыс туралы хабарландыру ≈8,5 ₸. Біз үстіне ештеңе қоспаймыз.'],
   ],
   en: [
-    ['Is there a free trial?', `Yes — ${TRIAL_DAYS} days of full access to every add-on. No card required.`],
-    ['How do I pay?', `By invoice. After the trial, message us and we will invoice your company for the seats and add-ons you need. Pay monthly, or yearly with a ${pct}% discount.`],
-    ['Can I change seats and add-ons?', 'Yes, any time: add a teammate, switch an add-on on or off. Message support and we will adjust the invoice.'],
-    ['What does Meta charge separately?', 'Replying to customers who messaged you first is free. Template messages (broadcasts, the first message to a customer) are billed by Meta at its own rates — that money goes to Meta, not to us.'],
+    ['Is there a free trial?', `Yes — ${TRIAL_DAYS} days of full access to every agent and channel. No card required.`],
+    ['How do I pay?', `By invoice to your company or via Kaspi. Monthly billing adds a one-time ${money(SETUP_PRICE)} setup. Pay 3 months ahead and setup is free; pay 12 months ahead and you also get ${pct}% off everything. Prices exclude VAT.`],
+    ['What is in the base team?', `One seat, one WhatsApp Business number, a shared inbox, CRM, ${BASE_STORAGE_GB} GB for photos and videos, the mobile app and six agents. Each extra seat is ${money(EXTRA_SEAT_PRICE)} a month.`],
+    ['What counts as a chat?', 'All messages with one buyer within 24 hours, however many there are.'],
+    ['Do I need my own OpenAI key?', 'Yes, for everything that runs on AI: Sales agent, Manager’s assistant, Coach, filling in deals from chats, AI CRM setup and mini-apps. You connect your own key and pay OpenAI directly for usage. The bot, broadcasts, analytics and Kaspi work without a key.'],
+    ['Can I change my team later?', 'Yes, any time: add a seat, switch an agent on or off, or change its volume. Message support and we will adjust the invoice.'],
+    ['What does Meta charge separately?', 'Replying within 24 hours of a customer’s message is free. Broadcasts and notifications you send first are billed by Meta at its own rates: about 28 ₸ for a marketing message and 8.5 ₸ for an order notification. We add nothing on top.'],
   ],
+}
+
+export const PRICE_NOTE: Record<SiteLocale, string> = {
+  ru: 'Цены для первых клиентов на декабрь 2026 года, могут уточняться. Без НДС. Рассылки WhatsApp Meta считает отдельно, по своему тарифу.',
+  kk: 'Бағалар 2026 жылғы желтоқсандағы алғашқы клиенттерге арналған, нақтылануы мүмкін. ҚҚС-сыз. WhatsApp таратпаларын Meta өз тарифімен бөлек есептейді.',
+  en: 'Prices for our first customers as of December 2026, subject to change. VAT not included. Meta bills WhatsApp broadcasts separately, at its own rates.',
 }

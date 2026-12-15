@@ -83,7 +83,7 @@ export async function signUpWithEmail(_prevState: { error?: string } | null, for
     let slug = baseSlug
     for (let n = 2; await db.company.findUnique({ where: { slug }, select: { id: true } }); n++) slug = `${baseSlug}-${n}`
 
-    const company = await db.company.create({ data: { name: companyName, slug, billingMode: 'BASKET', trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86_400_000) } })
+    const company = await db.company.create({ data: { name: companyName, slug, billingMode: 'BASKET', addons: ['base'], trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86_400_000) } })
     await db.user.upsert({
       where: { email },
       update: { companyId: company.id, name },

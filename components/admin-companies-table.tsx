@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
-import { ADDONS, type AddonKey } from '@/lib/billing-catalog'
+import { ITEMS, ITEM_KEYS, OLD_ADDONS, defaultChoice, encodeBasket, itemPrice, parseBasket, planPrice, type OldAddonKey, type Selection } from '@/lib/billing-catalog'
+import { money, tierLabel } from '@/lib/pricing-text'
 
 type Company = {
   id: string
@@ -44,7 +45,10 @@ export function AdminCompaniesTable({ companies: initial }: { companies: Company
   // Корзина: изменение сразу уходит на сервер; в таблице обновляем только присланные поля.
   async function saveBilling(id: string, patch: Partial<Pick<Company, 'billingMode' | 'trialEndsAt' | 'paidUntil' | 'paidSeats' | 'addons'>>) {
     setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
-    await fetch(`/api/admin/companies/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+    const res = await fetch(`/api/admin/companies/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+    // При первой оплате сервер сам переводит компанию на новые цены — показываем состав, который он сохранил.
+    const saved = await res.json().catch(() => null)
+    if (patch.paidUntil && Array.isArray(saved?.company?.addons)) setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, addons: saved.company.addons } : c)))
   }
   const dateValue = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
   // Срок выставляем на конец выбранного дня (по Алматы).
@@ -91,17 +95,7 @@ export function AdminCompaniesTable({ companies: initial }: { companies: Company
                       <label className="flex items-center justify-between gap-2">Пробный до<input type="date" value={dateValue(c.trialEndsAt)} onChange={(e) => saveBilling(c.id, { trialEndsAt: toIso(e.target.value) })} className="h-8 rounded-lg border border-border bg-background px-2" /></label>
                       <label className="flex items-center justify-between gap-2">Оплачено до<input type="date" value={dateValue(c.paidUntil)} onChange={(e) => saveBilling(c.id, { paidUntil: toIso(e.target.value) })} className="h-8 rounded-lg border border-border bg-background px-2" /></label>
                       <label className="flex items-center justify-between gap-2">Мест<input type="number" min={1} value={c.paidSeats} onChange={(e) => Number(e.target.value) >= 1 && saveBilling(c.id, { paidSeats: Number(e.target.value) })} className="h-8 w-20 rounded-lg border border-border bg-background px-2" /></label>
-                      <details>
-                        <summary className="cursor-pointer text-muted-foreground">Опции ({c.addons.length})</summary>
-                        <div className="mt-1 flex flex-col gap-1">
-                          {(Object.keys(ADDONS) as AddonKey[]).map((k) => (
-                            <label key={k} className="flex items-center gap-2">
-                              <input type="checkbox" checked={c.addons.includes(k)} onChange={(e) => saveBilling(c.id, { addons: e.target.checked ? [...c.addons, k] : c.addons.filter((a) => a !== k) })} />
-                              {ADDONS[k].name}
-                            </label>
-                          ))}
-                        </div>
-                      </details>
+                      <BasketEditor seats={c.paidSeats} entries={c.addons} onChange={(addons) => saveBilling(c.id, { addons })} />
                     </>
                   )}
                 </div>
@@ -115,5 +109,60 @@ export function AdminCompaniesTable({ companies: initial }: { companies: Company
         </tbody>
       </table>
     </div>
+  )
+}
+
+// Состав корзины компании: новый тариф (база + агенты) или прежний (цена за место и опции).
+function BasketEditor({ seats, entries, onChange }: { seats: number; entries: string[]; onChange: (entries: string[]) => void }) {
+  const basket = parseBasket(entries)
+  const setItems = (items: Selection) => onChange(encodeBasket({ plan: 'new', items }))
+  const changePlan = (plan: string) => {
+    const filled = basket.plan === 'new' ? Object.keys(basket.items).length : basket.addons.length
+    if (filled > 0 && !window.confirm('Состав придётся выбрать заново: у тарифов разные агенты и опции. Сменить тариф?')) return
+    onChange(encodeBasket(plan === 'new' ? { plan: 'new', items: {} } : { plan: 'old', addons: [] }))
+  }
+  return (
+    <>
+      <label className="flex items-center justify-between gap-2">Цены
+        <select value={basket.plan} onChange={(e) => changePlan(e.target.value)} className="h-8 rounded-lg border border-border bg-background px-2">
+          <option value="new">Новые (база + агенты)</option>
+          <option value="old">Прежние (за место)</option>
+        </select>
+      </label>
+      <p className="flex justify-between gap-2 font-semibold"><span>В месяц</span><span className="tabular-nums">{money(planPrice(seats, basket))}</span></p>
+      <details>
+        <summary className="cursor-pointer text-muted-foreground">Состав ({basket.plan === 'new' ? Object.keys(basket.items).length : basket.addons.length})</summary>
+        <div className="mt-1 flex flex-col gap-1">
+          {basket.plan === 'old'
+            ? (Object.keys(OLD_ADDONS) as OldAddonKey[]).map((k) => (
+                <label key={k} className="flex items-center gap-2">
+                  <input type="checkbox" checked={basket.addons.includes(k)} onChange={(e) => onChange(encodeBasket({ plan: 'old', addons: e.target.checked ? [...basket.addons, k] : basket.addons.filter((a) => a !== k) }))} />
+                  {OLD_ADDONS[k].name}
+                </label>
+              ))
+            : ITEM_KEYS.map((k) => {
+                const i = ITEMS[k]
+                const n = basket.items[k]
+                const { [k]: _removed, ...rest } = basket.items
+                return (
+                  <div key={k} className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={n !== undefined} onChange={(e) => setItems(e.target.checked ? { ...rest, [k]: defaultChoice(k) } : rest)} />
+                      {i.name}
+                    </label>
+                    {n !== undefined && i.kind === 'tiers' && (
+                      <select aria-label={i.name} value={n} onChange={(e) => setItems({ ...rest, [k]: Number(e.target.value) })} className="h-7 rounded-lg border border-border bg-background px-1">
+                        {i.tiers.map((tier) => <option key={tier.limit} value={tier.limit}>{tierLabel(i.unit, tier.limit, 'ru')}, {money(itemPrice(k, tier.limit))}</option>)}
+                      </select>
+                    )}
+                    {n !== undefined && i.kind === 'qty' && (
+                      <input aria-label={i.name} type="number" min={1} max={50} value={n} onChange={(e) => Number(e.target.value) >= 1 && Number(e.target.value) <= 50 && setItems({ ...rest, [k]: Math.round(Number(e.target.value)) })} className="h-7 w-14 rounded-lg border border-border bg-background px-1" />
+                    )}
+                  </div>
+                )
+              })}
+        </div>
+      </details>
+    </>
   )
 }

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
-import { isAddonKey } from '@/lib/billing-catalog'
+import { encodeBasket, parseBasket } from '@/lib/billing-catalog'
 
 export const runtime = 'nodejs'
 
@@ -38,8 +38,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data.paidSeats = n
     }
     if ('addons' in body) {
-      if (!Array.isArray(body.addons) || !body.addons.every(isAddonKey)) return Response.json({ error: 'invalid_addons' }, { status: 400 })
-      data.addons = Array.from(new Set(body.addons))
+      if (!Array.isArray(body.addons) || !body.addons.every((a: unknown) => typeof a === 'string')) return Response.json({ error: 'invalid_addons' }, { status: 400 })
+      // Прогоняем через разбор корзины: лишнее и повторы отбрасываются, а если что-то отброшено — это ошибка запроса.
+      const addons = encodeBasket(parseBasket(Array.from(new Set<string>(body.addons))))
+      if (addons.length !== new Set(body.addons).size) return Response.json({ error: 'invalid_addons' }, { status: 400 })
+      data.addons = addons
+    }
+    // Первая оплата — сразу по новым ценам; прежний тариф остаётся только у тех, кто уже платил по нему.
+    if (data.paidUntil && !('addons' in body)) {
+      const c = await db.company.findUnique({ where: { id }, select: { paidUntil: true, addons: true } })
+      if (c && !c.paidUntil && c.addons.length === 0) data.addons = ['base']
     }
     const updated = await db.company.update({ where: { id }, data })
     return Response.json({ ok: true, company: updated })

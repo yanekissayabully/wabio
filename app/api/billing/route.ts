@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { auth } from '@/lib/auth/server'
-import { ADDONS, BASE_PRICE_PER_SEAT, LIMITS_PER_SEAT, getBilling, getUsage, limitsFor, monthlyPrice } from '@/lib/billing'
+import { FEATURES, getBilling, getUsage, hasFeature, limitsFor, planPrice, type Feature } from '@/lib/billing'
 
 export const runtime = 'nodejs'
 
@@ -17,7 +17,8 @@ export async function GET() {
     billing,
     usage,
     limits: limitsFor(billing),
-    monthly: billing.state === 'legacy' ? null : monthlyPrice(billing.seats, billing.addons),
-    catalog: { basePricePerSeat: BASE_PRICE_PER_SEAT, limitsPerSeat: LIMITS_PER_SEAT, addons: ADDONS },
+    monthly: billing.state === 'legacy' ? null : planPrice(billing.seats, billing.basket),
+    // Какие разделы закрыты: только при действующей оплате и если агент или опция не подключены.
+    lockedFeatures: billing.state === 'paid' ? (Object.keys(FEATURES) as Feature[]).filter((f) => !hasFeature(billing.basket, f)) : [],
   })
 }

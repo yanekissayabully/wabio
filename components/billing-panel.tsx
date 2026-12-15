@@ -3,14 +3,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocale } from '@/lib/i18n/context'
 import { INTL_LOCALE } from '@/lib/i18n/translations'
+import { BASE_PRICE, EXTRA_SEAT_PRICE, FEATURES, ITEMS, ITEM_KEYS, OLD_ADDONS, OLD_PRICE_PER_SEAT, featureName, itemPrice, priceFrom, type Basket, type Feature, type OldAddonKey } from '@/lib/billing-catalog'
+import { ITEM_TEXT, choiceLabel } from '@/lib/pricing-text'
 
-type AddonInfo = { name: string; price: number; gated: boolean }
 export type BillingInfo = {
-  billing: { state: 'legacy' | 'trial' | 'paid' | 'expired'; seats: number; addons: string[]; trialEndsAt: string | null; paidUntil: string | null; daysLeft: number | null }
+  billing: { state: 'legacy' | 'trial' | 'paid' | 'expired'; seats: number; basket: Basket; trialEndsAt: string | null; paidUntil: string | null; daysLeft: number | null }
   usage: { users: number; pendingInvites: number; contacts: number; openDeals: number; customFields: number }
-  limits: { seats: number; contacts: number; openDeals: number; customFields: number } | null
+  limits: { seats: number; contacts: number | null; openDeals: number | null; customFields: number | null } | null
   monthly: number | null
-  catalog: { basePricePerSeat: number; limitsPerSeat: { contacts: number; openDeals: number; customFields: number }; addons: Record<string, AddonInfo> }
+  lockedFeatures: Feature[]
 }
 
 // Состояние корзины компании; null, пока грузится или если запрос не удался (тогда ничего не ограничиваем в интерфейсе).
@@ -42,13 +43,18 @@ const TEXT = {
     customFields: 'Пользовательские поля',
     of: 'из',
     addons: 'Опции',
-    included: 'подключена',
-    notIncluded: 'не подключена',
-    base: 'Базовый тариф',
+    agents: 'Состав команды',
+    included: 'подключено',
+    notIncluded: 'не подключено',
+    base: 'Базовая команда',
+    oldBase: 'Базовый тариф',
+    extraSeats: 'Дополнительные места',
+    from: (p: string) => `от ${p}`,
+    vat: 'Цены без НДС.',
     perSeat: 'за пользователя в месяц',
     perMonth: '₸ в месяц',
     total: 'Итого сейчас',
-    contact: 'Чтобы изменить состав корзины или оплатить, напишите в поддержку (кнопка в шапке).',
+    contact: 'Чтобы изменить состав или оплатить, напишите в поддержку (кнопка в шапке).',
   },
   kk: {
     title: 'Тариф және төлем',
@@ -62,9 +68,14 @@ const TEXT = {
     customFields: 'Пайдаланушы өрістері',
     of: '/',
     addons: 'Опциялар',
+    agents: 'Команда құрамы',
     included: 'қосылған',
     notIncluded: 'қосылмаған',
-    base: 'Базалық тариф',
+    base: 'Базалық команда',
+    oldBase: 'Базалық тариф',
+    extraSeats: 'Қосымша орындар',
+    from: (p: string) => `${p} бастап`,
+    vat: 'Бағалар ҚҚС-сыз.',
     perSeat: 'бір пайдаланушыға айына',
     perMonth: '₸ айына',
     total: 'Қазір барлығы',
@@ -82,9 +93,14 @@ const TEXT = {
     customFields: 'Custom fields',
     of: 'of',
     addons: 'Add-ons',
+    agents: 'Your team',
     included: 'enabled',
     notIncluded: 'not enabled',
-    base: 'Base plan',
+    base: 'Base team',
+    oldBase: 'Base plan',
+    extraSeats: 'Extra seats',
+    from: (p: string) => `from ${p}`,
+    vat: 'Prices exclude VAT.',
     perSeat: 'per user per month',
     perMonth: '₸ per month',
     total: 'Total due now',
@@ -97,12 +113,29 @@ export function BillingPanel() {
   const tx = TEXT[locale]
   const info = useBilling()
   if (!info) return null
-  const { billing: b, usage, limits, monthly, catalog } = info
+  const { billing: b, usage, limits, monthly } = info
   const fmt = (n: number) => n.toLocaleString(INTL_LOCALE[locale])
 
   const status =
     b.state === 'legacy' ? tx.legacy : b.state === 'trial' ? tx.trial(b.daysLeft ?? 0) : b.state === 'paid' ? tx.paid(b.daysLeft ?? 0) : tx.expired
   const tone = b.state === 'expired' || (b.state === 'trial' && (b.daysLeft ?? 0) <= 1) ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-primary/10 text-foreground border-transparent'
+
+  // Строки состава: база и места, затем всё, что можно подключить. on: null — без отметки «подключено».
+  const lines: { key: string; name: string; note: string; on: boolean | null }[] =
+    b.basket.plan === 'old'
+      ? [
+          { key: 'base', name: `${tx.oldBase} · ${b.seats} × ${fmt(OLD_PRICE_PER_SEAT)} ₸`, note: tx.perSeat, on: null },
+          ...(Object.keys(OLD_ADDONS) as OldAddonKey[]).map((k) => ({ key: k, name: OLD_ADDONS[k].name, note: `${fmt(OLD_ADDONS[k].price)} ${tx.perMonth}`, on: b.basket.plan === 'old' && b.basket.addons.includes(k) })),
+        ]
+      : [
+          { key: 'base', name: tx.base, note: `${fmt(BASE_PRICE)} ${tx.perMonth}`, on: null },
+          { key: 'seats', name: b.seats > 1 ? `${tx.extraSeats} · ${b.seats - 1} × ${fmt(EXTRA_SEAT_PRICE)} ₸` : tx.extraSeats, note: `${fmt(Math.max(1, b.seats - 1) * EXTRA_SEAT_PRICE)} ${tx.perMonth}`, on: null },
+          ...ITEM_KEYS.map((k) => {
+            const n = b.basket.plan === 'new' ? b.basket.items[k] : undefined
+            const price = `${fmt(n === undefined ? priceFrom(k) : itemPrice(k, n))} ${tx.perMonth}`
+            return { key: k, name: n === undefined ? ITEM_TEXT[k][locale][0] : choiceLabel(k, n, locale), note: n === undefined && ITEMS[k].kind === 'tiers' ? tx.from(price) : price, on: n !== undefined }
+          }),
+        ]
 
   const rows: { label: string; used: number; max: number | null }[] = [
     { label: tx.seats, used: usage.users + usage.pendingInvites, max: limits?.seats ?? null },
@@ -135,36 +168,30 @@ export function BillingPanel() {
 
       {b.state !== 'legacy' && (
         <>
-          <h4 className="mt-6 text-sm font-semibold">{tx.addons}</h4>
+          <h4 className="mt-6 text-sm font-semibold">{b.basket.plan === 'old' ? tx.addons : tx.agents}</h4>
           <ul className="mt-2 divide-y divide-border rounded-2xl border border-border text-sm">
-            <li className="flex items-center justify-between gap-3 p-3">
-              <span>{tx.base} · {b.seats} × {fmt(catalog.basePricePerSeat)} ₸</span>
-              <span className="text-xs text-muted-foreground">{tx.perSeat}</span>
-            </li>
-            {Object.entries(catalog.addons).map(([key, a]) => {
-              const on = b.addons.includes(key)
-              return (
-                <li key={key} className="flex items-center justify-between gap-3 p-3">
-                  <span>{a.name} <span className="text-xs text-muted-foreground">· {fmt(a.price)} {tx.perMonth}</span></span>
-                  <span className={`text-xs font-semibold ${on ? 'text-primary' : 'text-muted-foreground'}`}>{on ? tx.included : tx.notIncluded}</span>
-                </li>
-              )
-            })}
+            {lines.map((l) => (
+              <li key={l.key} className="flex items-center justify-between gap-3 p-3">
+                <span>{l.name} <span className="text-xs text-muted-foreground">· {l.note}</span></span>
+                {l.on !== null && b.state === 'paid' && <span className={`shrink-0 text-xs font-semibold ${l.on ? 'text-primary' : 'text-muted-foreground'}`}>{l.on ? tx.included : tx.notIncluded}</span>}
+              </li>
+            ))}
           </ul>
           {monthly !== null && b.state === 'paid' && <p className="mt-3 text-sm font-semibold">{tx.total}: {fmt(monthly)} ₸</p>}
-          <p className="mt-3 text-xs text-muted-foreground">{tx.contact}</p>
+          <p className="mt-3 text-xs text-muted-foreground">{b.basket.plan === 'new' && `${tx.vat} `}{tx.contact}</p>
         </>
       )}
     </div>
   )
 }
 
-// Обёртка для разделов опций: если опция не оплачена (при действующей оплате), вместо раздела — пояснение.
-export function AddonGate({ addon, children }: { addon: string; children: ReactNode }) {
+// Обёртка для платных разделов: если раздел не оплачен (при действующей оплате), вместо раздела — пояснение.
+export function AddonGate({ addon, children }: { addon: Feature; children: ReactNode }) {
   const info = useBilling()
   const { locale } = useLocale()
-  if (info && info.billing.state === 'paid' && !info.billing.addons.includes(addon)) {
-    const name = info.catalog.addons[addon]?.name ?? addon
+  if (info && info.lockedFeatures.includes(addon)) {
+    const need = FEATURES[addon]
+    const name = info.billing.basket.plan === 'new' && need ? ITEM_TEXT[need][locale][0] : featureName(info.billing.basket, addon)
     return (
       <div className="rounded-[28px] border border-border bg-card p-6 text-sm">
         <p className="font-semibold">{name}</p>

@@ -1,6 +1,6 @@
 import type { Article, Chapter } from './content'
-import { ADDONS, BASE_PRICE_PER_SEAT, LIMITS_PER_SEAT, TRIAL_DAYS, YEARLY_DISCOUNT, type AddonKey } from '@/lib/billing-catalog'
-import { ADDON_TEXT } from '@/lib/pricing-text'
+import { BASE_PRICE, BASE_STORAGE_GB, EXTRA_SEAT_PRICE, SETUP_PRICE, TRIAL_DAYS, YEARLY_DISCOUNT } from '@/lib/billing-catalog'
+import { priceRows } from '@/lib/pricing-text'
 
 // Second wave of Wabiopedia (December 2026): everything added to the product after the first version of the knowledge base —
 // Instagram and Telegram, AI, catalog and documents, Kaspi, mini-apps, plans, and security. Merged
@@ -110,7 +110,7 @@ export const extraArticlesEn: Record<string, Article[]> = {
           'Review the plan: Wabio will show you the rules it created. Template, tag, and team member names are checked against your data, and anything that cannot be done is removed with a clear warning.',
           'Apply the plan — the rules will appear at the bottom of your automation list, turned off. Review the text and turn them on.',
         ]],
-        ['note', 'The wizard requires AI to be enabled (see the "AI assistant and AI seller" chapter) and the "Automations" add-on.'],
+        ['note', 'The wizard requires AI to be enabled (see the "AI assistant and AI seller" chapter).'],
       ],
     },
   ],
@@ -391,7 +391,7 @@ export const extraChaptersEn: { after: string; chapter: Chapter }[] = [
           blocks: [
             ['p', 'If you run "Click to WhatsApp" ads, Meta sees only the click. Wabio tells Meta what happened next: the customer became a lead, qualified, or made a purchase. Your ads can then optimize for buyers, not just people who clicked the button.'],
             ['steps', [
-              'Open "Settings → Meta Ads" («Настройки → Реклама Meta») (the "Meta Ads (CAPI)" add-on is required).',
+              'Open "Settings → Meta Ads" («Настройки → Реклама Meta») (the "Ads agent" is required).',
               'Map your pipeline stages to events. For example, "New" — lead, "Measurement" — qualified, "Paid" — purchase.',
               'Save. From then on, events are sent automatically when a customer from an ad moves to a new deal stage.',
             ]],
@@ -437,27 +437,31 @@ export const extraChaptersEn: { after: string; chapter: Chapter }[] = [
     chapter: {
       slug: 'billing',
       title: 'Plan and billing',
-      desc: 'How much Wabio costs, what is included, and how the trial and add-ons work',
+      desc: 'How much Wabio costs, what is included, and how the trial works',
       icon: 'CreditCard',
       articles: [
         {
           slug: 'how-pricing-works',
           title: 'How pricing works',
-          summary: 'Per-seat pricing plus add-ons: how your bill is calculated and what is included at no extra charge.',
+          summary: 'Base team, seats, agents and channels: what makes up your bill.',
           blocks: [
-            ['p', `Wabio costs ${money(BASE_PRICE_PER_SEAT)} per month for each team member who uses the system, plus any add-ons you enable. Pay annually to get a ${Math.round(YEARLY_DISCOUNT * 100)}% discount. Use the calculator on the "Pricing" («Тарифы») page of our website to get an exact estimate — it will match your bill.`],
-            ['h3', 'What each seat includes'],
+            ['p', `The Wabio base team costs ${money(BASE_PRICE)} per month and includes one seat. Each extra seat is ${money(EXTRA_SEAT_PRICE)} per month, and you add other agents and channels as you need them. Use the calculator on the "Pricing" («Тарифы») page of our website to get an exact estimate — it will match your bill. Prices exclude VAT.`],
+            ['h3', 'What the base team includes'],
             ['list', [
-              'All channels: WhatsApp, Instagram, and Telegram in one inbox.',
-              'CRM: deals, pipelines, tasks, contacts, tags, and fields.',
-              'Templates and saved replies, documents, catalog, and Kaspi Shop.',
-              `Up to ${LIMITS_PER_SEAT.contacts.toLocaleString('ru-RU')} contacts, ${LIMITS_PER_SEAT.openDeals.toLocaleString('ru-RU')} open deals, and ${LIMITS_PER_SEAT.customFields} custom fields per paid seat.`,
+              'One WhatsApp Business number, a shared inbox, templates and saved replies.',
+              'CRM: deals, pipelines, tasks, contacts, tags and fields, documents and a catalog.',
+              'Bots, automations, chat routing, analytics and the activity log.',
+              `The mobile app and ${BASE_STORAGE_GB} GB for photos and videos.`,
             ]],
-            ['h3', 'Add-ons'],
-            ['table',
-              ['Add-on', 'Per month'],
-              (Object.keys(ADDONS) as AddonKey[]).map((k) => [ADDON_TEXT[k].en[0], money(ADDONS[k].price)]),
-            ],
+            ['h3', 'Prices'],
+            ['table', ['Item', 'Per month'], priceRows('en')],
+            ['h3', 'Setup and payment terms'],
+            ['list', [
+              `Monthly: turnkey setup is ${money(SETUP_PRICE)}, charged once.`,
+              '3 months ahead: free setup.',
+              `12 months ahead: free setup and ${Math.round(YEARLY_DISCOUNT * 100)}% off everything.`,
+            ]],
+            ['p', 'If your company paid for the previous per-seat plan, it keeps working as before until the paid period ends. You can see your plan and total in "Settings → Plan and billing" («Настройки → Тариф и оплата»).'],
             ['note', 'Meta charges separately for WhatsApp message templates at its own rates, and that money goes to Meta. Replying to customers who messaged you first is free.'],
           ],
         },
@@ -466,13 +470,13 @@ export const extraChaptersEn: { after: string; chapter: Chapter }[] = [
           title: 'Trial and payment',
           summary: 'What is available during the trial, how to pay, and what changes after you pay.',
           blocks: [
-            ['p', `After you register, your company gets a ${TRIAL_DAYS}-day trial with access to all add-ons and no limits. No card required.`],
+            ['p', `After you register, your company gets a ${TRIAL_DAYS}-day trial with access to all agents and channels, with no limits. No card required.`],
             ['steps', [
               'Choose the plan you need using the calculator on our website or in "Settings → Plan and billing" («Настройки → Тариф и оплата»).',
               'Contact support using the chat button in Wabio, and we will send an invoice to your company.',
-              'After payment, your plan starts with the number of seats and add-ons you selected. You can see the end date of your paid period in "Plan and billing" («Тариф и оплата»).',
+              'After payment, your plan starts with the number of seats and agents you selected. You can see the end date of your paid period in "Plan and billing" («Тариф и оплата»).',
             ]],
-            ['p', 'After you pay, seat limits apply: you cannot invite more team members than you have paid seats, and sections for add-ons you have not enabled will show an explanation instead of settings. To add a seat or an add-on, contact support and we will update your invoice.'],
+            ['p', 'After you pay, you cannot invite more team members than you have paid seats, and broadcasts and Meta Ads open only if you have the Repeat sales agent and the Ads agent. To add a seat or an agent, contact support and we will update your invoice.'],
           ],
         },
       ],
@@ -508,7 +512,7 @@ export const extraChaptersEn: { after: string; chapter: Chapter }[] = [
           summary: 'How to see who changed a deal, deleted a contact, or updated settings.',
           blocks: [
             ['p', 'The activity log in "Settings → Data and activity log" («Настройки → Данные и журнал») records team members’ actions: creating, updating, and deleting deals, contacts, tasks, and settings — who did what and when. Technical events like "a new message arrived" are not recorded, so the log stays easy to read.'],
-            ['note', 'The activity log is included in the "Activity log" add-on.'],
+            ['note', 'The activity log is included in the base team.'],
           ],
         },
         {

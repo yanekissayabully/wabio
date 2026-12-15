@@ -113,7 +113,7 @@ export function techArticleSchema(args: { headline: string; description: string;
 }
 
 // Готовые наборы из калькулятора — цены считаются из каталога, как в продукте.
-const pricingTiers = (locale: 'ru' | 'kk' | 'en') => PRESETS.map((p) => ({ name: PRESET_TEXT[p.key][locale][0], price: basketPrice(p.seats, p.addons), description: PRESET_TEXT[p.key][locale][1] }))
+const pricingTiers = (locale: 'ru' | 'kk' | 'en') => PRESETS.map((p) => ({ name: PRESET_TEXT[p.key][locale][0], price: basketPrice(p.seats, p.items), description: PRESET_TEXT[p.key][locale][1] }))
 
 export function pricingSchema(locale: 'ru' | 'kk' | 'en' = 'ru') {
   return {
