@@ -1,14 +1,14 @@
 name: DB backup
 
-# Снимок боевой базы Neon каждые 6 часов. Файл шифруется (age) и уходит в
-# Cloudflare R2 (S3-совместимое хранилище). Хранятся копии за последние 14 дней.
-# Секреты задаются в GitHub: Settings → Secrets and variables → Actions.
-# Подробности и восстановление: wabio-backup-restore.md
-
+# Резервные копии и восстановление описаны в wabio-backup-restore.md.
 on:
   schedule:
     - cron: '17 */6 * * *'
+    - cron: '43 2,8,14,20 * * *'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: db-backup
@@ -16,50 +16,78 @@ concurrency:
 
 jobs:
   backup:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
-      BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
-      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: auto
+      BACKUP_MODE: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 */6 * * *') && 'upload' || 'audit' }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/db-backup.cjs
+            scripts/db-backup.test.cjs
+          sparse-checkout-cone-mode: false
+
+      - name: Test backup safeguards on synthetic data
+        run: node --test scripts/db-backup.test.cjs
+
       - name: Install age
+        if: env.BACKUP_MODE == 'upload'
         run: sudo apt-get update -y && sudo apt-get install -y age
 
-      - name: Dump production database
-        # postgres:18 — та же версия, что у Neon, иначе pg_dump откажется работать
+      - name: Dump, validate and encrypt in a single stream
+        if: env.BACKUP_MODE == 'upload'
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
-          STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
-          docker run --rm -e DB_URL="$BACKUP_DATABASE_URL" postgres:18 \
-            sh -c 'pg_dump --no-owner --no-privileges --format=plain "$DB_URL"' \
-            | gzip -9 > "wabio-$STAMP.sql.gz"
-          # Пустой или битый дамп не должен попасть в хранилище
-          test "$(stat -c%s "wabio-$STAMP.sql.gz")" -gt 100000
-          gzip -dc "wabio-$STAMP.sql.gz" | sed -n '1,5p' | grep "PostgreSQL database dump" > /dev/null
+          umask 077
+          FILE="wabio-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.age"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          test -n "$BACKUP_DATABASE_URL" && test -n "$BACKUP_AGE_RECIPIENT" || { echo "::error::Missing backup settings"; exit 1; }
+          docker run --rm -e BACKUP_DATABASE_URL postgres:18 \
+            sh -ec 'pg_dump --no-owner --no-privileges --format=plain --lock-wait-timeout=60s "$BACKUP_DATABASE_URL" 2>/dev/null || { echo "pg_dump failed" >&2; exit 1; }' \
+            | node scripts/db-backup.cjs pipe \
+            | gzip -3 \
+            | age -r "$BACKUP_AGE_RECIPIENT" -o "$RUNNER_TEMP/$FILE"
+          test "$(stat -c%s "$RUNNER_TEMP/$FILE")" -gt 100000
 
-      - name: Encrypt
+      - name: Read back the latest R2 snapshot and apply retention after successful uploads
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
         run: |
           set -euo pipefail
-          age -r "$BACKUP_AGE_RECIPIENT" -o "wabio-$STAMP.sql.gz.age" "wabio-$STAMP.sql.gz"
-          rm -f "wabio-$STAMP.sql.gz"
+          umask 077
+          r2() { aws --endpoint-url "$R2_ENDPOINT" "$@"; }
+          INVENTORY="$RUNNER_TEMP/inventory.json"
+          if [[ "$BACKUP_MODE" == upload ]]; then
+            KEY="backups/$FILE"
+            SHA=$(sha256sum < "$RUNNER_TEMP/$FILE" | cut -d' ' -f1)
+            r2 s3 cp "$RUNNER_TEMP/$FILE" "s3://$R2_BUCKET/$KEY" --metadata "sha256=$SHA" --only-show-errors
+          fi
 
-      - name: Upload to R2 and prune copies older than 14 days
-        run: |
-          set -euo pipefail
-          aws s3 cp "wabio-$STAMP.sql.gz.age" "s3://$R2_BUCKET/backups/wabio-$STAMP.sql.gz.age" --endpoint-url "$R2_ENDPOINT"
-          CUTOFF=$(date -u -d '14 days ago' +%Y%m%dT%H%M%SZ)
-          aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "backups/" --endpoint-url "$R2_ENDPOINT" \
-            --query 'Contents[].Key' --output text 2>/dev/null | tr '\t' '\n' | while read -r KEY; do
-              [ -z "$KEY" ] && continue
-              NAME=$(basename "$KEY")
-              TS=${NAME#wabio-}; TS=${TS%%.sql.gz.age}
-              if [[ "$TS" < "$CUTOFF" ]]; then
-                aws s3 rm "s3://$R2_BUCKET/$KEY" --endpoint-url "$R2_ENDPOINT"
-              fi
-            done
+          r2 s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix backups/wabio- --output json > "$INVENTORY"
+          LATEST=$(node scripts/db-backup.cjs latest < "$INVENTORY")
+          REMOTE=$(r2 s3api head-object --bucket "$R2_BUCKET" --key "$LATEST" --query Metadata.sha256 --output text)
+          [[ "$REMOTE" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Missing backup SHA-256"; exit 1; }
+          if [[ "$BACKUP_MODE" == upload ]]; then
+            [[ "$LATEST" == "$KEY" && "$SHA" == "$REMOTE" ]] || { echo "::error::Unexpected latest object"; exit 1; }
+          fi
+          DOWNLOAD=$(r2 s3 cp "s3://$R2_BUCKET/$LATEST" - --only-show-errors | sha256sum | cut -d' ' -f1)
+          [[ "$REMOTE" == "$DOWNLOAD" ]] || { echo "::error::R2 read-back mismatch"; exit 1; }
+          echo "Verified $LATEST — SHA-256 $DOWNLOAD" >> "$GITHUB_STEP_SUMMARY"
+          # Manual snapshots verify the archive without pruning existing backups.
+          if [[ "$BACKUP_MODE" != upload || "$GITHUB_EVENT_NAME" != schedule ]]; then exit 0; fi
+
+          node scripts/db-backup.cjs expire "$KEY" < "$INVENTORY" > "$RUNNER_TEMP/expired.txt"
+          while IFS= read -r OLD; do
+            r2 s3api delete-object --bucket "$R2_BUCKET" --key "$OLD" > /dev/null
+          done < "$RUNNER_TEMP/expired.txt"
+          echo "Expired snapshots removed — $(wc -l < "$RUNNER_TEMP/expired.txt")" >> "$GITHUB_STEP_SUMMARY"
